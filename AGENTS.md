@@ -29,6 +29,7 @@ When a change makes one of them wrong, correct it in the same commit. A new deci
 - No comments. Names explain the code.
 - No `any` and no `as` casts except `as const`. Check input with zod only at the boundaries: settings, requests, answers of remote APIs, stored values.
 - Exact dependency versions. No emoji.
+- The UI must be ultra fast: that is the point of the product. Keep the goals in [docs/product.md](docs/product.md#speed), and try a change of a list with the 2,000 issues of the demo.
 - The web app never waits for the server to show a change. A new action is a command in `packages/core/src/commands.ts`, its projection in `apps/web/src/replica/overlay.ts` and its execution in the provider.
 - Only `apps/server/src/providers/asana/` knows Asana. A new provider, sign-in method, mail service or database is one file or folder plus one line in its list.
 - SQL must run on SQLite and Postgres: `?` placeholders, `ON CONFLICT` with its columns, no functions that only one of them has.

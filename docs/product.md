@@ -4,7 +4,7 @@ For people and coding agents who change Vinyasa. It says what the product is, wh
 
 ## The idea
 
-An organization has a task tracker, and it stays the place where the work lives. Its people want a faster and calmer app. Vinyasa is that app: a client on top of the tracker that they already have, with sync in both directions. Nobody has to migrate, and colleagues who stay in the tracker see no difference.
+An organization has a task tracker, and it stays the place where the work lives. Its people want a faster and calmer app. Vinyasa is that app, and speed is the main reason to use it: a client on top of the tracker that they already have, with sync in both directions. Nobody has to migrate, and colleagues who stay in the tracker see no difference.
 
 It is open source and made for any organization, not for one.
 
@@ -13,12 +13,30 @@ It is open source and made for any organization, not for one.
 When two of them conflict, the higher one wins.
 
 1. **Lose nothing.** The tracker holds real work. What cannot be translated without loss is shown, but is not editable. A bulk edit changes only what the person chose and keeps the other values of each issue.
-2. **No waiting.** Every read comes from the copy in the browser, and every change shows at once. No spinner for something that is already known.
+2. **Ultra fast.** Every click and key answers at once, also with thousands of issues and a slow tracker. Every read comes from the copy in the browser, and every change shows before the server knows about it. No spinner for something that is already known. A feature that makes the app feel slower is not finished. See [Speed](#speed).
 3. **Everything stays where it was.** Back, reload and opening an issue keep the place in the list, the open sub-issues, the filters and the width of the panels. Nothing on the screen jumps.
 4. **Calm first, power one step away.** The first look is simple. Complex filters, sub-groups and columns are there for those who open them. Rare controls show on hover, empty fields are hidden.
 5. **The keyboard reaches everything.** The mouse too.
 6. **Agree with the tracker.** When Vinyasa and the tracker show different things for one issue, Vinyasa is wrong.
 7. **Simple before complete.** A small version that works beats a perfect one. No setting where a good default is enough.
+
+## Speed
+
+The goals, on a usual laptop with a project of 2,000 issues:
+
+| What | Goal |
+| --- | --- |
+| A key, a click, a menu, a change of an issue | Visible in the next frame, at most 50 ms |
+| Opening an issue, a list or a view that is already in the browser | At most 100 ms, without a spinner |
+| Scrolling and dragging | 60 frames per second |
+| Filter, grouping and search in a list | At most 100 ms for each letter |
+
+How the code keeps them:
+
+- The screen never waits for the network. Only what the browser does not have yet may load, and the rest of the page is usable meanwhile.
+- Long lists show only the rows in view. A row subscribes only to its own record.
+- No animation that a person has to wait for.
+- A new dependency in the web app must be worth its size. Load what is rarely used only when it is needed.
 
 ## Words
 
