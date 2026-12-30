@@ -186,6 +186,27 @@ test('the project picker suggests the project of the parent issue, and finds the
   await expect.poll(() => stack.world.task(child.gid).projectIds).toEqual([mobile?.gid]);
 });
 
+test('the title of the browser tab names the page', async ({ app, stack }) => {
+  // given
+  const task = stack.taskIn('In Progress');
+  await expect(app).toHaveTitle(`${stack.project.name} · Vinyasa`);
+
+  // when
+  await rowOf(app, task).locator('[data-title]').click();
+
+  // then
+  await expect(app).toHaveTitle(/^WEB-\d+ .+ · Vinyasa$/);
+  await app.getByRole('textbox', { name: 'Title' }).fill('Another title');
+  await app.keyboard.press('Enter');
+  await expect(app).toHaveTitle(/^WEB-\d+ Another title · Vinyasa$/);
+  await app.getByRole('link', { name: 'Inbox' }).click();
+  await expect(app).toHaveTitle('Inbox · Vinyasa');
+  await app.locator('[data-notification-id]').first().click();
+  await expect(app).toHaveTitle(/^\w+-\d+ .+ · Vinyasa$/);
+  await app.getByRole('link', { name: 'My issues' }).click();
+  await expect(app).toHaveTitle('My issues · Vinyasa');
+});
+
 test('changes made offline stay visible and arrive when the connection is back', async ({ app, stack, context }) => {
   // given
   const task = stack.taskIn('In Progress');

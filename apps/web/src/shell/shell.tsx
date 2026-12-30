@@ -19,9 +19,11 @@ import { CommandMenuHost, commandMenuIsOpen } from './command-menu.tsx';
 import { HelpHost, helpIsOpen } from './help.tsx';
 import { sidebarIsOpen } from './screen-header.tsx';
 import { Sidebar } from './sidebar.tsx';
+import { usePageTitle } from './use-page-title.ts';
 
 export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> }) {
   useGlobalShortcuts();
+  usePageTitle();
   useEffect(preloadEditor, []);
   return (
     <div className="flex h-full">
