@@ -81,7 +81,10 @@ function Composer({ defaults }: { defaults: Partial<NewTask> }) {
               {project?.name ?? 'No project'}
             </>
           }
-          options={useProjectOptions(task.projectId === null ? [] : [task.projectId], { withNone: true })}
+          options={useProjectOptions(task.projectId === null ? [] : [task.projectId], {
+            withNone: true,
+            parentIds: task.parentId === null ? [] : [task.parentId],
+          })}
           placeholder="Project..."
           onChoose={(id) => change({ projectId: id === NONE ? null : id, statusId: null })}
         />

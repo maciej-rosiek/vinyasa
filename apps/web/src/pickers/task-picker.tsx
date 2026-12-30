@@ -1,5 +1,5 @@
 import type { Task } from '@vinyasa/core';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQuery } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
@@ -158,11 +158,13 @@ function ProjectPicker({ tasks, ...menu }: PickerProps) {
   const shared = (tasks[0]?.placements ?? [])
     .map(({ projectId }) => projectId)
     .filter((id) => tasks.every(({ placements }) => placements.some(({ projectId }) => projectId === id)));
+  const [selectedFirst] = useState(shared);
+  const parentIds = tasks.flatMap(({ parentId }) => parentId ?? []);
   return (
     <Menu
       {...menu}
       isMultiple
-      options={useProjectOptions(shared)}
+      options={useProjectOptions(shared, { selectedFirst, parentIds })}
       placeholder="Add to or remove from project..."
       onChoose={(id) => actions.setProject(idsOf(tasks), id, !shared.includes(id))}
     />

@@ -1,6 +1,7 @@
 import type { Priority, Status, User } from '@vinyasa/core';
 import { useMemo } from 'react';
-import { byRelevance } from '../projects/own-projects.ts';
+import { ProjectPeople } from '../projects/project-people.tsx';
+import { rankedProjects } from '../projects/ranked-projects.ts';
 import { useQuery, useReplica } from '../replica/index.ts';
 import { byName } from '../tasks/actions.ts';
 import { progressOf } from '../tasks/statuses.ts';
@@ -71,25 +72,36 @@ export function useLabelOptions(checkedIds: readonly string[]): MenuOption[] {
   return labels.map(({ id, name, color }) => ({ id, label: name, icon: <Dot color={color} />, checked: checkedIds.includes(id) }));
 }
 
-export function useProjectOptions(checkedIds: readonly string[], { withNone = false }: { withNone?: boolean } = {}): MenuOption[] {
+export interface ProjectOptionsContext {
+  withNone?: boolean;
+  selectedFirst?: readonly string[];
+  parentIds?: readonly string[];
+}
+
+export function useProjectOptions(
+  checkedIds: readonly string[],
+  { withNone = false, selectedFirst = checkedIds, parentIds = [] }: ProjectOptionsContext = {},
+): MenuOption[] {
   const { session } = useReplica();
   const projects = useQuery(
     ['project', 'team', 'favorite'],
     (store) =>
-      store
-        .all('project')
-        .toSorted(byRelevance(store, session.userId))
-        .map((project) => ({ project, team: store.get('team', project.teamId ?? '') })),
-    [session.userId],
+      rankedProjects(store, { userId: session.userId, selectedIds: selectedFirst, parentIds }).map((ranked) => ({
+        ...ranked,
+        team: store.get('team', ranked.project.teamId ?? '')?.name,
+      })),
+    [session.userId, selectedFirst.join(), parentIds.join()],
   );
   return [
     ...(withNone ? [{ id: NONE, label: 'No project', checked: checkedIds.length === 0 }] : []),
-    ...projects.map(({ project, team }) => ({
+    ...projects.map(({ project, section, isOfParent, team }) => ({
       id: project.id,
       label: project.name,
       icon: <ProjectMark color={project.color} />,
-      hint: team?.name,
-      keywords: team?.name,
+      detail: [team, isOfParent ? 'project of the parent issue' : undefined].filter((part) => part !== undefined).join(' · '),
+      trailing: <ProjectPeople project={project} />,
+      section,
+      keywords: team,
       checked: checkedIds.includes(project.id),
     })),
   ];

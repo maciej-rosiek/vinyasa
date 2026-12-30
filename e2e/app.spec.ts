@@ -164,6 +164,28 @@ test('selected sub-issues are dragged together, and undo puts them back', async 
   await expect.poll(shownOrder).toEqual(atTop);
 });
 
+test('the project picker suggests the project of the parent issue, and finds the others by name', async ({ app, stack }) => {
+  // given
+  const parent = stack.taskIn('In Progress');
+  const child = stack.world.createTask(parent.createdById, { name: 'One step' }, { parentId: parent.gid });
+  const mobile = [...stack.world.projects.values()].find(({ name }) => name === 'Mobile');
+  await rowOf(app, parent).locator('[data-title]').click();
+  await app.getByRole('region', { name: 'Sub-issues' }).locator(`[data-task-id="${child.gid}"] [data-title]`).click();
+  await expect(app.getByRole('textbox', { name: 'Title' })).toHaveValue('One step');
+
+  // when
+  await app.getByRole('button', { name: 'Add to project' }).click();
+  const options = app.getByRole('option');
+  await expect(options.first()).toContainText('project of the parent issue');
+  await expect(options.first()).toContainText(stack.project.name);
+  await app.keyboard.type('mob');
+  await expect(options.first()).toContainText('Mobile');
+  await app.keyboard.press('Enter');
+
+  // then
+  await expect.poll(() => stack.world.task(child.gid).projectIds).toEqual([mobile?.gid]);
+});
+
 test('changes made offline stay visible and arrive when the connection is back', async ({ app, stack, context }) => {
   // given
   const task = stack.taskIn('In Progress');

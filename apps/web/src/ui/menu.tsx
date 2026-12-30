@@ -11,6 +11,9 @@ export interface MenuOption {
   label: string;
   icon?: ReactNode;
   hint?: string;
+  detail?: string;
+  trailing?: ReactNode;
+  section?: string;
   keywords?: string;
   checked?: boolean;
   separated?: boolean;
@@ -37,6 +40,23 @@ export function matches(text: string, query: string): boolean {
     .every((word) => lower.includes(word));
 }
 
+function closenessOf({ label }: MenuOption, query: string): number {
+  const [text, words] = [label.toLowerCase(), query.trim().toLowerCase()];
+  if (text.startsWith(words)) {
+    return 0;
+  }
+  if (text.includes(` ${words}`)) {
+    return 1;
+  }
+  return matches(label, query) ? 2 : 3;
+}
+
+function searched(options: MenuOption[], query: string): MenuOption[] {
+  return options
+    .filter(({ label, keywords = '' }) => matches(`${label} ${keywords}`, query))
+    .toSorted((left, right) => closenessOf(left, query) - closenessOf(right, query));
+}
+
 export function Menu(props: MenuProps) {
   const {
     anchor,
@@ -54,7 +74,7 @@ export function Menu(props: MenuProps) {
   const [highlighted, setHighlighted] = useState(() =>
     Math.max(
       0,
-      options.findIndex(({ checked }) => checked),
+      options.findIndex(({ checked = false }) => checked !== isMultiple),
     ),
   );
   const listRef = useRef<HTMLDivElement>(null);
@@ -62,7 +82,7 @@ export function Menu(props: MenuProps) {
   const restoreRef = useRef<Element | null>(null);
 
   const visible = useMemo(() => {
-    const found = query === '' ? options : options.filter(({ label, keywords = '' }) => matches(`${label} ${keywords}`, query));
+    const found = query === '' ? options : searched(options, query);
     return [...found, ...(optionsFor?.(query) ?? [])].slice(0, MAX_VISIBLE_OPTIONS);
   }, [options, optionsFor, query]);
 
@@ -79,6 +99,8 @@ export function Menu(props: MenuProps) {
   useEffect(() => {
     listRef.current?.querySelector('[data-highlighted]')?.scrollIntoView({ block: 'nearest' });
   }, [highlighted]);
+
+  const isDetailed = options.some(({ detail }) => detail !== undefined);
 
   function choose(option: MenuOption | undefined): void {
     if (!option) {
@@ -110,7 +132,7 @@ export function Menu(props: MenuProps) {
   }
 
   return (
-    <Popover anchor={anchor} onClose={onClose} placement={placement} className="w-60">
+    <Popover anchor={anchor} onClose={onClose} placement={placement} className={isDetailed ? 'w-88 max-w-[calc(100vw-1rem)]' : 'w-60'}>
       <div onKeyDown={onKeyDown}>
         <div className="flex items-center gap-2 border-b border-line px-3 py-2">
           <input
@@ -128,21 +150,30 @@ export function Menu(props: MenuProps) {
           />
           {shortcut !== undefined && <Key>{shortcut}</Key>}
         </div>
-        <div ref={listRef} role="listbox" className="max-h-[min(20rem,calc(var(--available-height)-3rem))] overflow-y-auto p-1">
+        <div ref={listRef} role="listbox" className="max-h-[min(24rem,calc(var(--available-height)-3rem))] overflow-y-auto p-1">
           {visible.length === 0 && <div className="px-2.5 py-2 text-ink-faint">Nothing found</div>}
           {visible.map((option, index) => (
             <div key={option.id}>
               {option.separated === true && index > 0 && <div className="mx-1 my-1 border-t border-line" />}
+              {query === '' && option.section !== undefined && option.section !== visible[index - 1]?.section && (
+                <div className="px-2.5 pt-2 pb-1 text-mini font-medium text-ink-faint">{option.section}</div>
+              )}
               <div
                 role="option"
                 aria-selected={option.checked === true}
                 data-highlighted={index === highlighted ? '' : undefined}
                 onPointerMove={() => index !== highlighted && setHighlighted(index)}
                 onClick={() => choose(option)}
-                className="flex h-8 items-center gap-2.5 rounded-md px-2.5 data-highlighted:bg-active"
+                className={`flex items-center gap-2.5 rounded-md px-2.5 data-highlighted:bg-active ${isDetailed ? 'min-h-8 py-1.5' : 'h-8'}`}
               >
                 {option.icon !== undefined && <span className="flex w-4.5 shrink-0 justify-center">{option.icon}</span>}
-                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={isDetailed ? 'line-clamp-2' : 'block truncate'}>{option.label}</span>
+                  {option.detail !== undefined && option.detail !== '' && (
+                    <span className="block truncate text-mini text-ink-faint">{option.detail}</span>
+                  )}
+                </span>
+                {option.trailing}
                 {option.checked === true && <Check size={14} className="shrink-0 text-ink-muted" />}
                 {option.hint !== undefined && <span className="shrink-0 text-mini text-ink-faint">{option.hint}</span>}
               </div>
