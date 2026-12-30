@@ -74,11 +74,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         source={source}
         title={
           <>
-            {team && <span className="truncate font-normal text-ink-muted">{team.name}</span>}
-            {team && <span className="text-ink-faint">/</span>}
             <ProjectMark color={project.color} />
             <span className="truncate">{project.name}</span>
             <FavoriteButton projectId={projectId} />
+            {team && <span className="truncate font-normal text-ink-faint max-md:hidden">{team.name}</span>}
           </>
         }
         extra={
