@@ -164,6 +164,27 @@ test('selected sub-issues are dragged together, and undo puts them back', async 
   await expect.poll(shownOrder).toEqual(atTop);
 });
 
+test('sub-issues open below their parent in the list', async ({ app, stack }) => {
+  // given
+  const parent = stack.taskIn('In Progress');
+  const child = stack.world.createTask(parent.createdById, { name: 'Pack the bags' }, { parentId: parent.gid });
+  await expect(rowOf(app, parent).getByRole('button', { name: 'Show the sub-issues' })).toBeVisible();
+
+  // when
+  await rowOf(app, parent).getByRole('button', { name: 'Show the sub-issues' }).click();
+  await rowOf(app, child)
+    .getByRole('button', { name: /^Status: / })
+    .click();
+  await app.getByRole('option', { name: 'Done' }).click();
+
+  // then
+  await expect.poll(() => stack.world.task(child.gid).completedAt).not.toBeNull();
+  await rowOf(app, child).hover();
+  await app.keyboard.press('ArrowLeft');
+  await app.keyboard.press('ArrowLeft');
+  await expect(rowOf(app, child)).toBeHidden();
+});
+
 test('the project picker suggests the project of the parent issue, and finds the others by name', async ({ app, stack }) => {
   // given
   const parent = stack.taskIn('In Progress');

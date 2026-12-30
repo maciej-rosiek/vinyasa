@@ -13,6 +13,8 @@ import type { DragStart, DropTarget } from './drag.ts';
 import type { ShownFields } from './shown-fields.ts';
 import { TaskFacts } from './task-facts.tsx';
 import { TaskAssignee, TaskPriority, TaskStatus } from './task-parts.tsx';
+import { TreeCount, TreeToggle } from './tree-toggle.tsx';
+import type { TreePlace } from './tree-toggle.tsx';
 
 export const ROW_HEIGHT = 44;
 
@@ -24,7 +26,14 @@ export interface TaskItemProps {
   onDrop: DragStart['onDrop'];
 }
 
-export const TaskRow = memo(function TaskRow({ fields, ...item }: TaskItemProps & { fields: ShownFields }) {
+export const TaskRow = memo(function TaskRow({
+  fields,
+  depth,
+  branch,
+  isLoading,
+  hasToggles,
+  ...item
+}: TaskItemProps & TreePlace & { fields: ShownFields }) {
   const { task, groupId, projectId } = item;
   const { shown, hasKeys } = fields;
   const { id } = task;
@@ -40,19 +49,20 @@ export const TaskRow = memo(function TaskRow({ fields, ...item }: TaskItemProps 
     >
       <DropLine edge={edge} />
       <SelectBox id={id} isSelected={isSelected} />
+      <TreeToggle task={task} depth={depth} branch={branch} isLoading={isLoading} hasToggles={hasToggles} />
       {shown.has('priority') && <TaskPriority task={task} />}
       {shown.has('key') && hasKeys && <span className="min-w-17 shrink-0 max-md:hidden text-ink-faint tabular-nums">{task.key}</span>}
       <TaskStatus task={task} projectId={projectId} />
       <span data-title className="min-w-0 truncate font-medium">
         {task.title}
       </span>
-      {shown.has('parent') && parent && (
+      {shown.has('parent') && depth === 0 && parent && (
         <span className="flex min-w-0 shrink items-center gap-0.5 truncate text-ink-faint">
           <ChevronRight size={12} className="shrink-0" />
           <span className="truncate">{parent.title}</span>
         </span>
       )}
-      {shown.has('subIssues') && task.childCount > 0 && <SubtaskCount count={task.childCount} />}
+      {shown.has('subIssues') && <TreeCount task={task} branch={branch} />}
       <span className="flex-1" />
       <span className="hidden shrink-0 items-center gap-1.5 lg:flex">
         <TaskFacts task={task} fields={fields} />
@@ -152,20 +162,5 @@ export function SelectBox({ id, isSelected }: { id: string; isSelected: boolean 
         {isSelected && <Check size={10} strokeWidth={3} />}
       </span>
     </button>
-  );
-}
-
-export function SubtaskCount({ count }: { count: number }) {
-  return (
-    <span
-      title={`${count} sub-issues`}
-      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-line-strong px-1.5 text-micro text-ink-muted"
-    >
-      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
-        <path d="M2 1v5.5A1.5 1.5 0 0 0 3.5 8H5" />
-        <circle cx="7.5" cy="8" r="1.5" />
-      </svg>
-      {count}
-    </span>
   );
 }

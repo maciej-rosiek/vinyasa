@@ -15,8 +15,8 @@ import type { TaskGroup } from './grouping.ts';
 import type { TaskCollectionProps } from './task-list.tsx';
 import type { ShownFields } from './shown-fields.ts';
 import { TaskFacts } from './task-facts.tsx';
-import { TaskAssignee, TaskPriority, TaskStatus, TextChip } from './task-parts.tsx';
-import { SubtaskCount, taskItemHandlers, useTaskItem } from './task-row.tsx';
+import { SubtaskCount, TaskAssignee, TaskPriority, TaskStatus, TextChip } from './task-parts.tsx';
+import { taskItemHandlers, useTaskItem } from './task-row.tsx';
 import type { TaskItemProps } from './task-row.tsx';
 import { useListKeys } from './use-list-keys.ts';
 

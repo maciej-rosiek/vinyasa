@@ -23,6 +23,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
     [
       ['J / K', 'Move down and up'],
       ['Enter', 'Open the issue'],
+      ['→ / ←', 'Show or hide the sub-issues'],
       ['X', 'Select the issue'],
       ['Shift J / K', 'Select more'],
       ['Ctrl A', 'Select all'],

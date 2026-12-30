@@ -30,7 +30,7 @@ export function visibleTasks(tasks: Task[], display: Display, context: ListConte
     const isRecent = task.completedAt === null || task.completedAt > weekAgo;
     return (display.closed === 'none' || !isRecent) && !isWanted(task);
   };
-  const found = tasks.filter((task) => (display.subIssues || task.parentId === null) && passes(task));
+  const found = tasks.filter((task) => (display.subIssues !== 'hidden' || task.parentId === null) && passes(task));
   const visible = found.filter((task) => !isHidden(task));
   return { tasks: visible, hiddenClosed: found.length - visible.length };
 }

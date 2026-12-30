@@ -122,6 +122,7 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
 
   const collection: TaskCollectionProps = {
     groups,
+    display,
     projectId,
     fields,
     hasHeaders: display.groupBy !== 'none',

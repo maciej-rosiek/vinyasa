@@ -13,11 +13,17 @@ import { showsEveryColumn } from './grouping.ts';
 import { isGroupable } from './properties.ts';
 import type { ListContext } from './properties.ts';
 import { availableShownFields, defaultFields } from './shown-fields.ts';
+import { toggledTrees } from './trees.ts';
 
 const CLOSED: Choice<Display['closed']>[] = [
   { value: 'all', label: 'All' },
   { value: 'week', label: 'Past week' },
   { value: 'none', label: 'None' },
+];
+const SUB_ISSUES: Choice<Display['subIssues']>[] = [
+  { value: 'nested', label: 'Under their parent' },
+  { value: 'flat', label: 'As separate issues' },
+  { value: 'hidden', label: 'Hidden' },
 ];
 const UNSORTED = 'unsorted';
 
@@ -143,7 +149,19 @@ function DisplayOptions({ display, context, hasPriority, isChanged, onChange, on
         <Row label="Completed issues">
           <Select label="Completed issues" value={display.closed} choices={CLOSED} onChange={(closed) => onChange({ closed })} />
         </Row>
-        <Toggle label="Show sub-issues" isOn={display.subIssues} onChange={(subIssues) => onChange({ subIssues })} />
+        <Row label="Sub-issues">
+          <Select label="Sub-issues" value={display.subIssues} choices={SUB_ISSUES} onChange={(subIssues) => onChange({ subIssues })} />
+        </Row>
+        {display.subIssues === 'nested' && display.layout !== 'board' && (
+          <Toggle
+            label="Expand all sub-issues"
+            isOn={display.expandsSubIssues}
+            onChange={(expandsSubIssues) => {
+              toggledTrees.set(new Set());
+              onChange({ expandsSubIssues });
+            }}
+          />
+        )}
         {!showsEveryColumn(display) && display.groupBy !== 'none' && (
           <Toggle label="Show empty groups" isOn={display.emptyGroups} onChange={(emptyGroups) => onChange({ emptyGroups })} />
         )}

@@ -3,7 +3,7 @@ import type { Command, CommandOf, Priority, RichNode, Status, StatusKind, Task, 
 import { createContext, useContext } from 'react';
 import type { Replica, Store } from '../replica/index.ts';
 import { showToast } from '../ui/toasts.tsx';
-import { insertionsOf, returnsOf } from './arranging.ts';
+import { insertionsOf, neighborsAtDrop, returnsOf } from './arranging.ts';
 import type { Insertion, Neighbors } from './arranging.ts';
 import { positionIn, primaryProjectId, statusOf, statusesOf } from './statuses.ts';
 
@@ -89,6 +89,19 @@ export class Actions {
     );
   }
 
+  arrangeBeside(ids: readonly string[], target: { taskId: string; edge: 'above' | 'below' }): void {
+    const parentId = this.#store.get('task', target.taskId)?.parentId ?? null;
+    if (parentId === null) {
+      return;
+    }
+    const siblings = this.#siblings(parentId);
+    const own = ids.filter((id) => siblings.includes(id));
+    const neighbors = own.includes(target.taskId) ? null : neighborsAtDrop(siblings, own, target);
+    if (neighbors) {
+      this.arrangeSubIssues(parentId, own, neighbors);
+    }
+  }
+
   arrangeSubIssues(parentId: string, ids: readonly string[], neighbors: Neighbors): void {
     const placing = ({ id: taskId, beforeId, afterId }: Insertion): Command => ({
       type: 'placeSubIssue',
@@ -97,11 +110,7 @@ export class Actions {
       beforeId,
       afterId,
     });
-    const siblings = this.#store
-      .childrenOf(parentId)
-      .toSorted((left, right) => positionAmongSiblings(left) - positionAmongSiblings(right))
-      .map(({ id }) => id);
-    this.#runWithUndo(insertionsOf(ids, neighbors).map(placing), returnsOf(siblings, new Set(ids)).map(placing));
+    this.#runWithUndo(insertionsOf(ids, neighbors).map(placing), returnsOf(this.#siblings(parentId), new Set(ids)).map(placing));
   }
 
   setLabel(ids: readonly string[], labelId: string, on: boolean): void {
@@ -224,6 +233,13 @@ export class Actions {
 
   get #store(): Store {
     return this.#replica.store;
+  }
+
+  #siblings(parentId: string): string[] {
+    return this.#store
+      .childrenOf(parentId)
+      .toSorted((left, right) => positionAmongSiblings(left) - positionAmongSiblings(right))
+      .map(({ id }) => id);
   }
 
   #tasks(ids: readonly string[]): Task[] {

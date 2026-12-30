@@ -207,3 +207,18 @@ export function Estimate({ points }: { points: number }) {
     </span>
   );
 }
+
+export function SubtaskCount({ count }: { count: number }) {
+  return (
+    <span
+      title={`${count} sub-issues`}
+      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-line-strong px-1.5 text-micro text-ink-muted"
+    >
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
+        <path d="M2 1v5.5A1.5 1.5 0 0 0 3.5 8H5" />
+        <circle cx="7.5" cy="8" r="1.5" />
+      </svg>
+      {count}
+    </span>
+  );
+}

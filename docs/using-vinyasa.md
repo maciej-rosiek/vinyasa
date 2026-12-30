@@ -14,6 +14,12 @@
 
 `Ctrl Z` also takes back a change of the filters or the display.
 
+### Sub-issues
+
+An issue with sub-issues has an arrow in front of it, in lists and tables. Click it, or press `→` and `←`, to show and hide them right there. A sub-issue works like every other row: open it, change it, select it, or drag it to another place among its siblings.
+
+The display options have **Expand all sub-issues**, and a choice between sub-issues under their parent, as separate issues, or hidden. A sub-issue whose parent is not in the same group keeps its own row.
+
 ### Filters
 
 Press `F` and type what you look for: `urgent`, `me`, the name of a label, or a part of a title. Or choose a field first, then its values.
@@ -106,6 +112,7 @@ You can keep reading and changing issues. Your changes wait on your computer and
 | --- | --- |
 | `J`, `K` | Move down and up |
 | `Enter` | Open the issue |
+| `→`, `←` | Show and hide the sub-issues |
 | `X` | Select the issue |
 | `Shift J`, `Shift K` | Select more |
 | `Alt ↑`, `Alt ↓` | Move up or down |

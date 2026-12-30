@@ -4,6 +4,7 @@ import { NO_FILTER, storedFilterSchema } from './filters.ts';
 export const LAYOUTS = ['list', 'table', 'board'] as const;
 export const GROUPINGS = ['status', 'assignee', 'priority', 'project', 'label', 'none'] as const;
 export const ORDERINGS = ['manual', 'priority', 'updated', 'created', 'due', 'title', 'status', 'assignee', 'start', 'estimate'] as const;
+export const SUB_ISSUE_CHOICES = ['nested', 'flat', 'hidden'] as const;
 export const CLOSED_CHOICES = ['all', 'week', 'none'] as const;
 export const COLUMN_FIELDS = [
   'status',
@@ -58,7 +59,8 @@ const displaySchema = z.object({
   thenBy: orderingSchema.nullable().default(null),
   isThenReversed: z.boolean().default(false),
   closed: z.enum(CLOSED_CHOICES),
-  subIssues: z.boolean(),
+  subIssues: z.union([z.enum(SUB_ISSUE_CHOICES), z.boolean().transform((isShown) => (isShown ? 'nested' : 'hidden'))]),
+  expandsSubIssues: z.boolean().default(false),
   emptyGroups: z.boolean(),
   filters: storedFilterSchema,
   columns: z.array(columnSchema).nullable().default(null),
@@ -82,7 +84,8 @@ export const PROJECT_DISPLAY: Display = {
   thenBy: null,
   isThenReversed: false,
   closed: 'week',
-  subIssues: true,
+  subIssues: 'nested',
+  expandsSubIssues: false,
   emptyGroups: false,
   filters: NO_FILTER,
   columns: null,

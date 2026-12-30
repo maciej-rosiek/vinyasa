@@ -3,15 +3,21 @@ import type { Range } from '@tanstack/react-virtual';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { IconButton } from '../ui/button.tsx';
-import { useShared } from '../ui/keyed-state.ts';
+import { useQuery } from '../replica/index.ts';
+import { highlighted } from '../tasks/targets.ts';
+import { useShared, useSharedValue } from '../ui/keyed-state.ts';
+import { useShortcuts } from '../ui/shortcuts.ts';
 import { dropTarget } from './drag.ts';
 import type { DragStart } from './drag.ts';
+import type { Display } from './display.ts';
 import { GroupMark } from './group-mark.tsx';
 import type { TaskGroup } from './grouping.ts';
 import type { ShownFields } from './shown-fields.ts';
 import { ROW_HEIGHT, TaskRow } from './task-row.tsx';
 import { TABLE_HEADER_HEIGHT, TABLE_ROW_HEIGHT, TITLE_VARIABLE, TableHeader, TableRow, columnVariable } from './task-table.tsx';
 import type { TableSetup } from './task-table.tsx';
+import { hasTrees, loadedTrees, toggleTree, toggledTrees, treeRows } from './trees.ts';
+import type { TreeRow } from './trees.ts';
 import { useListKeys } from './use-list-keys.ts';
 
 const HEADER_HEIGHT = 36;
@@ -19,6 +25,7 @@ const OVERSCAN = 12;
 
 export interface TaskCollectionProps {
   groups: TaskGroup[];
+  display: Display;
   projectId: string | null;
   fields: ShownFields;
   hasHeaders: boolean;
@@ -27,10 +34,11 @@ export interface TaskCollectionProps {
   onAdd(group: TaskGroup): void;
 }
 
-type Entry = { kind: 'header'; group: TaskGroup; isSub: boolean } | { kind: 'task'; group: TaskGroup; index: number };
+type Entry = { kind: 'header'; group: TaskGroup; isSub: boolean } | { kind: 'task'; row: TreeRow };
 
 export function TaskList({
   groups,
+  display,
   projectId,
   fields,
   hasHeaders,
@@ -44,41 +52,49 @@ export function TaskList({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
-  const { entries, headers, subheaders, taskIds, entryOfTask } = useMemo(() => {
-    const flat: Entry[] = [];
-    const headerIndexes: number[] = [];
-    const subheaderIndexes: number[] = [];
-    const ids: string[] = [];
-    const positions = new Map<string, number>();
-    const addTasks = (group: TaskGroup) =>
-      group.tasks.forEach((task, index) => {
-        if (!positions.has(task.id)) {
-          positions.set(task.id, flat.length);
-          ids.push(task.id);
+  const toggled = useSharedValue(toggledTrees);
+  const loaded = useSharedValue(loadedTrees);
+  const hasToggles = useMemo(() => hasTrees(display, groups), [display, groups]);
+
+  const { entries, headers, subheaders, taskIds, entryOfTask } = useQuery(
+    ['task'],
+    (store) => {
+      const flat: Entry[] = [];
+      const headerIndexes: number[] = [];
+      const subheaderIndexes: number[] = [];
+      const ids: string[] = [];
+      const positions = new Map<string, number>();
+      const addTasks = (group: TaskGroup) =>
+        treeRows(group, store, display, { toggled, loaded }).forEach((row) => {
+          if (!positions.has(row.task.id)) {
+            positions.set(row.task.id, flat.length);
+            ids.push(row.task.id);
+          }
+          flat.push({ kind: 'task', row });
+        });
+      for (const group of groups) {
+        if (hasHeaders) {
+          headerIndexes.push(flat.length);
+          flat.push({ kind: 'header', group, isSub: false });
         }
-        flat.push({ kind: 'task', group, index });
-      });
-    for (const group of groups) {
-      if (hasHeaders) {
-        headerIndexes.push(flat.length);
-        flat.push({ kind: 'header', group, isSub: false });
-      }
-      if (collapsed.has(group.id)) {
-        continue;
-      }
-      if (group.subgroups.length === 0) {
-        addTasks(group);
-      }
-      for (const subgroup of group.subgroups) {
-        subheaderIndexes.push(flat.length);
-        flat.push({ kind: 'header', group: subgroup, isSub: true });
-        if (!collapsed.has(subgroup.id)) {
-          addTasks(subgroup);
+        if (collapsed.has(group.id)) {
+          continue;
+        }
+        if (group.subgroups.length === 0) {
+          addTasks(group);
+        }
+        for (const subgroup of group.subgroups) {
+          subheaderIndexes.push(flat.length);
+          flat.push({ kind: 'header', group: subgroup, isSub: true });
+          if (!collapsed.has(subgroup.id)) {
+            addTasks(subgroup);
+          }
         }
       }
-    }
-    return { entries: flat, headers: headerIndexes, subheaders: subheaderIndexes, taskIds: ids, entryOfTask: positions };
-  }, [groups, collapsed, hasHeaders]);
+      return { entries: flat, headers: headerIndexes, subheaders: subheaderIndexes, taskIds: ids, entryOfTask: positions };
+    },
+    [groups, collapsed, hasHeaders, display, toggled, loaded],
+  );
 
   const stickyRef = useRef<{ header: number; subheader: number }>({ header: -1, subheader: -1 });
   const rangeExtractor = useCallback(
@@ -98,7 +114,7 @@ export function TaskList({
     estimateSize: (index) => (entries[index]?.kind === 'header' ? HEADER_HEIGHT : rowHeight),
     getItemKey: (index) => {
       const entry = entries[index];
-      return entry?.kind === 'task' ? `${entry.group.id}/${entry.group.tasks[entry.index]?.id}` : `header/${entry?.group.id}`;
+      return entry?.kind === 'task' ? `${entry.row.groupId}/${entry.row.task.id}` : `header/${entry?.group.id}`;
     },
     scrollMargin: top,
     scrollPaddingStart: top + (hasHeaders ? HEADER_HEIGHT : 0) + (subheaders.length > 0 ? HEADER_HEIGHT : 0),
@@ -106,12 +122,32 @@ export function TaskList({
     rangeExtractor,
   });
 
-  useListKeys(taskIds, {
-    onOpen,
-    reveal: (id) => {
-      const index = entryOfTask.get(id);
-      if (index !== undefined) {
-        virtualizer.scrollToIndex(index, { align: 'auto' });
+  const reveal = (id: string) => {
+    const index = entryOfTask.get(id);
+    if (index !== undefined) {
+      virtualizer.scrollToIndex(index, { align: 'auto' });
+    }
+  };
+  useListKeys(taskIds, { onOpen, reveal });
+
+  const highlightedRow = () => {
+    const entry = highlighted.value === null ? undefined : entries[entryOfTask.get(highlighted.value) ?? -1];
+    return entry?.kind === 'task' ? entry.row : null;
+  };
+  useShortcuts({
+    arrowright: () => {
+      const row = highlightedRow();
+      if (row?.branch === 'collapsed') {
+        toggleTree(row.task.id);
+      }
+    },
+    arrowleft: () => {
+      const row = highlightedRow();
+      if (row?.branch === 'expanded') {
+        toggleTree(row.task.id);
+      } else if (row && row.depth > 0 && row.task.parentId !== null) {
+        highlighted.set(row.task.parentId);
+        reveal(row.task.parentId);
       }
     },
   });
@@ -172,26 +208,25 @@ export function TaskList({
                 </div>
               );
             }
-            const task = entry.group.tasks[entry.index];
-            return task ? (
+            const { task, groupId, depth, branch, isLoading } = entry.row;
+            const shared = { task, groupId, depth, branch, isLoading, hasToggles, onOpen, onDrop };
+            const ownProjectId = task.placements.some((placement) => placement.projectId === projectId) ? projectId : null;
+            return (
               <div key={key} className="absolute top-0 left-0 w-full" style={{ transform: `translateY(${start - top}px)` }}>
                 {table ? (
                   <TableRow
-                    task={task}
-                    groupId={entry.group.id}
-                    projectId={projectId}
+                    {...shared}
+                    projectId={ownProjectId}
                     columns={table.columns}
                     context={table.context}
                     hasKeys={fields.hasKeys}
                     titleWidth={titleWidth}
-                    onOpen={onOpen}
-                    onDrop={onDrop}
                   />
                 ) : (
-                  <TaskRow task={task} groupId={entry.group.id} projectId={projectId} fields={fields} onOpen={onOpen} onDrop={onDrop} />
+                  <TaskRow {...shared} projectId={ownProjectId} fields={fields} />
                 )}
               </div>
-            ) : null;
+            );
           })}
         </div>
       </div>

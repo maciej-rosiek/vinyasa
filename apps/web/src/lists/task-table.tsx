@@ -25,7 +25,9 @@ import { isGroupable, isPropertyField } from './properties.ts';
 import type { ListContext } from './properties.ts';
 import { TaskCell } from './task-cell.tsx';
 import { TaskStatus } from './task-parts.tsx';
-import { DropLine, SelectBox, SubtaskCount, useTaskItem, useTaskRow } from './task-row.tsx';
+import { TreeCount, TreeToggle } from './tree-toggle.tsx';
+import type { TreePlace } from './tree-toggle.tsx';
+import { DropLine, SelectBox, useTaskItem, useTaskRow } from './task-row.tsx';
 import type { TaskItemProps } from './task-row.tsx';
 
 export const TABLE_ROW_HEIGHT = 36;
@@ -285,8 +287,12 @@ export const TableRow = memo(function TableRow({
   context,
   hasKeys,
   titleWidth,
+  depth,
+  branch,
+  isLoading,
+  hasToggles,
   ...item
-}: TaskItemProps & Pick<TableSetup, 'columns' | 'context'> & { hasKeys: boolean; titleWidth: number | null }) {
+}: TaskItemProps & TreePlace & Pick<TableSetup, 'columns' | 'context'> & { hasKeys: boolean; titleWidth: number | null }) {
   const { task, groupId, projectId } = item;
   const { isHighlighted, isSelected, isDragged, edge } = useTaskItem(task.id, groupId);
   const row = useTaskRow(item);
@@ -301,12 +307,13 @@ export const TableRow = memo(function TableRow({
       <DropLine edge={edge} />
       <div className={`${TITLE_CELL} z-10 gap-2 pr-9 pl-2`} style={{ backgroundImage, ...titleStyle(titleWidth) }}>
         <SelectBox id={task.id} isSelected={isSelected} />
+        <TreeToggle task={task} depth={depth} branch={branch} isLoading={isLoading} hasToggles={hasToggles} />
         {hasKeys && <span className="min-w-16 shrink-0 text-ink-faint tabular-nums">{task.key}</span>}
         <TaskStatus task={task} projectId={projectId} />
         <span data-title className="min-w-0 truncate font-medium" title={task.title}>
           {task.title}
         </span>
-        {task.childCount > 0 && <SubtaskCount count={task.childCount} />}
+        <TreeCount task={task} branch={branch} />
         <OpenInProviderOnHover url={task.url} className="absolute right-1.5" />
       </div>
       {columns.map(({ field }, index) => (

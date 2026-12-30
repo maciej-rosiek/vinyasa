@@ -4,6 +4,7 @@ import { showToast } from '../ui/toasts.tsx';
 import type { Display } from './display.ts';
 import type { Drag, DropTarget } from './drag.ts';
 import { groupPath, hasSubgroups } from './grouping.ts';
+import { isTreeGroup } from './trees.ts';
 import type { GroupValue, TaskGroup } from './grouping.ts';
 
 export function dropTasks(
@@ -15,6 +16,12 @@ export function dropTasks(
   target: DropTarget,
   onArrangeable: () => void,
 ): void {
+  if (isTreeGroup(dragged.fromGroupId) || isTreeGroup(target.groupId)) {
+    if (dragged.fromGroupId === target.groupId && target.taskId !== null) {
+      actions.arrangeBeside(dragged.taskIds, { taskId: target.taskId, edge: target.edge });
+    }
+    return;
+  }
   const path = groupPath(groups, target.groupId);
   const group = path.at(-1);
   if (!group || (target.taskId !== null && dragged.taskIds.includes(target.taskId))) {
