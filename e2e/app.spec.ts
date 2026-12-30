@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, rowOf, test } from './stack.ts';
 
 test('the keyboard moves an issue, and undo brings it back', async ({ app, stack }) => {
@@ -183,6 +184,60 @@ test('sub-issues open below their parent in the list', async ({ app, stack }) =>
   await app.keyboard.press('ArrowLeft');
   await app.keyboard.press('ArrowLeft');
   await expect(rowOf(app, child)).toBeHidden();
+});
+
+test('the way back from an issue leads to the same place in the list and on the board', async ({ app, stack }) => {
+  // given
+  const list = app.getByRole('grid', { name: 'Issues' });
+  const places = () =>
+    app.evaluate(() =>
+      [...document.querySelectorAll('[data-task-id]')].map(
+        (row) => `${row.getAttribute('data-task-id')} ${row.getBoundingClientRect().top}`,
+      ),
+    );
+  const open = async (item: Locator) => {
+    const id = await item.getAttribute('data-task-id');
+    await item.click({ position: { x: 300, y: 12 } });
+    await expect(app).toHaveURL(`${stack.url}/issue/${id}`);
+    await expect(app.getByRole('textbox', { name: 'Title' })).toBeVisible();
+  };
+  await app.getByRole('button', { name: 'Show the sub-issues' }).first().click();
+  await expect(app.getByRole('button', { name: 'Hide the sub-issues' })).toBeVisible();
+  await app.getByRole('button', { name: /^In Review/ }).click();
+  await list.evaluate((area) => area.scrollTo({ top: 517 }));
+  await expect.poll(() => list.evaluate((area) => area.scrollTop)).toBe(517);
+  await app.mouse.move(700, 450);
+  const before = await places();
+
+  // when
+  await open(app.locator('[role=row][data-task-id]:hover'));
+  await app.goBack();
+  await expect(list).toBeVisible();
+
+  // then
+  expect(await list.evaluate((area) => area.scrollTop)).toBe(517);
+  await expect.poll(places).toEqual(before);
+
+  // when
+  await app.locator('[role=row][data-task-id]:hover').click({ position: { x: 300, y: 12 } });
+  await app.getByRole('main').getByRole('link', { name: stack.project.name }).click();
+
+  // then
+  await expect.poll(places).toEqual(before);
+
+  // when
+  await app.keyboard.press('Control+Shift+B');
+  const column = app.getByRole('region', { name: 'Todo' }).locator('[data-drag-scroll]');
+  await column.hover();
+  await app.mouse.wheel(0, 345);
+  await expect.poll(() => column.evaluate((area) => area.scrollTop)).toBe(345);
+  const cards = await places();
+  await open(app.locator('article[data-task-id]:hover'));
+  await app.keyboard.press('Escape');
+
+  // then
+  await expect.poll(() => column.evaluate((area) => area.scrollTop)).toBe(345);
+  await expect.poll(places).toEqual(cards);
 });
 
 test('the project picker suggests the project of the parent issue, and finds the others by name', async ({ app, stack }) => {

@@ -1,6 +1,6 @@
 import type { Notification, NotificationKind } from '@vinyasa/core';
 import { AtSign, CheckCheck, CircleCheck, Clock, Inbox, MessageSquare, UserRound } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation } from 'wouter';
 import { useQuery, useRecord } from '../replica/index.ts';
 import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
@@ -12,6 +12,7 @@ import { Button } from '../ui/button.tsx';
 import { timeAgo } from '../ui/dates.ts';
 import { StatusIcon } from '../ui/icons.tsx';
 import { ResizablePanel, panelSize } from '../ui/resizable-panel.tsx';
+import { useScrollMemory } from '../ui/scroll-memory.ts';
 import { useShortcuts } from '../ui/shortcuts.ts';
 
 const listSize = panelSize('inbox', { initial: 384, min: 260, max: 720 });
@@ -34,6 +35,8 @@ export function InboxPage({ notificationId }: { notificationId: string | null })
     [],
   );
   const opened = useRecord('notification', notificationId);
+  const listRef = useRef<HTMLDivElement>(null);
+  useScrollMemory(listRef, 'inbox');
   const unread = notifications.filter(({ read }) => !read);
 
   useEffect(() => {
@@ -80,7 +83,7 @@ export function InboxPage({ notificationId }: { notificationId: string | null })
             <CheckCheck size={14} /> Mark all as read
           </Button>
         </ScreenHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {notifications.length === 0 && <p className="p-6 text-center text-ink-muted">No notifications.</p>}
           {notifications.map((notification) => (
             <NotificationRow

@@ -14,6 +14,7 @@ import { Button } from '../ui/button.tsx';
 import { dayLabel } from '../ui/dates.ts';
 import { SharedValue, useSharedValue } from '../ui/keyed-state.ts';
 import { matches } from '../ui/menu.tsx';
+import { useScrollMemory } from '../ui/scroll-memory.ts';
 import { FavoriteButton } from './favorite-button.tsx';
 import { favoriteProjectIds, isOwn } from './own-projects.ts';
 
@@ -48,9 +49,13 @@ export function ProjectsPage({ tab }: { tab: ProjectTab }) {
   const entries = useProjectEntries(tab, query);
   const [highlighted, setHighlighted] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const hasMoved = useRef(false);
+  useScrollMemory(listRef, `projects/${tab}`);
   useEffect(() => setHighlighted(0), [tab, query]);
   useEffect(() => {
-    listRef.current?.querySelector('[data-highlighted=true]')?.scrollIntoView({ block: 'nearest' });
+    if (hasMoved.current) {
+      listRef.current?.querySelector('[data-highlighted=true]')?.scrollIntoView({ block: 'nearest' });
+    }
   }, [highlighted]);
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
@@ -58,6 +63,7 @@ export function ProjectsPage({ tab }: { tab: ProjectTab }) {
     const entry = entries[highlighted];
     if (step !== 0) {
       event.preventDefault();
+      hasMoved.current = true;
       setHighlighted(Math.max(0, Math.min(entries.length - 1, highlighted + step)));
     } else if (event.key === 'Enter' && entry) {
       event.preventDefault();

@@ -23,8 +23,9 @@ import { openComposer } from './composer-state.ts';
 import { viewImage } from './image-viewer.tsx';
 import { SubIssues } from './sub-issues.tsx';
 import { primaryProjectId } from './statuses.ts';
-import { highlighted, lastOpenedTask, openedTask, visibleTaskIds } from './targets.ts';
+import { highlighted, openedTask, steppedToTask, visibleTaskIds } from './targets.ts';
 import { TaskProperties } from './task-properties.tsx';
+import { useScrollMemory } from '../ui/scroll-memory.ts';
 import { useDelayedSave } from './use-delayed-save.ts';
 
 const issueIsWide = storedFlag('wide-issue', false);
@@ -45,7 +46,6 @@ export function TaskPage({ taskId, isInList = true }: { taskId: string; isInList
   useEffect(() => {
     openedTask.set(realId);
     highlighted.set(realId);
-    lastOpenedTask.set(realId);
     void replica.prepareTask(realId);
     void replica
       .openTask(realId)
@@ -69,6 +69,10 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
   const shownProject = project ?? parentProject;
   useFocus(projectId);
   const isWide = useSharedValue(issueIsWide);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  useScrollMemory(pageRef, `issue-page/${task.id}`);
+  useScrollMemory(textRef, `issue/${task.id}`);
 
   const viewClickedImage = ({ target }: MouseEvent) => {
     const id = target instanceof HTMLImageElement ? target.dataset.imageId : undefined;
@@ -125,8 +129,8 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
           <Ellipsis size={16} />
         </IconButton>
       </ScreenHeader>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden" data-scroll="">
-        <div className="min-w-0 flex-1 md:overflow-y-auto" data-drag-scroll="">
+      <div ref={pageRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden" data-scroll="">
+        <div ref={textRef} className="min-w-0 flex-1 md:overflow-y-auto" data-drag-scroll="">
           <article onClick={viewClickedImage} className={`mx-auto px-6 py-8 lg:px-10 ${isWide ? '' : 'max-w-190'}`}>
             <TaskTitle task={task} />
             <TaskDescription task={task} onFiles={upload} />
@@ -154,6 +158,7 @@ function Neighbors({ taskId }: { taskId: string }) {
   const go = (step: number) => {
     const next = ids[index + step];
     if (index >= 0 && next !== undefined) {
+      steppedToTask.set(next);
       navigate(`/issue/${next}`, { replace: true });
     }
   };

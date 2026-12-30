@@ -6,6 +6,7 @@ import { IconButton } from '../ui/button.tsx';
 import { useQuery } from '../replica/index.ts';
 import { highlighted } from '../tasks/targets.ts';
 import { useShared, useSharedValue } from '../ui/keyed-state.ts';
+import { usePageKey, useScrollMemory } from '../ui/scroll-memory.ts';
 import { useShortcuts } from '../ui/shortcuts.ts';
 import { dropTarget } from './drag.ts';
 import type { DragStart } from './drag.ts';
@@ -30,6 +31,8 @@ import { useListKeys } from './use-list-keys.ts';
 
 const HEADER_HEIGHT = 36;
 const OVERSCAN = 12;
+
+const collapsedOnPage = new Map<string, ReadonlySet<string>>();
 
 export interface TaskCollectionProps {
   groups: TaskGroup[];
@@ -58,7 +61,8 @@ export function TaskList({
   const rowHeight = table === null ? ROW_HEIGHT : TABLE_ROW_HEIGHT;
   const top = table === null ? 0 : TABLE_HEADER_HEIGHT;
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const pageKey = usePageKey();
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => collapsedOnPage.get(pageKey) ?? new Set());
 
   const toggled = useSharedValue(toggledTrees);
   const loaded = useSharedValue(loadedTrees);
@@ -106,6 +110,24 @@ export function TaskList({
     [groups, collapsed, hasHeaders, display, toggled, loaded],
   );
 
+  const place = useScrollMemory(scrollRef, `${pageKey}/${display.layout}`, (rows) => {
+    const tops = new Map<string, number>();
+    let end = top;
+    for (const entry of entries) {
+      if (entry.kind === 'task') {
+        tops.set(`${entry.row.groupId}/${entry.row.task.id}`, end);
+      }
+      end += entry.kind === 'header' ? HEADER_HEIGHT : rowHeight;
+    }
+    return rows
+      .filter(({ taskId }) => taskId !== highlighted.value)
+      .flatMap(({ groupId, taskId, y }) => {
+        const rowTop = tops.get(`${groupId}/${taskId}`);
+        return rowTop === undefined ? [] : [Math.max(0, rowTop - y)];
+      })
+      .at(0);
+  });
+
   const stickyRef = useRef<{ header: number; subheader: number }>({ header: -1, subheader: -1 });
   const rangeExtractor = useCallback(
     (range: Range) => {
@@ -129,6 +151,7 @@ export function TaskList({
     scrollMargin: top,
     scrollPaddingStart: top + (hasHeaders ? HEADER_HEIGHT : 0) + (subheaders.length > 0 ? HEADER_HEIGHT : 0),
     overscan: OVERSCAN,
+    initialOffset: place.top,
     rangeExtractor,
   });
 
@@ -175,14 +198,14 @@ export function TaskList({
     }
   }, [columns, titleWidth]);
 
-  const toggle = (groupId: string) =>
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (!next.delete(groupId)) {
-        next.add(groupId);
-      }
-      return next;
-    });
+  const toggle = (groupId: string) => {
+    const next = new Set(collapsed);
+    if (!next.delete(groupId)) {
+      next.add(groupId);
+    }
+    collapsedOnPage.set(pageKey, next);
+    setCollapsed(next);
+  };
 
   return (
     <div

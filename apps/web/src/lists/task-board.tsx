@@ -1,7 +1,8 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
+import type { VirtualItem } from '@tanstack/react-virtual';
 import type { Task } from '@vinyasa/core';
 import { Plus } from 'lucide-react';
-import { memo, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { useRecord, useReplica } from '../replica/index.ts';
 import { drag, dropTarget, startDrag } from './drag.ts';
 import { highlighted } from '../tasks/targets.ts';
@@ -9,6 +10,7 @@ import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
 import { IconButton } from '../ui/button.tsx';
 import { shortDate } from '../ui/dates.ts';
 import { useShared } from '../ui/keyed-state.ts';
+import { usePageKey, useScrollMemory } from '../ui/scroll-memory.ts';
 import { GroupMark } from './group-mark.tsx';
 import { leavesOf } from './grouping.ts';
 import type { TaskGroup } from './grouping.ts';
@@ -22,6 +24,8 @@ import { useListKeys } from './use-list-keys.ts';
 
 const CARD_ESTIMATE_PX = 104;
 const SUBHEADER_ESTIMATE_PX = 28;
+
+const measuredCards = new Map<string, VirtualItem[]>();
 
 interface Entry {
   group: TaskGroup;
@@ -41,8 +45,10 @@ export function TaskBoard({ groups, onAdd, ...items }: TaskCollectionProps) {
     onOpen: items.onOpen,
     reveal: (id) => document.querySelector(`[data-task-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
   });
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useScrollMemory(scrollRef, `${usePageKey()}/board`);
   return (
-    <div data-drag-scroll="" className="flex h-full gap-2 overflow-x-auto px-3 pt-2">
+    <div ref={scrollRef} data-drag-scroll="" className="flex h-full gap-2 overflow-x-auto px-3 pt-2">
       {groups.map((group) => (
         <Column key={group.id} group={group} onAdd={() => onAdd(group)} {...items} />
       ))}
@@ -54,6 +60,8 @@ function Column({ group, onAdd, ...items }: { group: TaskGroup; onAdd(): void } 
   const scrollRef = useRef<HTMLDivElement>(null);
   const isTarget = useShared(dropTarget, (target) => target?.groupId === group.id);
   const entries = useMemo(() => entriesOf(group), [group]);
+  const columnKey = `${usePageKey()}/board/${group.id}`;
+  const place = useScrollMemory(scrollRef, columnKey);
   const virtualizer = useVirtualizer({
     count: entries.length,
     getScrollElement: () => scrollRef.current,
@@ -61,7 +69,15 @@ function Column({ group, onAdd, ...items }: { group: TaskGroup; onAdd(): void } 
     getItemKey: (index) => (entries[index] ? `${entries[index].group.id}/${entries[index].task?.id}` : index),
     overscan: 5,
     gap: 8,
+    initialOffset: place.top,
+    initialMeasurementsCache: measuredCards.get(columnKey) ?? [],
   });
+  useEffect(
+    () => () => {
+      measuredCards.set(columnKey, virtualizer.takeSnapshot());
+    },
+    [columnKey, virtualizer],
+  );
   return (
     <section
       data-group-id={group.id}
