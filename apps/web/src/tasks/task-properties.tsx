@@ -12,6 +12,7 @@ import { dayLabel, dueState } from '../ui/dates.ts';
 import { PRIORITY_LABEL, PriorityIcon, StatusIcon } from '../ui/icons.tsx';
 import { ResizablePanel, panelSize } from '../ui/resizable-panel.tsx';
 import { CustomProperties } from './custom-properties.tsx';
+import { fieldProjectIds } from './inherited-fields.ts';
 import { Relations } from './relations.tsx';
 import { primaryProjectId, progressOf, statusOf } from './statuses.ts';
 
@@ -19,14 +20,13 @@ const propertiesSize = panelSize('properties', { initial: 272, min: 220, max: 56
 
 export function TaskProperties({ task }: { task: Task }) {
   const projectId = primaryProjectId(task);
-  const project = useRecord('project', projectId);
   const assignee = useRecord('user', task.assigneeId);
   const labels = useQuery(['label'], (store) => task.labelIds.flatMap((id) => store.get('label', id) ?? []), [task.labelIds]);
-  const projects = useQuery(
-    ['project'],
-    (store) => task.placements.flatMap((placement) => store.get('project', placement.projectId) ?? []),
-    [task.placements],
-  );
+  const projects = useQuery(['project', 'task'], (store) => fieldProjectIds(store, task).flatMap((id) => store.get('project', id) ?? []), [
+    task,
+  ]);
+  const [project] = projects;
+  const isInherited = projectId === null;
   const status = statusOf(task, projectId);
   const isLate = task.dueOn !== null && !isClosed(task.statusKind) && dueState(task.dueOn) === 'overdue';
   return (
@@ -99,7 +99,8 @@ export function TaskProperties({ task }: { task: Task }) {
           {projects.map(({ id, name, color }) => (
             <div key={id} className="flex h-7 items-center gap-2 px-2">
               <ProjectMark color={color} />
-              <span className="truncate">{name}</span>
+              <span className={`truncate ${isInherited ? 'text-ink-muted' : ''}`}>{name}</span>
+              {isInherited && <span className="shrink-0 text-mini text-ink-faint">from the parent</span>}
             </div>
           ))}
           <div className="px-2">

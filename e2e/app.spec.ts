@@ -722,3 +722,34 @@ test.describe('with a slow Asana', () => {
     await expect.poll(() => stack.sectionOf(task)).toBe('In Review');
   });
 });
+
+test('a sub-issue without a project has the fields of the project of its parent', async ({ app, stack }) => {
+  // given
+  const parent = stack.taskIn('Todo');
+  const fieldNamed = (name: string) =>
+    [...stack.world.fields.values()].find((field) => field.name === name && stack.project.fieldIds.includes(field.gid));
+  const [priority, platform] = [fieldNamed('Priority'), fieldNamed('Platform')];
+  const optionOf = (field: typeof priority, name: string) => field?.options.find((option) => option.name === name)?.gid ?? '';
+  const [firstPlatform] = platform?.options ?? [];
+  const child = stack.world.createTask(
+    parent.createdById,
+    {
+      name: 'Check the inherited fields',
+      fieldValues: { [priority?.gid ?? '']: optionOf(priority, 'High'), [platform?.gid ?? '']: [firstPlatform?.gid ?? ''] },
+    },
+    { parentId: parent.gid },
+  );
+
+  // when
+  await app.goto(`${stack.url}/issue/${child.gid}`);
+  const properties = app.getByRole('complementary', { name: 'Properties' });
+  await expect(properties.getByRole('button', { name: `Platform: ${firstPlatform?.name}` })).toBeVisible();
+  await expect(properties.getByText('from the parent')).toBeVisible();
+  await expect(properties.getByRole('button', { name: 'Priority' })).toHaveText('High');
+  await properties.getByRole('button', { name: 'Priority' }).click();
+  await app.keyboard.type('urgent');
+  await app.keyboard.press('Enter');
+
+  // then
+  await expect.poll(() => stack.world.tasks.get(child.gid)?.fieldValues[priority?.gid ?? '']).toBe(optionOf(priority, 'Urgent'));
+});

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '../replica/index.ts';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { storedFlag } from '../ui/storage.ts';
+import { fieldsOf } from './inherited-fields.ts';
 import { PropertyEditor } from './property-editor.tsx';
 import { Group } from './task-properties.tsx';
 
@@ -14,14 +15,7 @@ function isFilled(value: PropertyValue | undefined): boolean {
 }
 
 export function CustomProperties({ task }: { task: Task }) {
-  const properties = useQuery(
-    ['project'],
-    (store) => {
-      const all = task.placements.flatMap(({ projectId }) => store.get('project', projectId)?.properties ?? []);
-      return all.filter(({ id }, index) => all.findIndex((property) => property.id === id) === index);
-    },
-    [task.placements],
-  );
+  const properties = useQuery(['project', 'task'], (store) => fieldsOf(store, task), [task]);
   const showsEmpty = useSharedValue(showsEmptyFields);
   const [changedIds, setChangedIds] = useState<ReadonlySet<string>>(new Set());
   const available = properties.filter(({ id, type }) => type !== 'readOnly' || isFilled(task.properties[id]));

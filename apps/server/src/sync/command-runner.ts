@@ -13,6 +13,7 @@ import { deleteView, saveView } from './shared-views.ts';
 import { removeTasks, taskRecords, writeTasks } from './task-writer.ts';
 import { refreshTask, refreshTaskDetails } from './workspace-sync.ts';
 
+const MAX_PARENTS = 8;
 const outcomeRow = z.object({ created_id: z.string().nullable() });
 
 interface Effect {
@@ -191,10 +192,21 @@ async function removeFavorite({ replica, userId }: Member, id: string): Promise<
   return id;
 }
 
+async function fieldProjectIds({ replica }: Member, task: Task | null): Promise<string[]> {
+  let source = task;
+  for (let depth = 0; source && depth < MAX_PARENTS; depth += 1) {
+    if (source.placements.length > 0) {
+      return source.placements.map(({ projectId }) => projectId);
+    }
+    source = source.parentId === null ? null : await replica.read('task', source.parentId);
+  }
+  return [];
+}
+
 async function executeTaskCommand(member: Member, command: TaskCommand): Promise<Effect> {
   const { replica, connection, workspaceId, userId } = member;
   const task = command.type === 'createTask' ? null : await replica.read('task', command.taskId);
-  const { createdId } = await connection.execute(workspaceId, command, task);
+  const { createdId } = await connection.execute(workspaceId, command, task, await fieldProjectIds(member, task));
   switch (command.type) {
     case 'createTask': {
       const taskId = createdId ?? command.taskId;

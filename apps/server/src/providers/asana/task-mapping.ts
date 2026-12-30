@@ -2,13 +2,16 @@ import { PERSONAL_STATUSES, isClosed } from '@vinyasa/core';
 import type { Priority, PropertyValue, Status, StatusKind } from '@vinyasa/core';
 import type { SnapshotPlacement, TaskSnapshot } from '../port.ts';
 import { priorityOf } from './classification.ts';
-import { DONE_STATUS, EMPTY_FIELD_STATUS, isTaskKey, propertyTypeOf, sectionStatusOf } from './layout.ts';
+import { DONE_STATUS, EMPTY_FIELD_STATUS, ESTIMATE_FIELD, PRIORITY_FIELD, isTaskKey, propertyTypeOf, sectionStatusOf } from './layout.ts';
 import type { ProjectLayout } from './layout.ts';
 import { readAsanaHtml } from './read-rich-text.ts';
 import type { AsanaTask, FieldValue } from './schemas.ts';
 
 export function snapshotOf(task: AsanaTask, layouts: ReadonlyMap<string, ProjectLayout>): TaskSnapshot {
-  const own = task.memberships.flatMap(({ project }) => layouts.get(project.gid) ?? []);
+  const own =
+    task.memberships.length > 0
+      ? task.memberships.flatMap(({ project }) => layouts.get(project.gid) ?? [])
+      : inheritedLayouts(task, layouts);
   const placements = task.memberships.map((membership) => placementOf(task, membership, layouts.get(membership.project.gid)));
   const { body, lossless } = readAsanaHtml(task.html_notes);
   return {
@@ -37,6 +40,13 @@ export function snapshotOf(task: AsanaTask, layouts: ReadonlyMap<string, Project
     },
     description: { id: task.gid, body, editable: lossless },
   };
+}
+
+function inheritedLayouts(task: AsanaTask, layouts: ReadonlyMap<string, ProjectLayout>): ProjectLayout[] {
+  const fieldIds = new Set<string | undefined | null>(task.custom_fields.map(({ gid }) => gid));
+  return [...layouts.values()].filter(
+    ({ priorityField, estimateFieldId }) => fieldIds.has(priorityField?.id) || fieldIds.has(estimateFieldId),
+  );
 }
 
 function personalStatusOf(task: AsanaTask): { kind: StatusKind } {
@@ -74,13 +84,14 @@ function taskPriority(task: AsanaTask, layouts: ProjectLayout[]): Priority {
       return level.priority;
     }
   }
-  const unplaced = layouts.length === 0 ? task.custom_fields.find(({ name }) => /priority/i.test(name)) : undefined;
+  const unplaced = layouts.length === 0 ? task.custom_fields.find(({ name }) => PRIORITY_FIELD.test(name)) : undefined;
   return priorityOf(unplaced?.display_value ?? '');
 }
 
 function taskEstimate(task: AsanaTask, layouts: ProjectLayout[]): number | null {
   const ids = new Set(layouts.map(({ estimateFieldId }) => estimateFieldId));
-  return task.custom_fields.find(({ gid }) => ids.has(gid))?.number_value ?? null;
+  const isEstimate = ({ gid, name }: FieldValue) => (layouts.length === 0 ? ESTIMATE_FIELD.test(name) : ids.has(gid));
+  return task.custom_fields.find(isEstimate)?.number_value ?? null;
 }
 
 function propertyValueOf(field: FieldValue): PropertyValue {

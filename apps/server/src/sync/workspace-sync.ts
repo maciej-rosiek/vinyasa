@@ -41,7 +41,7 @@ export async function syncProjectList(member: Member): Promise<ProjectSummary[]>
 }
 
 function unloadedProject(summary: ProjectSummary): Project {
-  return { ...summary, statuses: [], properties: [], priorities: [], hasEstimate: false, settings: [], loaded: false };
+  return { ...summary, statuses: [], properties: [], statusField: null, priorities: [], hasEstimate: false, settings: [], loaded: false };
 }
 
 export async function syncAssignedTasks(member: Member): Promise<string[]> {

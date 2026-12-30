@@ -255,9 +255,9 @@ export function asanaConnection(options: ConnectionOptions): ProviderConnection 
       }
     },
 
-    async execute(workspaceId: string, command: TaskCommand, task: Task | null) {
+    async execute(workspaceId: string, command: TaskCommand, task: Task | null, fieldProjectIds: string[]) {
       const layoutFor = async (projectId: string) => layouts.get(projectId) ?? fetchLayout(projectId);
-      return executeCommand({ rest, layoutFor, workspaceId, task }, command);
+      return executeCommand({ rest, layoutFor, workspaceId, task, fieldProjectIds }, command);
     },
 
     async search(workspaceId, query) {

@@ -105,6 +105,7 @@ function projectLine(revision: number): RecordLine {
       statuses: [{ id: 'todo', name: 'Todo', kind: 'unstarted' }],
       properties: [],
       priorities: [],
+      statusField: null,
       hasEstimate: false,
       settings: [],
       loaded: true,

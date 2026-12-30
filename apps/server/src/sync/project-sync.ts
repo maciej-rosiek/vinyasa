@@ -33,6 +33,7 @@ export interface KnownProject {
 export class ProjectSyncs {
   readonly #database: Database;
   readonly #known = new Map<string, Map<string, KnownProject>>();
+  readonly #withFreshLayout = new Set<string>();
 
   constructor(database: Database) {
     this.#database = database;
@@ -48,6 +49,14 @@ export class ProjectSyncs {
 
   known(replicaId: string): ReadonlyMap<string, KnownProject> {
     return this.#known.get(replicaId) ?? new Map();
+  }
+
+  needsLayout(replicaId: string, projectId: string): boolean {
+    return !this.#withFreshLayout.has(`${replicaId}/${projectId}`);
+  }
+
+  rememberLayout(replicaId: string, projectId: string): void {
+    this.#withFreshLayout.add(`${replicaId}/${projectId}`);
   }
 
   find(replicaId: string, projectId: string): Promise<ProjectSync | undefined> {
@@ -111,6 +120,7 @@ export async function loadProject(syncs: ProjectSyncs, member: Member, projectId
     await draft.put('project', { ...snapshot.project, loaded: true });
     await syncs.saveCursor(replica.id, projectId, snapshot.cursor, userId, draft.queries);
   });
+  syncs.rememberLayout(replica.id, projectId);
 }
 
 export async function pollProject(syncs: ProjectSyncs, member: Member, projectId: string, inBackground: boolean): Promise<void> {
@@ -124,9 +134,10 @@ export async function pollProject(syncs: ProjectSyncs, member: Member, projectId
   if (changes.kind === 'expired' || changes.changedTaskIds.length > MAX_SINGLE_REFRESHES) {
     return loadProject(syncs, member, projectId, inBackground);
   }
-  if (changes.projectChanged) {
+  if (changes.projectChanged || syncs.needsLayout(replica.id, projectId)) {
     const project = await connection.project(projectId);
     await replica.change((draft) => draft.put('project', { ...project, loaded: true }));
+    syncs.rememberLayout(replica.id, projectId);
   }
   if (changes.deletedTaskIds.length > 0) {
     await replica.change((draft) => removeTasks(draft, changes.deletedTaskIds));

@@ -73,6 +73,7 @@ export interface Project {
   url: string;
   statuses: Status[];
   properties: Property[];
+  statusField: Property | null;
   priorities: Priority[];
   hasEstimate: boolean;
   settings: ProjectSetting[];

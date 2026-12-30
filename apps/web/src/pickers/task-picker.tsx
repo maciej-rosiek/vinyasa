@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQuery } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
+import { fieldProjectIds } from '../tasks/inherited-fields.ts';
 import { KIND_ORDER, commonProjectId, statusOf, statusesOf } from '../tasks/statuses.ts';
 import { STATUS_KIND_LABEL, StatusIcon } from '../ui/icons.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
@@ -109,8 +110,14 @@ function StatusPicker({ tasks, projectId: scopedProjectId, ...menu }: PickerProp
 
 function PriorityPicker({ tasks, ...menu }: PickerProps) {
   const actions = useActions();
-  const projectId = commonProjectId(tasks);
-  const allowed = useQuery(['project'], (store) => (projectId ? store.get('project', projectId)?.priorities : undefined), [projectId]);
+  const allowed = useQuery(
+    ['project', 'task'],
+    (store) => {
+      const projectId = common(tasks, (task) => fieldProjectIds(store, task)[0]);
+      return projectId === undefined ? undefined : store.get('project', projectId)?.priorities;
+    },
+    [tasks],
+  );
   const options = priorityOptions(
     common(tasks, ({ priority }) => priority) ?? null,
     allowed && allowed.length > 0 ? [0, ...allowed] : allowed,

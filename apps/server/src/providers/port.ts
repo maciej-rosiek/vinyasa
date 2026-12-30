@@ -29,7 +29,10 @@ export interface Directory {
   labels: Label[];
 }
 
-export type ProjectSummary = Omit<Project, 'statuses' | 'properties' | 'priorities' | 'hasEstimate' | 'settings' | 'loaded'>;
+export type ProjectSummary = Omit<
+  Project,
+  'statuses' | 'properties' | 'statusField' | 'priorities' | 'hasEstimate' | 'settings' | 'loaded'
+>;
 
 export type SnapshotPlacement = Omit<Placement, 'position'> & { position: number | null };
 
@@ -81,7 +84,7 @@ export interface ProviderConnection {
   assignedTasks(workspaceId: string): Promise<TaskSnapshot[]>;
   notifications(workspaceId: string): Promise<Notification[]>;
   markNotifications(workspaceId: string, notificationIds: string[], read: boolean): Promise<void>;
-  execute(workspaceId: string, command: TaskCommand, task: Task | null): Promise<{ createdId: string | null }>;
+  execute(workspaceId: string, command: TaskCommand, task: Task | null, fieldProjectIds: string[]): Promise<{ createdId: string | null }>;
   search(workspaceId: string, query: string): Promise<SearchResult[]>;
   attachmentUrl(attachmentId: string): Promise<string | null>;
   upload(taskId: string, file: UploadedFile): Promise<void>;

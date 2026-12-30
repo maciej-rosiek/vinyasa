@@ -120,10 +120,10 @@ function fieldResource(field: FieldObject): Resource {
 }
 
 export function taskResource(world: World, viewerId: string, task: TaskObject): Resource {
-  const visibleProjects = task.projectIds
-    .map((projectId) => world.project(projectId))
-    .filter((project) => world.canSeeProject(viewerId, project));
-  const fieldIds = new Set(visibleProjects.flatMap((project) => project.fieldIds));
+  const visible = (projectIds: string[]) =>
+    projectIds.map((projectId) => world.project(projectId)).filter((project) => world.canSeeProject(viewerId, project));
+  const visibleProjects = visible(task.projectIds);
+  const fieldIds = new Set(visible(fieldProjectIds(world, task)).flatMap((project) => project.fieldIds));
   const parent = task.parentId === null ? undefined : world.tasks.get(task.parentId);
   return {
     gid: task.gid,
@@ -159,6 +159,11 @@ export function taskResource(world: World, viewerId: string, task: TaskObject): 
       return field ? [fieldValueResource(world, field, task)] : [];
     }),
   };
+}
+
+function fieldProjectIds(world: World, task: TaskObject): string[] {
+  const parent = task.parentId === null ? undefined : world.tasks.get(task.parentId);
+  return task.projectIds.length > 0 || !parent ? task.projectIds : fieldProjectIds(world, parent);
 }
 
 function fieldValueResource(world: World, field: FieldObject, task: TaskObject): Resource {

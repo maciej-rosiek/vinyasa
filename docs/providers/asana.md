@@ -37,6 +37,8 @@ Asana does not confirm the email addresses of people. With a restricted `SIGNUP_
 
 A project can choose other fields in its settings.
 
+A subtask without a project of its own has the fields of the project of its parent, as in Asana. They can be changed on the sub-issue. A status field is one of its fields then: sections, and so the status of the project, do not exist for such a subtask, and its own status is To do or Done.
+
 ## Limits
 
 - Descriptions with embedded objects, or with tables that hold more than text, are shown but can only be edited in Asana, so nothing in them gets lost.

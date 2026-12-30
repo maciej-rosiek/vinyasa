@@ -10,8 +10,8 @@ export const EMPTY_FIELD_STATUS: Status = { id: 'none', name: 'No status', kind:
 
 const UNNAMED_SECTION = /^\(?(untitled section|no section)\)?$/i;
 const STATUS_FIELD = /^(task )?(status|stage|state|progress)$/i;
-const PRIORITY_FIELD = /priority/i;
-const ESTIMATE_FIELD = /^(estimate|story points?|points|effort|size)\b/i;
+export const PRIORITY_FIELD = /priority/i;
+export const ESTIMATE_FIELD = /^(estimate|story points?|points|effort|size)\b/i;
 
 export interface PriorityField {
   id: string;
@@ -42,6 +42,7 @@ export function layoutOf(asana: AsanaProject, sections: Named[], settings: Recor
       ...summaryOf(asana),
       statuses: statusField ? fieldStatuses(statusField) : sectionStatuses(sections),
       properties: fields.filter((field) => !hidden.has(field.gid) && !isTaskKey(field)).map(propertyOf),
+      statusField: statusField ? propertyOf(statusField) : null,
       priorities: priority?.levels.map((level) => level.priority) ?? [],
       hasEstimate: estimateField !== undefined,
       settings: [

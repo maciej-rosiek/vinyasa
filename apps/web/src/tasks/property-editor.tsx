@@ -8,6 +8,7 @@ import { dayLabel } from '../ui/dates.ts';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
 import { useActions } from './actions.ts';
+import { fieldsOf } from './inherited-fields.ts';
 import { idsWithSelection } from './targets.ts';
 
 export interface PropertyEditorProps {
@@ -59,11 +60,10 @@ export function PropertyEditor({ task, property, value, emptyLabel = 'Empty', on
 }
 
 function idsWithProperty(store: Store, taskIds: string[], propertyId: string): string[] {
-  return taskIds.filter((id) =>
-    store
-      .get('task', id)
-      ?.placements.some(({ projectId }) => store.get('project', projectId)?.properties.some((property) => property.id === propertyId)),
-  );
+  return taskIds.filter((id) => {
+    const task = store.get('task', id);
+    return task && fieldsOf(store, task).some((property) => property.id === propertyId);
+  });
 }
 
 function TypedValue({

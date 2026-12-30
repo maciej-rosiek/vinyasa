@@ -9,6 +9,7 @@ import { Notice } from '../lists/task-screen.tsx';
 import { ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
 import { useQuery, useRecord, useReplica } from '../replica/index.ts';
+import { fieldProjectIds } from './inherited-fields.ts';
 import { RichTextEditor, RichTextView } from '../rich-text/index.tsx';
 import { BackLink } from '../shell/back-link.tsx';
 import { ScreenHeader } from '../shell/screen-header.tsx';
@@ -23,7 +24,6 @@ import { Attachments } from './attachments.tsx';
 import { openComposer } from './composer-state.ts';
 import { viewImage } from './image-viewer.tsx';
 import { SubIssues } from './sub-issues.tsx';
-import { primaryProjectId } from './statuses.ts';
 import { highlighted, openedTask, steppedToTask, visibleTaskIds } from './targets.ts';
 import { TaskProperties } from './task-properties.tsx';
 import { useScrollMemory } from '../ui/scroll-memory.ts';
@@ -63,12 +63,10 @@ export function TaskPage({ taskId, isInList = true }: { taskId: string; isInList
 
 function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
   const replica = useReplica();
-  const projectId = primaryProjectId(task);
-  const project = useRecord('project', projectId);
   const parent = useRecord('task', task.parentId);
-  const parentProject = useRecord('project', parent ? primaryProjectId(parent) : null);
-  const shownProject = project ?? parentProject;
-  useFocus(projectId);
+  const shownProjectId = useQuery(['task'], (store) => fieldProjectIds(store, task)[0] ?? null, [task]);
+  const shownProject = useRecord('project', shownProjectId);
+  useFocus(shownProjectId);
   const isWide = useSharedValue(issueIsWide);
   const pageRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);

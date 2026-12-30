@@ -12,6 +12,7 @@ export interface ExecutionContext {
   layoutFor(projectId: string): Promise<ProjectLayout>;
   workspaceId: string;
   task: Task | null;
+  fieldProjectIds: string[];
 }
 
 export async function executeCommand(context: ExecutionContext, command: TaskCommand): Promise<{ createdId: string | null }> {
@@ -90,13 +91,16 @@ async function createTask(context: ExecutionContext, command: CommandOf<'createT
   return gid;
 }
 
-async function updateTask({ rest, layoutFor, task }: ExecutionContext, { taskId, changes }: CommandOf<'updateTask'>): Promise<void> {
-  const needsLayout = changes.priority !== undefined || changes.estimate !== undefined;
-  const layouts = needsLayout ? await Promise.all((task?.placements ?? []).map(({ projectId }) => layoutFor(projectId))) : [];
+async function updateTask(
+  { rest, layoutFor, task, fieldProjectIds }: ExecutionContext,
+  { taskId, changes }: CommandOf<'updateTask'>,
+): Promise<void> {
+  const changesFields = changes.priority !== undefined || changes.estimate !== undefined || changes.properties !== undefined;
+  const layouts = changesFields ? await Promise.all(fieldProjectIds.map(layoutFor)) : [];
   const customFields: Payload = {
     ...(changes.priority === undefined ? {} : priorityChange(layouts, changes.priority)),
     ...(changes.estimate === undefined ? {} : estimateChange(layouts, changes.estimate)),
-    ...(await propertyChanges(changes.properties ?? {}, task, layoutFor)),
+    ...propertyChanges(layouts, changes.properties ?? {}),
   };
   await rest.put(`/tasks/${taskId}`, {
     ...(changes.title === undefined ? {} : { name: changes.title }),
@@ -127,15 +131,7 @@ function estimateChange(layouts: ProjectLayout[], estimate: number | null): Payl
   return { [fieldId]: estimate };
 }
 
-async function propertyChanges(
-  properties: Record<string, PropertyValue>,
-  task: Task | null,
-  layoutFor: ExecutionContext['layoutFor'],
-): Promise<Payload> {
-  if (Object.keys(properties).length === 0) {
-    return {};
-  }
-  const layouts = await Promise.all((task?.placements ?? []).map(({ projectId }) => layoutFor(projectId)));
+function propertyChanges(layouts: ProjectLayout[], properties: Record<string, PropertyValue>): Payload {
   const definitions = layouts.flatMap(({ project }) => project.properties);
   return Object.fromEntries(
     Object.entries(properties).map(([id, value]) => {
