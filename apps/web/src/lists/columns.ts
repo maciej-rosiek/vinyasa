@@ -1,4 +1,5 @@
-import { COLUMN_FIELDS, MAX_COLUMN_PX, MIN_COLUMN_PX, ORDERINGS } from './display.ts';
+import type { Property } from '@vinyasa/core';
+import { COLUMN_FIELDS, MAX_COLUMN_PX, MAX_TITLE_PX, MIN_COLUMN_PX, MIN_TITLE_PX, ORDERINGS } from './display.ts';
 import type { Column, ColumnField, Display, Ordering } from './display.ts';
 import { isNewestFirst } from './ordering.ts';
 import { isPropertyField } from './properties.ts';
@@ -44,20 +45,27 @@ export function toggledColumn(columns: Column[], field: ColumnField): Column[] {
     : [...columns, columnOf(field)];
 }
 
-export function movedColumn(columns: Column[], index: number, step: 1 | -1): Column[] {
-  const column = columns[index];
-  return column ? columns.toSpliced(index, 1).toSpliced(index + step, 0, column) : columns;
+export function movedColumn(columns: Column[], from: number, to: number): Column[] {
+  const column = columns[from];
+  return column ? columns.toSpliced(from, 1).toSpliced(to, 0, column) : columns;
 }
 
 export function clampedWidth(width: number): number {
   return Math.round(Math.min(MAX_COLUMN_PX, Math.max(MIN_COLUMN_PX, width)));
 }
 
+export function clampedTitleWidth(width: number): number {
+  return Math.round(Math.min(MAX_TITLE_PX, Math.max(MIN_TITLE_PX, width)));
+}
+
 export function orderingFor(field: ColumnField | 'title'): Ordering | null {
   return isPropertyField(field) ? field : (ORDERINGS.find((candidate) => candidate === field) ?? null);
 }
 
-export function sortedBy({ orderBy, isReversed }: Display, ordering: Ordering | null): SortDirection | null {
+export function sortedBy(
+  { orderBy, isReversed }: Pick<Display, 'orderBy' | 'isReversed'>,
+  ordering: Ordering | null,
+): SortDirection | null {
   if (ordering === null || ordering !== orderBy) {
     return null;
   }
@@ -66,4 +74,47 @@ export function sortedBy({ orderBy, isReversed }: Display, ordering: Ordering | 
 
 export function sortingBy(orderBy: Ordering, direction: SortDirection): Pick<Display, 'orderBy' | 'isReversed'> {
   return { orderBy, isReversed: (direction === 'descending') !== isNewestFirst(orderBy) };
+}
+
+export function directionLabel(ordering: Ordering, direction: SortDirection, properties: ReadonlyMap<string, Property>): string {
+  const [ascending, descending] = directionLabels(ordering, properties);
+  return direction === 'ascending' ? ascending : descending;
+}
+
+type DirectionLabels = [ascending: string, descending: string];
+
+const DATES: DirectionLabels = ['Earliest first', 'Latest first'];
+const NAMES: DirectionLabels = ['A to Z', 'Z to A'];
+const NUMBERS: DirectionLabels = ['Lowest first', 'Highest first'];
+
+function directionLabels(ordering: Ordering, properties: ReadonlyMap<string, Property>): DirectionLabels {
+  switch (ordering) {
+    case 'due':
+    case 'start':
+    case 'created':
+    case 'updated':
+      return DATES;
+    case 'title':
+    case 'assignee':
+      return NAMES;
+    case 'priority':
+      return ['Urgent first', 'Low first'];
+    case 'estimate':
+      return NUMBERS;
+    case 'status':
+    case 'manual':
+      return ['First status first', 'Last status first'];
+    default:
+      switch (properties.get(ordering)?.type) {
+        case 'date':
+          return DATES;
+        case 'number':
+          return NUMBERS;
+        case 'select':
+        case 'multiSelect':
+          return ['First option first', 'Last option first'];
+        default:
+          return NAMES;
+      }
+  }
 }

@@ -2,11 +2,13 @@ import type { Property, PropertyValue, Task } from '@vinyasa/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Dot, NONE, dayOptions, typedDayOptions, useUserOptions } from '../pickers/options.tsx';
-import { useQuery } from '../replica/index.ts';
+import { useQuery, useStore } from '../replica/index.ts';
+import type { Store } from '../replica/index.ts';
 import { dayLabel } from '../ui/dates.ts';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
 import { useActions } from './actions.ts';
+import { idsWithSelection } from './targets.ts';
 
 export interface PropertyEditorProps {
   task: Task;
@@ -18,10 +20,11 @@ export interface PropertyEditorProps {
 
 export function PropertyEditor({ task, property, value, emptyLabel = 'Empty', onChanged }: PropertyEditorProps) {
   const actions = useActions();
+  const store = useStore();
   const [anchor, setAnchor] = useState<Element | null>(null);
   const change = (next: PropertyValue) => {
     onChanged?.();
-    actions.update([task.id], { properties: { [property.id]: next } });
+    actions.update(idsWithProperty(store, idsWithSelection(task.id), property.id), { properties: { [property.id]: next } });
   };
   if (property.type === 'number' || property.type === 'text') {
     return <TypedValue key={String(value)} property={property} value={value} emptyLabel={emptyLabel} onChange={change} />;
@@ -30,15 +33,23 @@ export function PropertyEditor({ task, property, value, emptyLabel = 'Empty', on
     <>
       <button
         type="button"
-        aria-label={property.name}
         disabled={property.type === 'readOnly'}
         onClick={(event) => setAnchor(event.currentTarget)}
         className="-mx-1.5 flex min-h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left enabled:hover:bg-active"
       >
+        <span className="sr-only">{property.name}: </span>
         <PropertyDisplay property={property} value={value} emptyLabel={emptyLabel} />
       </button>
       {anchor && <PropertyMenu anchor={anchor} property={property} value={value} onChange={change} onClose={() => setAnchor(null)} />}
     </>
+  );
+}
+
+function idsWithProperty(store: Store, taskIds: string[], propertyId: string): string[] {
+  return taskIds.filter((id) =>
+    store
+      .get('task', id)
+      ?.placements.some(({ projectId }) => store.get('project', projectId)?.properties.some((property) => property.id === propertyId)),
   );
 }
 

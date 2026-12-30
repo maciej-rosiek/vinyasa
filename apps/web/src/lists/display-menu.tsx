@@ -1,53 +1,40 @@
-import { Columns3, List, SlidersHorizontal, Table2 } from 'lucide-react';
+import { ArrowDownNarrowWide, ArrowUpNarrowWide, Columns3, List, SlidersHorizontal, Table2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, IconButton } from '../ui/button.tsx';
 import { Popover } from '../ui/popover.tsx';
-import type { Display } from './display.ts';
+import { Select } from '../ui/select.tsx';
+import type { Choice } from '../ui/select.tsx';
+import { directionLabel, sortedBy } from './columns.ts';
+import { GROUPINGS, ORDERINGS } from './display.ts';
+import type { Display, Grouping, Ordering } from './display.ts';
+import { describeField } from './fields.tsx';
+import { showsEveryColumn } from './grouping.ts';
 import { isGroupable } from './properties.ts';
 import type { ListContext } from './properties.ts';
+import { availableShownFields, defaultFields } from './shown-fields.ts';
 
-type Choices<Value> = [value: Value, label: string];
-
-const GROUPINGS: [Display['groupBy'], string][] = [
-  ['status', 'Status'],
-  ['assignee', 'Assignee'],
-  ['priority', 'Priority'],
-  ['project', 'Project'],
-  ['label', 'Label'],
-  ['none', 'No grouping'],
+const CLOSED: Choice<Display['closed']>[] = [
+  { value: 'all', label: 'All' },
+  { value: 'week', label: 'Past week' },
+  { value: 'none', label: 'None' },
 ];
-const ORDERINGS: [Display['orderBy'], string][] = [
-  ['manual', 'Manual'],
-  ['priority', 'Priority'],
-  ['updated', 'Last updated'],
-  ['created', 'Created'],
-  ['due', 'Due date'],
-  ['title', 'Title'],
-  ['status', 'Status'],
-  ['assignee', 'Assignee'],
-  ['start', 'Start date'],
-  ['estimate', 'Estimate'],
-];
-const CLOSED: [Display['closed'], string][] = [
-  ['all', 'All'],
-  ['week', 'Past week'],
-  ['none', 'None'],
-];
+const UNSORTED = 'unsorted';
 
 export interface DisplayMenuProps {
   display: Display;
   context: ListContext;
+  hasPriority: boolean;
+  isOpen: boolean;
   isChanged: boolean;
+  onOpenChange(isOpen: boolean): void;
   onChange(change: Partial<Display>): void;
   onReset(): void;
 }
 
-export function DisplayMenu({ display, context, isChanged, onChange, onReset }: DisplayMenuProps) {
+export function DisplayMenu(props: DisplayMenuProps) {
+  const { isOpen, onOpenChange } = props;
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
-  const [isOpen, setOpen] = useState(false);
-  const isProject = context.projectId !== null;
-  const properties = [...context.properties];
   return (
     <>
       <IconButton
@@ -55,61 +42,180 @@ export function DisplayMenu({ display, context, isChanged, onChange, onReset }: 
         label="Display options"
         data-popover={isOpen ? '' : undefined}
         aria-pressed={isOpen}
-        onClick={() => setOpen(!isOpen)}
+        onClick={() => onOpenChange(!isOpen)}
       >
         <SlidersHorizontal size={15} />
       </IconButton>
       {isOpen && (
-        <Popover anchor={button} placement="bottom-end" onClose={() => setOpen(false)} className="w-72 p-3">
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-active p-0.5">
-            <LayoutButton isActive={display.layout === 'list'} onClick={() => onChange({ layout: 'list' })}>
-              <List size={15} /> List
-            </LayoutButton>
-            <LayoutButton isActive={display.layout === 'table'} onClick={() => onChange({ layout: 'table' })}>
-              <Table2 size={15} /> Table
-            </LayoutButton>
-            <LayoutButton isActive={display.layout === 'board'} onClick={() => onChange({ layout: 'board' })}>
-              <Columns3 size={15} /> Board
-            </LayoutButton>
-          </div>
-          <div className="mt-3 flex flex-col gap-2">
-            <Choice
-              label="Grouping"
-              value={display.groupBy}
-              choices={[
-                ...GROUPINGS.filter(([value]) => !isProject || value !== 'project'),
-                ...properties
-                  .filter(([, property]) => isGroupable(property))
-                  .map(([field, { name }]): Choices<Display['groupBy']> => [field, name]),
-              ]}
-              onChange={(groupBy) => onChange({ groupBy })}
-            />
-            <Choice
-              label="Ordering"
-              value={display.orderBy}
-              choices={[
-                ...ORDERINGS.filter(([value]) => isProject || value !== 'manual'),
-                ...properties.map(([field, { name }]): Choices<Display['orderBy']> => [field, name]),
-              ]}
-              onChange={(orderBy) => onChange({ orderBy, isReversed: false })}
-            />
-            {display.orderBy !== 'manual' && (
-              <Toggle label="Reverse the order" isOn={display.isReversed} onChange={(isReversed) => onChange({ isReversed })} />
-            )}
-            <Choice label="Completed issues" value={display.closed} choices={CLOSED} onChange={(closed) => onChange({ closed })} />
-            <Toggle label="Show sub-issues" isOn={display.subIssues} onChange={(subIssues) => onChange({ subIssues })} />
-            <Toggle label="Show empty groups" isOn={display.emptyGroups} onChange={(emptyGroups) => onChange({ emptyGroups })} />
-          </div>
-          {isChanged && (
-            <div className="mt-3 flex justify-end border-t border-line pt-3">
-              <Button variant="ghost" onClick={onReset}>
-                Reset
-              </Button>
-            </div>
-          )}
+        <Popover takesFocus anchor={button} placement="bottom-end" onClose={() => onOpenChange(false)} className="w-80">
+          <DisplayOptions {...props} />
         </Popover>
       )}
     </>
+  );
+}
+
+function DisplayOptions({ display, context, hasPriority, isChanged, onChange, onReset }: DisplayMenuProps) {
+  const isProject = context.projectId !== null;
+  const groupings: Choice<Grouping>[] = [
+    ...GROUPINGS.filter((value) => value !== 'none' && (!isProject || value !== 'project')).map((value) => choiceOf(value, context)),
+    ...[...context.properties].filter(([, property]) => isGroupable(property)).map(([field]) => choiceOf(field, context)),
+  ];
+  const orderings: Choice<Ordering>[] = [
+    ...ORDERINGS.filter((value) => isProject || value !== 'manual').map((value) => choiceOf(value, context)),
+    ...[...context.properties.keys()].map((field) => choiceOf(field, context)),
+  ];
+  return (
+    <div className="max-h-[calc(var(--available-height)-1rem)] divide-y divide-line overflow-y-auto">
+      <div className="p-3">
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-active p-0.5">
+          <LayoutButton isActive={display.layout === 'list'} onClick={() => onChange({ layout: 'list' })}>
+            <List size={15} /> List
+          </LayoutButton>
+          <LayoutButton isActive={display.layout === 'table'} onClick={() => onChange({ layout: 'table' })}>
+            <Table2 size={15} /> Table
+          </LayoutButton>
+          <LayoutButton isActive={display.layout === 'board'} onClick={() => onChange({ layout: 'board' })}>
+            <Columns3 size={15} /> Board
+          </LayoutButton>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1 py-2 pr-1.5 pl-3">
+        <Row label="Grouping">
+          <Select
+            label="Grouping"
+            value={display.groupBy}
+            choices={[...groupings, { value: 'none', label: 'No grouping' }]}
+            onChange={(groupBy) => onChange({ groupBy, subGroupBy: groupBy === display.subGroupBy ? 'none' : display.subGroupBy })}
+          />
+        </Row>
+        {display.groupBy !== 'none' && (
+          <Row label="Sub-grouping">
+            <Select
+              label="Sub-grouping"
+              value={display.subGroupBy}
+              choices={[...groupings.filter(({ value }) => value !== display.groupBy), { value: 'none', label: 'No sub-grouping' }]}
+              onChange={(subGroupBy) => onChange({ subGroupBy })}
+            />
+          </Row>
+        )}
+        <Row label="Ordering">
+          <Select
+            label="Ordering"
+            value={display.orderBy}
+            choices={orderings}
+            onChange={(orderBy) =>
+              onChange({ orderBy, isReversed: false, ...(orderBy === 'manual' || orderBy === display.thenBy ? { thenBy: null } : {}) })
+            }
+          />
+          {display.orderBy !== 'manual' && (
+            <DirectionButton
+              orderBy={display.orderBy}
+              isReversed={display.isReversed}
+              context={context}
+              onChange={(isReversed) => onChange({ isReversed })}
+            />
+          )}
+        </Row>
+        {display.orderBy !== 'manual' && (
+          <Row label="Then by">
+            <Select<Ordering | typeof UNSORTED>
+              label="Then by"
+              value={display.thenBy ?? UNSORTED}
+              choices={[
+                ...orderings.filter(({ value }) => value !== 'manual' && value !== display.orderBy),
+                { value: UNSORTED, label: 'Nothing else' },
+              ]}
+              onChange={(value) => onChange({ thenBy: value === UNSORTED ? null : value, isThenReversed: false })}
+            />
+            {display.thenBy !== null && (
+              <DirectionButton
+                orderBy={display.thenBy}
+                isReversed={display.isThenReversed}
+                context={context}
+                onChange={(isThenReversed) => onChange({ isThenReversed })}
+              />
+            )}
+          </Row>
+        )}
+      </div>
+      <div className="flex flex-col gap-1 py-2 pr-1.5 pl-3">
+        <Row label="Completed issues">
+          <Select label="Completed issues" value={display.closed} choices={CLOSED} onChange={(closed) => onChange({ closed })} />
+        </Row>
+        <Toggle label="Show sub-issues" isOn={display.subIssues} onChange={(subIssues) => onChange({ subIssues })} />
+        {!showsEveryColumn(display) && display.groupBy !== 'none' && (
+          <Toggle label="Show empty groups" isOn={display.emptyGroups} onChange={(emptyGroups) => onChange({ emptyGroups })} />
+        )}
+      </div>
+      {display.layout !== 'table' && <FieldToggles display={display} context={context} hasPriority={hasPriority} onChange={onChange} />}
+      {isChanged && (
+        <div className="flex justify-end p-2">
+          <Button variant="ghost" onClick={onReset}>
+            Reset
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FieldToggles({
+  display,
+  context,
+  hasPriority,
+  onChange,
+}: Pick<DisplayMenuProps, 'display' | 'context' | 'hasPriority' | 'onChange'>) {
+  const shown = display.fields ?? defaultFields(display, context, hasPriority);
+  return (
+    <div role="group" aria-label="Shown fields" className="p-3">
+      <div className="mb-2 text-mini text-ink-faint">Shown fields</div>
+      <div className="flex flex-wrap gap-1.5">
+        {availableShownFields(context).map((field) => {
+          const isShown = shown.includes(field);
+          return (
+            <button
+              key={field}
+              type="button"
+              aria-pressed={isShown}
+              onClick={() => onChange({ fields: isShown ? shown.filter((own) => own !== field) : [...shown, field] })}
+              className={`h-6 max-w-full truncate rounded-md border px-2 text-mini ${isShown ? 'border-line-strong bg-active text-ink' : 'border-line text-ink-faint hover:text-ink'}`}
+            >
+              {describeField(field, context.properties).label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function choiceOf<Value extends Grouping | Ordering>(value: Value, context: ListContext): Choice<Value> {
+  if (value === 'manual') {
+    return { value, label: 'Manual' };
+  }
+  if (value === 'none') {
+    return { value, label: 'No grouping' };
+  }
+  return { value, ...describeField(value, context.properties) };
+}
+
+function DirectionButton(props: { orderBy: Ordering; isReversed: boolean; context: ListContext; onChange(isReversed: boolean): void }) {
+  const { orderBy, isReversed, context, onChange } = props;
+  const direction = sortedBy({ orderBy, isReversed }, orderBy) ?? 'ascending';
+  return (
+    <IconButton label={`${directionLabel(orderBy, direction, context.properties)}, reverse`} onClick={() => onChange(!isReversed)}>
+      {direction === 'ascending' ? <ArrowUpNarrowWide size={14} /> : <ArrowDownNarrowWide size={14} />}
+    </IconButton>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex h-7 items-center gap-1">
+      <span className="flex-1 whitespace-nowrap text-ink-muted">{label}</span>
+      {children}
+    </div>
   );
 }
 
@@ -126,37 +232,12 @@ function LayoutButton({ isActive, onClick, children }: { isActive: boolean; onCl
   );
 }
 
-function Choice<Value extends string>(props: { label: string; value: Value; choices: [Value, string][]; onChange(value: Value): void }) {
-  const { label, value, choices, onChange } = props;
-  return (
-    <label className="flex h-7 items-center justify-between gap-3">
-      <span className="text-ink-muted">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => {
-          const chosen = choices.find(([candidate]) => candidate === event.target.value);
-          if (chosen) {
-            onChange(chosen[0]);
-          }
-        }}
-        className="h-7 w-32 rounded-md border border-line-strong bg-raised px-2"
-      >
-        {choices.map(([candidate, name]) => (
-          <option key={candidate} value={candidate}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 export function Toggle({ label, isOn, onChange }: { label: string; isOn: boolean; onChange(isOn: boolean): void }) {
   return (
-    <label className="flex h-7 items-center justify-between gap-3">
+    <label className="flex h-7 items-center justify-between gap-3 pr-1.5">
       <span className="text-ink-muted">{label}</span>
       <input type="checkbox" role="switch" checked={isOn} onChange={(event) => onChange(event.target.checked)} className="peer sr-only" />
-      <span className="relative h-4 w-7 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-accent after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-3" />
+      <span className="relative h-4 w-7 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-3" />
     </label>
   );
 }

@@ -36,6 +36,11 @@ interface Placing extends Neighbors {
   statusId: string;
 }
 
+interface Undoable {
+  what: string;
+  undo(): void;
+}
+
 interface Step {
   command: Command;
   inverse: Command | null;
@@ -43,7 +48,7 @@ interface Step {
 
 export class Actions {
   readonly #replica: Replica;
-  readonly #undoStack: (() => void)[] = [];
+  readonly #undoStack: Undoable[] = [];
 
   constructor(replica: Replica) {
     this.#replica = replica;
@@ -149,7 +154,7 @@ export class Actions {
       DELETE_DELAY_MS,
     );
     const undo = () => pending.forEach(({ id }) => this.#replica.withdraw(id));
-    this.#remember(undo);
+    this.remember(`delete ${naming(tasks)}`, undo);
     showToast({ title: tasks.length === 1 ? 'Issue deleted' : `${tasks.length} issues deleted`, action: { label: 'Undo', run: undo } });
   }
 
@@ -185,7 +190,11 @@ export class Actions {
 
   deleteView(view: View): void {
     this.#run([{ command: { type: 'deleteView', viewId: view.id }, inverse: { type: 'saveView', view } }]);
-    showToast({ title: `View "${view.name}" deleted`, action: { label: 'Undo', run: () => this.undo() } });
+    showToast({
+      title: `View "${view.name}" deleted`,
+      detail: view.sharing === undefined ? '' : 'Colleagues do not see it any more.',
+      action: { label: 'Undo', run: () => this.undo() },
+    });
   }
 
   toggleFavorite(projectId: string): void {
@@ -204,9 +213,10 @@ export class Actions {
   }
 
   undo(): void {
-    const undo = this.#undoStack.pop();
-    if (undo) {
-      undo();
+    const last = this.#undoStack.pop();
+    if (last) {
+      last.undo();
+      showToast({ title: `Undone: ${last.what}` });
     } else {
       showToast({ title: 'Nothing to undo' });
     }
@@ -262,16 +272,23 @@ export class Actions {
     if (commands.length === 0) {
       return;
     }
+    const taskIds = new Set(commands.flatMap((command) => ('taskId' in command ? command.taskId : [])));
+    const what = taskIds.size === 0 ? 'the last change' : `change ${naming(this.#tasks([...taskIds]))}`;
     this.#replica.run(commands);
-    this.#remember(() => this.#replica.run(inverses));
+    this.remember(what, () => this.#replica.run(inverses));
   }
 
-  #remember(undo: () => void): void {
-    this.#undoStack.push(undo);
+  remember(what: string, undo: () => void): void {
+    this.#undoStack.push({ what, undo });
     if (this.#undoStack.length > UNDO_DEPTH) {
       this.#undoStack.shift();
     }
   }
+}
+
+function naming(tasks: Task[]): string {
+  const [first] = tasks;
+  return tasks.length === 1 && first ? `"${first.key ?? first.title}"` : `${tasks.length} issues`;
 }
 
 export const ActionsContext = createContext<Actions | null>(null);

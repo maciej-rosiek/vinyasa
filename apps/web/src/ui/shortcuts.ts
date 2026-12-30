@@ -32,9 +32,12 @@ window.addEventListener('keydown', (event) => {
   if (isTyping(event.target) && !key.startsWith('mod+') && key !== 'escape') {
     return;
   }
+  if (key === 'enter' && isControl(event.target)) {
+    return;
+  }
   const chord = chordStart && Date.now() - chordStart.at < CHORD_MS ? `${chordStart.key} ${key}` : null;
   chordStart = null;
-  for (const { bindings, isModal } of layers.toReversed()) {
+  for (const { bindings, isModal } of layers.toReversed().toSorted((left, right) => Number(right.isModal) - Number(left.isModal))) {
     const action = (chord === null ? undefined : bindings.current[chord]) ?? bindings.current[key];
     if (action) {
       event.preventDefault();
@@ -60,4 +63,8 @@ function nameOf(event: KeyboardEvent): string {
 
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select') !== null);
+}
+
+function isControl(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.closest('button, a[href]') !== null;
 }

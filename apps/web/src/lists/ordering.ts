@@ -15,7 +15,17 @@ export function isNewestFirst(orderBy: Ordering): boolean {
   return NEWEST_FIRST.includes(orderBy);
 }
 
-export function comparisonOf({ orderBy, isReversed }: Display, context: ListContext, store: Store): Comparison {
+export function comparisonOf(display: Display, context: ListContext, store: Store): Comparison {
+  const { orderBy, isReversed, thenBy, isThenReversed } = display;
+  const first = comparisonBy(orderBy, isReversed, context, store);
+  const second =
+    thenBy === null || thenBy === orderBy
+      ? (left: Task, right: Task) => compareTies(orderBy, left, right)
+      : comparisonBy(thenBy, isThenReversed, context, store);
+  return (left, right) => first(left, right) || second(left, right) || compareAge(left, right);
+}
+
+function comparisonBy(orderBy: Ordering, isReversed: boolean, context: ListContext, store: Store): Comparison {
   const keys = new Map<string, SortKey>();
   const read = sortKeyOf(orderBy, context, store);
   const keyOf = (task: Task): SortKey => {
@@ -28,7 +38,7 @@ export function comparisonOf({ orderBy, isReversed }: Display, context: ListCont
     return key;
   };
   const direction = (orderBy !== 'manual' && isReversed) !== isNewestFirst(orderBy) ? -1 : 1;
-  return (left, right) => compareKeys(keyOf(left), keyOf(right), direction) || compareTies(orderBy, left, right);
+  return (left, right) => compareKeys(keyOf(left), keyOf(right), direction);
 }
 
 function compareKeys(left: SortKey, right: SortKey, direction: number): number {
@@ -42,8 +52,11 @@ function compareKeys(left: SortKey, right: SortKey, direction: number): number {
 }
 
 function compareTies(orderBy: Ordering, left: Task, right: Task): number {
-  const byDue = orderBy === 'priority' ? compareKeys(dayKey(left.dueOn), dayKey(right.dueOn), 1) : 0;
-  return byDue || Date.parse(right.createdAt) - Date.parse(left.createdAt);
+  return orderBy === 'priority' ? compareKeys(dayKey(left.dueOn), dayKey(right.dueOn), 1) : 0;
+}
+
+function compareAge(left: Task, right: Task): number {
+  return Date.parse(right.createdAt) - Date.parse(left.createdAt);
 }
 
 function dayKey(day: string | null): number | null {

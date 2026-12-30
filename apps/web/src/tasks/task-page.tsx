@@ -23,7 +23,7 @@ import { openComposer } from './composer-state.ts';
 import { viewImage } from './image-viewer.tsx';
 import { SubIssues } from './sub-issues.tsx';
 import { primaryProjectId } from './statuses.ts';
-import { highlighted, openedTask, visibleTaskIds } from './targets.ts';
+import { highlighted, lastOpenedTask, openedTask, visibleTaskIds } from './targets.ts';
 import { TaskProperties } from './task-properties.tsx';
 import { useDelayedSave } from './use-delayed-save.ts';
 
@@ -45,6 +45,7 @@ export function TaskPage({ taskId, isInList = true }: { taskId: string; isInList
   useEffect(() => {
     openedTask.set(realId);
     highlighted.set(realId);
+    lastOpenedTask.set(realId);
     void replica.prepareTask(realId);
     void replica
       .openTask(realId)

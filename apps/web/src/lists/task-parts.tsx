@@ -1,14 +1,16 @@
-import type { Label, Task } from '@vinyasa/core';
+import type { Label, Property, Task } from '@vinyasa/core';
 import { CalendarDays } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import { useQuery, useRecord } from '../replica/index.ts';
 import { openPicker } from '../pickers/picker-state.ts';
 import type { PickerKind } from '../pickers/picker-state.ts';
 import { Dot, ProjectMark } from '../pickers/options.tsx';
+import { idsWithSelection } from '../tasks/targets.ts';
 import { primaryProjectId, progressOf, statusOf } from '../tasks/statuses.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { dayLabel, dueState } from '../ui/dates.ts';
 import { PRIORITY_LABEL, PriorityIcon, StatusIcon } from '../ui/icons.tsx';
+import { optionIdsOf, valueOf } from './properties.ts';
 
 export const CELL_BUTTON = 'h-full w-full min-w-0 shrink! justify-start! gap-1.5 px-2 text-left hover:bg-active';
 
@@ -25,7 +27,7 @@ export function PickerButton(props: {
   const { kind, taskId, projectId, label, children, className = '' } = props;
   const open = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
-    openPicker({ kind, taskIds: [taskId], anchor: event.currentTarget, projectId });
+    openPicker({ kind, taskIds: idsWithSelection(taskId), anchor: event.currentTarget, projectId });
   };
   return (
     <button
@@ -142,10 +144,66 @@ export function TaskDueDate({ task }: { task: Task }) {
   );
 }
 
-export function Chip({ children }: { children: ReactNode }) {
+export function Chip({ children, title }: { children: ReactNode; title?: string }) {
   return (
-    <span className="inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-2 text-mini whitespace-nowrap text-ink-muted">
+    <span
+      title={title}
+      className="inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-2 text-mini whitespace-nowrap text-ink-muted"
+    >
       {children}
+    </span>
+  );
+}
+
+export function TaskProperty({ task, property }: { task: Task; property: Property }) {
+  const value = valueOf(task, property);
+  const names = useQuery(
+    ['user'],
+    (store) => (property.type === 'people' && Array.isArray(value) ? value.flatMap((id) => store.get('user', id)?.name ?? []) : []),
+    [property, value],
+  );
+  if (value === null) {
+    return null;
+  }
+  switch (property.type) {
+    case 'select':
+    case 'multiSelect': {
+      const chosenIds = optionIdsOf(task, property);
+      return property.options
+        .filter(({ id }) => chosenIds.includes(id))
+        .map(({ id, name, color }) => (
+          <Chip key={id} title={`${property.name}: ${name}`}>
+            <Dot color={color} />
+            <span className="max-w-28 truncate">{name}</span>
+          </Chip>
+        ));
+    }
+    case 'people':
+      return <TextChip name={property.name} text={names.join(', ')} />;
+    case 'date':
+      return <TextChip name={property.name} text={`${property.name} ${dayLabel(String(value))}`} />;
+    case 'number':
+      return <TextChip name={property.name} text={`${property.name} ${value}`} />;
+    default:
+      return <TextChip name={property.name} text={String(value)} />;
+  }
+}
+
+export function TextChip({ name, text }: { name: string; text: string }) {
+  return (
+    <Chip title={`${name}: ${text}`}>
+      <span className="max-w-36 truncate">{text}</span>
+    </Chip>
+  );
+}
+
+export function Estimate({ points }: { points: number }) {
+  return (
+    <span
+      title={`${points} points`}
+      className="inline-flex h-5.5 shrink-0 items-center rounded-full border border-line-strong px-2 text-mini text-ink-muted tabular-nums"
+    >
+      {points}
     </span>
   );
 }

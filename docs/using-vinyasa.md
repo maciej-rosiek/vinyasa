@@ -6,21 +6,36 @@
 
 ## Lists and boards
 
-**My issues**, **All issues** and every project show their issues as a list or as a board. `Ctrl Shift B` switches between them.
+**My issues**, **All issues** and every project show their issues as a list, a table or a board. `Ctrl Shift B` switches between list and board.
 
-- **Display options** choose the layout (list, table or board), how issues are grouped and sorted, and which completed issues you see. The fields of your projects are there too.
-- **Filter** (`F`) narrows the list by status, assignee, priority, label, project, creator, due date or any field. The value "Me" means whoever looks at the list.
-- **Save as view** appears once you change a filter or the display. It keeps both under a name in the sidebar.
+- **Display options** (`Shift V`) choose the layout (list, table or board), the grouping and one more grouping inside it, the ordering and a second one for what is equal, which completed issues you see, and which fields a row or a card shows. The fields of your projects are there too.
+- **Filter** (`F`) narrows the list. See below.
+- **Save as view** appears once you change a filter or the display. It keeps both under a name.
+
+`Ctrl Z` also takes back a change of the filters or the display.
+
+### Filters
+
+Press `F` and type what you look for: `urgent`, `me`, the name of a label, or a part of a title. Or choose a field first, then its values.
+
+- A condition can have several values, and one of them is enough. Click **is** to turn it into **is not**. With several labels you can also ask for **has all of**.
+- Dates and numbers take ranges. Type `10 days`, `last 2 weeks` or `jan 5`, or choose **Custom range**.
+- Click the **and** between two conditions to change it to **or**.
+- **Group of conditions**, at the end of the filter menu, puts conditions in brackets: "Priority is Urgent, **or** (Label is Bug **and** nobody is assigned)". A group always joins its conditions the other way than the rest of the filter.
+- "Me" means the person who looks at the list, so a shared view fits everyone.
+- A filter by a completed status shows all completed issues, even when the display options hide them.
 
 ### Tables
 
-In the table layout, the `+` at the end of the header adds and removes columns. Click the name of a column to sort or group by it, to move it or to hide it, and drag its edge to change the width. Click a cell to change its value.
+In the table layout, the `+` at the end of the header adds and removes columns. Click the name of a column to sort or group by it, or to hide it. Drag the name to move the column, and drag its edge to change the width. A double click on the edge brings the usual width back. Click a cell to change its value: when the issue is selected, all selected issues change.
 
-### Shared views
+### Views
 
-A view is yours alone until you share it. **Share** has three choices: only you, everyone who sees the project (or everyone in the workspace, for a view that is not of a project), or everyone, and they can change it too. The views of a project are tabs at its top.
+The views of a project are tabs at its top. Click the name of a view to rename it. The `...` button also duplicates and deletes it.
 
-You can always filter and sort a shared view for yourself. Nobody else sees that until you press **Save for everyone**. **Save as my copy** keeps it as your own view.
+A view is yours alone until you share it. **Share** has three choices: only you, everyone who sees the project (or everyone in the workspace, for a view that is not of a project), or everyone, and they can change it too.
+
+You can always filter and sort a view for yourself. Your changes stay until you reload the page, and **Discard** drops them. Nobody else sees them until you press **Save for everyone**. **Save as my copy** keeps them as your own view.
 
 Views live only in Vinyasa, the task tracker does not get them.
 
@@ -98,6 +113,7 @@ You can keep reading and changing issues. Your changes wait on your computer and
 | `Ctrl A` | Select all |
 | `Esc` | Clear the selection, or go back |
 | `F` | Filter |
+| `Shift V` | Display options |
 | `Shift F` | Add the project to the favorites |
 | `Ctrl Shift B` | Switch between list and board |
 

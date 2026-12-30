@@ -1,222 +1,222 @@
-import type { Property } from '@vinyasa/core';
-import { ListFilter, UserRound, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
-import { useQuery } from '../replica/index.ts';
-import { Dot, NONE, priorityOptions, statusOptions, useLabelOptions, useProjectOptions, useUserOptions } from '../pickers/options.tsx';
-import { KIND_ORDER } from '../tasks/statuses.ts';
 import { Button, IconButton } from '../ui/button.tsx';
-import { STATUS_KIND_LABEL, StatusIcon } from '../ui/icons.tsx';
 import { Menu } from '../ui/menu.tsx';
-import type { MenuOption } from '../ui/menu.tsx';
-import { FILTER_FIELDS } from './display.ts';
-import type { Display, Filter, FilterField } from './display.ts';
+import type { Display } from './display.ts';
 import { describeField } from './fields.tsx';
-import { ANY, ME } from './filtering.ts';
+import { hasManyValues } from './filtering.ts';
+import { ConditionMenu } from './filter-menu.tsx';
+import type { AddingFilter } from './filter-menu.tsx';
+import { labelOfTyped, useValueOptions } from './filter-values.tsx';
+import { NO_FILTER, OPERATORS, isGroup, otherMatch, replacedRule, tokenOf } from './filters.ts';
+import type { Condition, Filter, Match, Operator, Place, Rule } from './filters.ts';
 import type { ListContext } from './properties.ts';
 
-const ME_OPTION: MenuOption = { id: ME, label: 'Me', hint: 'whoever looks', icon: <UserRound size={14} /> };
+const NAMED_VALUES = 2;
+const WORD = { all: 'and', any: 'or' };
 
-const DAY_OPTIONS: MenuOption[] = [
-  { id: 'overdue', label: 'Overdue' },
-  { id: 'today', label: 'Today' },
-  { id: 'week', label: 'In the next 7 days' },
-  { id: ANY, label: 'Has a date' },
-  { id: NONE, label: 'No date' },
-];
-
-interface FilterProps {
-  filters: Filter[];
+export interface FilterBarProps {
+  filter: Filter;
   context: ListContext;
+  hiddenClosed: number;
+  onAdd(adding: AddingFilter): void;
   onChange(change: Partial<Display>): void;
 }
 
-export function FilterButton({
-  filters,
-  context,
-  onChange,
-  isOpen,
-  onOpenChange,
-}: FilterProps & { isOpen: boolean; onOpenChange(isOpen: boolean): void }) {
-  const [button, setButton] = useState<HTMLButtonElement | null>(null);
-  const [field, setField] = useState<FilterField | null>(null);
-  const available: FilterField[] = [
-    ...FILTER_FIELDS.filter((candidate) => candidate !== 'project' || context.projectId === null),
-    ...context.properties.keys(),
-  ];
-  const close = () => {
-    setField(null);
-    onOpenChange(false);
-  };
-  return (
-    <>
-      <IconButton
-        ref={setButton}
-        label="Filter"
-        aria-pressed={filters.length > 0}
-        onClick={() => onOpenChange(!isOpen)}
-        data-popover={isOpen ? '' : undefined}
-      >
-        <ListFilter size={15} />
-      </IconButton>
-      {isOpen && field === null && (
-        <Menu
-          key="fields"
-          anchor={button}
-          placement="bottom-end"
-          placeholder="Filter by..."
-          shortcut="F"
-          options={available.map((id) => ({ id, ...describeField(id, context.properties) }))}
-          onChoose={(id) => setField(available.find((candidate) => candidate === id) ?? null)}
-          keepOpen
-          onClose={close}
-        />
-      )}
-      {isOpen && field !== null && (
-        <ValueMenu
-          key={field}
-          anchor={button}
-          filter={filterOn(filters, field)}
-          context={context}
-          onClose={close}
-          onChange={(filter) => onChange({ filters: withFilter(filters, filter) })}
-        />
-      )}
-    </>
-  );
-}
-
-export function FilterChips({ filters, context, onChange }: FilterProps) {
-  if (filters.length === 0) {
+export function FilterBar({ filter, context, hiddenClosed, onAdd, onChange }: FilterBarProps) {
+  const { match, rules } = filter;
+  if (rules.length === 0) {
     return null;
   }
+  const change = (filters: Filter) => onChange({ filters });
+  const joined = (level: Match) => <Joiner match={level} onToggle={() => change({ match: otherMatch(match), rules })} />;
+  const replace = (index: number, rule: Rule) => change(replacedRule(filter, index, rule));
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-4 py-2">
-      {filters.map((filter) => (
-        <FilterChip
-          key={filter.field}
-          filter={filter}
-          context={context}
-          onChange={(next) => onChange({ filters: withFilter(filters, next) })}
-        />
+    <div
+      role="group"
+      aria-label="Filters"
+      className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-4 py-2 text-mini"
+    >
+      {rules.map((rule, index) => (
+        <div key={index} className="flex max-w-full flex-wrap items-center gap-1.5">
+          {index > 0 && joined(match)}
+          {isGroup(rule) ? (
+            <div
+              role="group"
+              aria-label="Group of conditions"
+              className="flex flex-wrap items-center gap-1.5 rounded-lg bg-active px-1.5 py-1"
+            >
+              {rule.conditions.map((condition, position) => (
+                <div key={position} className="flex items-center gap-1.5">
+                  {position > 0 && joined(otherMatch(match))}
+                  <FilterChip
+                    condition={condition}
+                    context={context}
+                    onChange={(next) => replace(index, { conditions: rule.conditions.with(position, next) })}
+                  />
+                </div>
+              ))}
+              <AddButton label="Add to the group" place={{ kind: 'group', index }} onAdd={onAdd} />
+            </div>
+          ) : (
+            <FilterChip condition={rule} context={context} onChange={(next) => replace(index, next)} />
+          )}
+        </div>
       ))}
-      <Button variant="ghost" className="h-6" onClick={() => onChange({ filters: [] })}>
+      <AddButton label="Add a filter" place={{ kind: 'top' }} onAdd={onAdd} />
+      <Button variant="ghost" className="h-6 px-2" onClick={() => change(NO_FILTER)}>
         Clear
       </Button>
+      {hiddenClosed > 0 && (
+        <Button variant="ghost" className="ml-auto h-6 px-2 font-normal" onClick={() => onChange({ closed: 'all' })}>
+          {hiddenClosed} completed hidden <span className="font-medium text-ink">Show</span>
+        </Button>
+      )}
     </div>
   );
 }
 
-function FilterChip({ filter, context, onChange }: { filter: Filter; context: ListContext; onChange(filter: Filter): void }) {
-  const [anchor, setAnchor] = useState<Element | null>(null);
-  const options = useValueOptions(filter, context);
-  const { label, icon } = describeField(filter.field, context.properties);
-  const chosen = options.filter(({ id }) => filter.values.includes(id));
-  const part = 'flex h-6 items-center gap-1.5 px-2 hover:bg-active';
+function AddButton({ label, place, onAdd }: { label: string; place: Place; onAdd: FilterBarProps['onAdd'] }) {
   return (
-    <div className="flex items-center divide-x divide-line-strong overflow-hidden rounded-md border border-line-strong text-mini text-ink-muted">
-      <span className="flex h-6 items-center gap-1.5 px-2">
+    <IconButton
+      label={label}
+      data-add-filter={place.kind}
+      className="size-6"
+      onClick={(event) => onAdd({ anchor: event.currentTarget, place })}
+    >
+      <Plus size={13} />
+    </IconButton>
+  );
+}
+
+function Joiner({ match, onToggle }: { match: Match; onToggle(): void }) {
+  const other = WORD[otherMatch(match)];
+  return (
+    <button
+      type="button"
+      title={`${match === 'all' ? 'Both must be true' : 'One of them is enough'}. Click to use "${other}"`}
+      aria-label={`Joined with ${WORD[match]}, change to ${other}`}
+      onClick={onToggle}
+      className="h-6 rounded-md px-1 text-ink-faint hover:bg-active hover:text-ink"
+    >
+      {WORD[match]}
+    </button>
+  );
+}
+
+function FilterChip({
+  condition,
+  context,
+  onChange,
+}: {
+  condition: Condition;
+  context: ListContext;
+  onChange(condition: Condition): void;
+}) {
+  const [anchor, setAnchor] = useState<Element | null>(null);
+  const [isEmptied, setEmptied] = useState(false);
+  const [operatorAnchor, setOperatorAnchor] = useState<Element | null>(null);
+  const { field, operator, values } = condition;
+  const known = useValueOptions(context)(field);
+  const { label, icon } = describeField(field, context.properties);
+  const chosen = values.map(
+    (value) => known.find(({ id }) => id === value) ?? { id: value, label: labelOfTyped(field, value, context), icon: undefined },
+  );
+  const names = chosen.map((option) => option.label);
+  const canHaveAll = hasManyValues(field, context) && values.length > 1;
+  const wording = operatorLabel(operator, values);
+  const part = 'flex h-6 items-center gap-1.5 px-2 whitespace-nowrap hover:bg-active';
+  return (
+    <div className="flex max-w-full items-center divide-x divide-line-strong overflow-hidden rounded-md border border-line-strong bg-panel text-ink-muted">
+      <span className="flex h-6 items-center gap-1.5 px-2 whitespace-nowrap">
         {icon}
         {label}
       </span>
-      <button type="button" className={part} onClick={() => onChange({ ...filter, isNegated: !filter.isNegated })}>
-        {filter.isNegated ? 'is not' : 'is'}
+      <button
+        type="button"
+        aria-label={`${label} ${wording}, change`}
+        data-popover={operatorAnchor ? '' : undefined}
+        className={part}
+        onClick={(event) => {
+          if (canHaveAll) {
+            setOperatorAnchor(operatorAnchor ? null : event.currentTarget);
+          } else {
+            onChange({ field, operator: operator === 'isNot' ? 'is' : 'isNot', values });
+          }
+        }}
+      >
+        {wording}
       </button>
-      <button type="button" className={`${part} text-ink`} onClick={(event) => setAnchor(event.currentTarget)}>
+      <button
+        type="button"
+        aria-label={`${label}: ${names.join(', ')}`}
+        title={names.join(', ')}
+        data-popover={anchor ? '' : undefined}
+        className={`${part} min-w-0 text-ink`}
+        onClick={(event) => setAnchor(anchor ? null : event.currentTarget)}
+      >
         {chosen.length === 1 ? chosen[0]?.icon : null}
-        {chosen.length === 1 ? chosen[0]?.label : `${chosen.length} values`}
+        <span className="max-w-72 truncate">{names.slice(0, NAMED_VALUES).join(', ')}</span>
+        {names.length > NAMED_VALUES && <span className="text-ink-faint">+{names.length - NAMED_VALUES}</span>}
       </button>
-      <button type="button" aria-label="Remove filter" className={part} onClick={() => onChange({ ...filter, values: [] })}>
+      <button
+        type="button"
+        aria-label={`Remove the filter ${label}`}
+        className={part}
+        onClick={() => onChange({ field, operator, values: [] })}
+      >
         <X size={12} />
       </button>
-      {anchor && <ValueMenu anchor={anchor} filter={filter} context={context} onClose={() => setAnchor(null)} onChange={onChange} />}
+      {anchor && (
+        <ConditionMenu
+          anchor={anchor}
+          placement="bottom-start"
+          condition={isEmptied ? { field, operator, values: [] } : condition}
+          context={context}
+          onChange={(next) => {
+            setEmptied(next.values.length === 0);
+            if (next.values.length > 0) {
+              onChange(next);
+            }
+          }}
+          onClose={() => {
+            setAnchor(null);
+            if (isEmptied) {
+              onChange({ field, operator, values: [] });
+            }
+          }}
+        />
+      )}
+      {operatorAnchor && (
+        <Menu
+          isPlain
+          anchor={operatorAnchor}
+          placeholder={`${label}...`}
+          options={OPERATORS.map((id) => ({ id, label: operatorLabel(id, values), checked: id === operator }))}
+          onChoose={(id) => {
+            const next = OPERATORS.find((candidate) => candidate === id);
+            if (next) {
+              onChange({ field, operator: next, values });
+            }
+          }}
+          onClose={() => setOperatorAnchor(null)}
+        />
+      )}
     </div>
   );
 }
 
-function ValueMenu(props: {
-  anchor: Element | null;
-  filter: Filter;
-  context: ListContext;
-  onChange(filter: Filter): void;
-  onClose(): void;
-}) {
-  const { anchor, filter, context, onChange, onClose } = props;
-  const options = useValueOptions(filter, context);
-  const toggle = (id: string) =>
-    onChange({ ...filter, values: filter.values.includes(id) ? filter.values.filter((value) => value !== id) : [...filter.values, id] });
-  return (
-    <Menu
-      isMultiple
-      anchor={anchor}
-      placement="bottom-end"
-      placeholder={`${describeField(filter.field, context.properties).label}...`}
-      options={options.map((option) => ({
-        ...option,
-        hint: option.id === ME ? option.hint : undefined,
-        checked: filter.values.includes(option.id),
-      }))}
-      onChoose={toggle}
-      onClose={onClose}
-    />
-  );
-}
-
-function useValueOptions({ field, values }: Filter, { projectId, properties }: ListContext): MenuOption[] {
-  const statuses = useQuery(['project'], (store) => (projectId === null ? null : (store.get('project', projectId)?.statuses ?? [])), [
-    projectId,
-  ]);
-  const users = useUserOptions(undefined);
-  const labels = useLabelOptions(values);
-  const projects = useProjectOptions(values, { withNone: true });
-  switch (field) {
-    case 'status':
-      return statuses === null
-        ? KIND_ORDER.map((kind) => ({ id: kind, label: STATUS_KIND_LABEL[kind], icon: <StatusIcon kind={kind} /> }))
-        : statusOptions(statuses, null);
-    case 'assignee':
-      return [ME_OPTION, ...users];
-    case 'creator':
-      return [ME_OPTION, ...users.filter(({ id }) => id !== NONE)];
-    case 'priority':
-      return priorityOptions(null);
-    case 'label':
-      return [...labels, { id: NONE, label: 'No label' }];
-    case 'project':
-      return projects;
-    case 'due':
-      return DAY_OPTIONS;
-    default:
-      return propertyValueOptions(properties.get(field), users);
+function operatorLabel(operator: Operator, values: string[]): string {
+  if (values.some((value) => tokenOf(value).kind === 'text')) {
+    return operator === 'isNot' ? 'does not contain' : 'contains';
   }
-}
-
-function propertyValueOptions(property: Property | undefined, users: MenuOption[]): MenuOption[] {
-  const presence = [
-    { id: ANY, label: 'Has a value' },
-    { id: NONE, label: 'Empty' },
-  ];
-  switch (property?.type) {
-    case 'select':
-    case 'multiSelect':
-      return [...property.options.map(({ id, name, color }) => ({ id, label: name, icon: <Dot color={color} /> })), ...presence];
-    case 'people':
-      return [ME_OPTION, ...users.filter(({ id }) => id !== NONE), ...presence];
-    case 'date':
-      return DAY_OPTIONS;
-    default:
-      return presence;
+  const isOne = values.length === 1;
+  switch (operator) {
+    case 'is':
+      return isOne ? 'is' : 'is any of';
+    case 'isNot':
+      return isOne ? 'is not' : 'is none of';
+    case 'hasAll':
+      return isOne ? 'is' : 'has all of';
   }
-}
-
-function filterOn(filters: Filter[], field: FilterField): Filter {
-  return filters.find((filter) => filter.field === field) ?? { field, values: [], isNegated: false };
-}
-
-function withFilter(filters: Filter[], filter: Filter): Filter[] {
-  if (filter.values.length === 0) {
-    return filters.filter(({ field }) => field !== filter.field);
-  }
-  return filters.some(({ field }) => field === filter.field)
-    ? filters.map((candidate) => (candidate.field === filter.field ? filter : candidate))
-    : [...filters, filter];
 }

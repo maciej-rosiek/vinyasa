@@ -1,4 +1,4 @@
-import { Settings2 } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { ProjectMark } from '../pickers/options.tsx';
@@ -82,7 +82,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         }
         extra={
           <IconButton label="Project settings" onClick={() => setConfiguring(true)}>
-            <Settings2 size={15} />
+            <Settings size={15} />
           </IconButton>
         }
       />
@@ -103,9 +103,10 @@ function SourceScreen({ source, title, extra }: { source: TaskSource; title: Rea
       display={display}
       defaultDisplay={fallback}
       onDisplay={setDisplay}
+      onReset={() => setDisplay(fallback)}
       extra={
         <>
-          {!isDefaultDisplay(display, fallback) && <SaveAsView source={source} display={display} />}
+          {!isDefaultDisplay(display, fallback) && <SaveAsView source={source} display={display} onSaved={() => setDisplay(fallback)} />}
           {extra}
         </>
       }

@@ -21,6 +21,10 @@ export function inDays(days: number): string {
   return toDay(date);
 }
 
+export function dayOf(instant: string): string {
+  return toDay(new Date(instant));
+}
+
 export function dayLabel(day: string): string {
   return shortDate(fromDay(day));
 }

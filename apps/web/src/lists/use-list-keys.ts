@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useShortcuts } from '../ui/shortcuts.ts';
-import { clearSelection, highlighted, selection, toggleSelected, visibleTaskIds } from '../tasks/targets.ts';
+import { clearSelection, highlighted, lastOpenedTask, selection, toggleSelected, visibleTaskIds } from '../tasks/targets.ts';
 
 export function useListKeys(taskIds: readonly string[], { onOpen, reveal }: { onOpen(id: string): void; reveal(id: string): void }): void {
   useEffect(() => {
@@ -8,9 +8,12 @@ export function useListKeys(taskIds: readonly string[], { onOpen, reveal }: { on
   }, [taskIds]);
 
   useEffect(() => {
-    if (highlighted.value !== null) {
+    if (highlighted.value !== null && highlighted.value === lastOpenedTask.value) {
       reveal(highlighted.value);
+    } else if (highlighted.value !== null && !taskIds.includes(highlighted.value)) {
+      highlighted.set(null);
     }
+    lastOpenedTask.set(null);
     return clearSelection;
   }, []);
 
@@ -26,6 +29,9 @@ export function useListKeys(taskIds: readonly string[], { onOpen, reveal }: { on
     }
     highlighted.set(next);
     reveal(next);
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
   }
 
   const onHighlighted = (act: (id: string) => void) => () => {

@@ -1,13 +1,25 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, EyeOff, Group, Plus } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, EyeOff, Group, Plus, X } from 'lucide-react';
 import { memo, useState } from 'react';
-import type { PointerEvent } from 'react';
+import type { CSSProperties, PointerEvent } from 'react';
 import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
 import { IconButton } from '../ui/button.tsx';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
-import { availableFields, clampedWidth, movedColumn, orderingFor, sortedBy, sortingBy, toggledColumn } from './columns.ts';
-import { GROUPINGS } from './display.ts';
-import type { Column, ColumnField, Display, Grouping } from './display.ts';
+import { startColumnDrag } from './column-drag.ts';
+import {
+  availableFields,
+  clampedTitleWidth,
+  clampedWidth,
+  columnOf,
+  directionLabel,
+  movedColumn,
+  orderingFor,
+  sortedBy,
+  sortingBy,
+  toggledColumn,
+} from './columns.ts';
+import { GROUPINGS, PERSONAL_DISPLAY, PROJECT_DISPLAY } from './display.ts';
+import type { Column, ColumnField, Display, Grouping, Ordering } from './display.ts';
 import { describeField } from './fields.tsx';
 import { isGroupable, isPropertyField } from './properties.ts';
 import type { ListContext } from './properties.ts';
@@ -19,7 +31,16 @@ import type { TaskItemProps } from './task-row.tsx';
 export const TABLE_ROW_HEIGHT = 36;
 export const TABLE_HEADER_HEIGHT = 32;
 
-const TITLE_CELL = 'sticky left-0 flex min-w-80 flex-1 items-center border-r border-line bg-panel';
+const DEFAULT_TITLE_PX = 320;
+
+export const TITLE_VARIABLE = '--column-title';
+
+const TITLE_CELL =
+  'sticky left-0 flex items-center border-r border-line bg-panel group-data-scrolled/grid:shadow-[4px_0_8px_-4px_rgb(0_0_0/0.35)]';
+
+function titleStyle(titleWidth: number | null): CSSProperties {
+  return titleWidth === null ? { flex: '1 0 0', minWidth: DEFAULT_TITLE_PX } : { flex: 'none', width: `var(${TITLE_VARIABLE})` };
+}
 
 export interface TableSetup {
   columns: Column[];
@@ -37,11 +58,33 @@ export function TableHeader({ columns, display, context, onDisplay }: TableSetup
   const fields = availableFields(context);
   return (
     <div role="row" style={{ height: TABLE_HEADER_HEIGHT }} className="sticky top-0 z-30 flex border-b border-line bg-panel text-mini">
-      <div className={`${TITLE_CELL} z-10 pl-8`}>
-        <HeaderButton label="Issue" field="title" display={display} context={context} options={[]} onDisplay={onDisplay} />
+      <div role="columnheader" className={`${TITLE_CELL} z-10 self-stretch`} style={titleStyle(display.titleWidth)}>
+        <HeaderButton
+          label="Issue"
+          field="title"
+          display={display}
+          context={context}
+          options={[]}
+          className="self-stretch pl-9"
+          onDisplay={onDisplay}
+        />
+        <ColumnResizer
+          name="title"
+          variable={TITLE_VARIABLE}
+          clamp={clampedTitleWidth}
+          onResized={(titleWidth) => onDisplay({ titleWidth })}
+          onReset={() => onDisplay({ titleWidth: null })}
+        />
       </div>
-      {columns.map(({ field, width }, index) => (
-        <div key={field} className="relative flex shrink-0 border-r border-line" style={{ width: `var(${columnVariable(index)})` }}>
+      {columns.map(({ field }, index) => (
+        <div
+          key={field}
+          role="columnheader"
+          data-column={index}
+          className="relative flex shrink-0 border-r border-line"
+          style={{ width: `var(${columnVariable(index)})` }}
+          onPointerDown={(event) => startColumnDrag(event, index, (to) => onDisplay({ columns: movedColumn(columns, index, to) }))}
+        >
           <HeaderButton
             label={describeField(field, context.properties).label}
             field={field}
@@ -54,17 +97,21 @@ export function TableHeader({ columns, display, context, onDisplay }: TableSetup
               { id: 'hide', label: 'Hide column', icon: <EyeOff size={14} />, isPossible: true },
             ].filter(({ isPossible }) => isPossible)}
             onOption={(id) =>
-              onDisplay({ columns: id === 'hide' ? toggledColumn(columns, field) : movedColumn(columns, index, id === 'left' ? -1 : 1) })
+              onDisplay({
+                columns: id === 'hide' ? toggledColumn(columns, field) : movedColumn(columns, index, id === 'left' ? index - 1 : index + 1),
+              })
             }
           />
           <ColumnResizer
-            index={index}
-            width={width}
-            onResized={(next) => onDisplay({ columns: columns.with(index, { field, width: next }) })}
+            name={String(index)}
+            variable={columnVariable(index)}
+            clamp={clampedWidth}
+            onResized={(width) => onDisplay({ columns: columns.with(index, { field, width }) })}
+            onReset={() => onDisplay({ columns: columns.with(index, columnOf(field)) })}
           />
         </div>
       ))}
-      <div className="flex w-10 shrink-0 items-center justify-center">
+      <div className="sticky right-0 z-10 flex w-10 shrink-0 items-center justify-center bg-panel">
         <IconButton label="Add or remove columns" className="size-6" onClick={(event) => setAdding(event.currentTarget)}>
           <Plus size={14} />
         </IconButton>
@@ -100,11 +147,12 @@ interface HeaderButtonProps {
   display: Display;
   context: ListContext;
   options: MenuOption[];
+  className?: string;
   onDisplay(change: Partial<Display>): void;
   onOption?(id: string): void;
 }
 
-function HeaderButton({ label, field, display, context, options, onDisplay, onOption }: HeaderButtonProps) {
+function HeaderButton({ label, field, display, context, options, className = '', onDisplay, onOption }: HeaderButtonProps) {
   const [anchor, setAnchor] = useState<Element | null>(null);
   const ordering = orderingFor(field);
   const direction = sortedBy(display, ordering);
@@ -113,9 +161,16 @@ function HeaderButton({ label, field, display, context, options, onDisplay, onOp
     ordering === null
       ? []
       : [
-          { id: 'ascending', label: 'Sort ascending', icon: <ArrowUp size={14} />, checked: direction === 'ascending' },
-          { id: 'descending', label: 'Sort descending', icon: <ArrowDown size={14} />, checked: direction === 'descending' },
-        ];
+          { id: 'ascending', icon: <ArrowUp size={14} /> },
+          { id: 'descending', icon: <ArrowDown size={14} /> },
+        ].map(({ id, icon }) => ({
+          id,
+          icon,
+          label: directionLabel(ordering, id === 'ascending' ? 'ascending' : 'descending', context.properties),
+          section: 'Sort',
+          checked: direction === id,
+        }));
+  const unsorted: MenuOption[] = direction === null ? [] : [{ id: 'unsorted', label: 'Clear the sorting', icon: <X size={14} /> }];
   const grouped: MenuOption[] =
     grouping === null
       ? []
@@ -127,7 +182,7 @@ function HeaderButton({ label, field, display, context, options, onDisplay, onOp
         aria-label={`Column ${label}`}
         title={label}
         onClick={(event) => setAnchor(event.currentTarget)}
-        className="flex min-w-0 flex-1 items-center gap-1 px-2 text-left font-medium text-ink-muted hover:bg-active hover:text-ink"
+        className={`flex min-w-0 flex-1 items-center gap-1 px-2 text-left font-medium text-ink-muted hover:bg-active hover:text-ink ${className}`}
       >
         <span className="truncate">{label}</span>
         {direction === 'ascending' && <ArrowUp size={12} className="shrink-0" />}
@@ -136,13 +191,21 @@ function HeaderButton({ label, field, display, context, options, onDisplay, onOp
       {anchor && (
         <Menu
           anchor={anchor}
-          placeholder={`${label}...`}
-          options={[...sorting, ...grouped, ...options.map((option, index) => ({ ...option, separated: index === 0 }))]}
+          isPlain
+          placeholder={`Column ${label}`}
+          options={[
+            ...sorting,
+            ...unsorted,
+            ...grouped.map((option) => ({ ...option, separated: true })),
+            ...options.map((option, index) => ({ ...option, separated: index === 0 })),
+          ]}
           onChoose={(id) => {
             if (ordering !== null && (id === 'ascending' || id === 'descending')) {
               onDisplay(sortingBy(ordering, id));
+            } else if (id === 'unsorted') {
+              onDisplay({ orderBy: defaultOrdering(context), isReversed: false });
             } else if (id === 'group' && grouping !== null) {
-              onDisplay({ groupBy: grouping });
+              onDisplay({ groupBy: display.groupBy === grouping ? 'none' : grouping });
             } else {
               onOption?.(id);
             }
@@ -162,13 +225,26 @@ function groupingFor(field: ColumnField | 'title', { projectId, properties }: Li
   return field === 'project' && projectId !== null ? null : (GROUPINGS.find((candidate) => candidate === field) ?? null);
 }
 
-function ColumnResizer({ index, width, onResized }: { index: number; width: number; onResized(width: number): void }) {
+function defaultOrdering({ projectId }: ListContext): Ordering {
+  return (projectId === null ? PERSONAL_DISPLAY : PROJECT_DISPLAY).orderBy;
+}
+
+function ColumnResizer(props: {
+  name: string;
+  variable: string;
+  clamp(width: number): number;
+  onResized(width: number): void;
+  onReset(): void;
+}) {
+  const { name, variable, clamp, onResized, onReset } = props;
   function startResizing(event: PointerEvent<HTMLSpanElement>): void {
     const grid = event.currentTarget.closest<HTMLElement>('[role=grid]');
+    const width = event.currentTarget.parentElement?.offsetWidth ?? 0;
     if (event.button !== 0 || !grid) {
       return;
     }
     event.preventDefault();
+    event.stopPropagation();
     const startX = event.clientX;
     const stop = new AbortController();
     let next = width;
@@ -176,8 +252,8 @@ function ColumnResizer({ index, width, onResized }: { index: number; width: numb
     window.addEventListener(
       'pointermove',
       ({ clientX }) => {
-        next = clampedWidth(width + clientX - startX);
-        grid.style.setProperty(columnVariable(index), `${next}px`);
+        next = clamp(width + clientX - startX);
+        grid.style.setProperty(variable, `${next}px`);
       },
       { signal: stop.signal },
     );
@@ -194,7 +270,8 @@ function ColumnResizer({ index, width, onResized }: { index: number; width: numb
   }
   return (
     <span
-      data-column-resizer={index}
+      data-column-resizer={name}
+      onDoubleClick={onReset}
       onPointerDown={startResizing}
       className="group/handle absolute inset-y-0 -right-1 z-10 flex w-2 cursor-col-resize touch-none justify-center"
     >
@@ -203,7 +280,13 @@ function ColumnResizer({ index, width, onResized }: { index: number; width: numb
   );
 }
 
-export const TableRow = memo(function TableRow({ columns, context, ...item }: TaskItemProps & Pick<TableSetup, 'columns' | 'context'>) {
+export const TableRow = memo(function TableRow({
+  columns,
+  context,
+  hasKeys,
+  titleWidth,
+  ...item
+}: TaskItemProps & Pick<TableSetup, 'columns' | 'context'> & { hasKeys: boolean; titleWidth: number | null }) {
   const { task, groupId, projectId } = item;
   const { isHighlighted, isSelected, isDragged, edge } = useTaskItem(task.id, groupId);
   const row = useTaskRow(item);
@@ -216,8 +299,9 @@ export const TableRow = memo(function TableRow({ columns, context, ...item }: Ta
       className={`group relative flex border-b border-line/60 select-none ${isDragged ? 'opacity-40' : ''}`}
     >
       <DropLine edge={edge} />
-      <div className={`${TITLE_CELL} z-10 gap-2 pr-9 pl-2`} style={{ backgroundImage }}>
+      <div className={`${TITLE_CELL} z-10 gap-2 pr-9 pl-2`} style={{ backgroundImage, ...titleStyle(titleWidth) }}>
         <SelectBox id={task.id} isSelected={isSelected} />
+        {hasKeys && <span className="min-w-16 shrink-0 text-ink-faint tabular-nums">{task.key}</span>}
         <TaskStatus task={task} projectId={projectId} />
         <span data-title className="min-w-0 truncate font-medium" title={task.title}>
           {task.title}

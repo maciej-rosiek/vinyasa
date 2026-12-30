@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Popover } from './popover.tsx';
 import type { Anchor } from './popover.tsx';
@@ -26,9 +26,12 @@ export interface MenuProps {
   shortcut?: string;
   isMultiple?: boolean;
   keepOpen?: boolean;
+  isPlain?: boolean;
+  emptyMessage?: string;
   placement?: 'bottom-start' | 'bottom-end' | 'right-start';
   optionsFor?: (query: string) => MenuOption[];
   onChoose(id: string): void;
+  onBack?(): void;
   onClose(): void;
 }
 
@@ -65,9 +68,12 @@ export function Menu(props: MenuProps) {
     shortcut,
     isMultiple = false,
     keepOpen = isMultiple,
+    isPlain = false,
+    emptyMessage = 'Nothing found',
     placement = 'bottom-start',
     optionsFor,
     onChoose,
+    onBack,
     onClose,
   } = props;
   const [query, setQuery] = useState('');
@@ -77,6 +83,7 @@ export function Menu(props: MenuProps) {
       options.findIndex(({ checked = false }) => checked !== isMultiple),
     ),
   );
+  const id = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const restoreRef = useRef<Element | null>(null);
@@ -88,9 +95,9 @@ export function Menu(props: MenuProps) {
 
   useEffect(() => {
     restoreRef.current = document.activeElement;
-    inputRef.current?.focus({ preventScroll: true });
+    (inputRef.current ?? listRef.current)?.focus({ preventScroll: true });
     return () => {
-      if (restoreRef.current instanceof HTMLElement) {
+      if (restoreRef.current instanceof HTMLElement && document.activeElement === document.body) {
         restoreRef.current.focus({ preventScroll: true });
       }
     };
@@ -114,7 +121,7 @@ export function Menu(props: MenuProps) {
 
   function onKeyDown(event: KeyboardEvent): void {
     event.stopPropagation();
-    const isNumber = query === '' && /^[1-9]$/.test(event.key) && !event.metaKey && !event.ctrlKey;
+    const isNumber = optionsFor === undefined && query === '' && /^[1-9]$/.test(event.key) && !event.metaKey && !event.ctrlKey;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
@@ -122,6 +129,9 @@ export function Menu(props: MenuProps) {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       choose(visible[highlighted]);
+    } else if (event.key === 'Backspace' && query === '' && onBack) {
+      event.preventDefault();
+      onBack();
     } else if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault();
       onClose();
@@ -134,24 +144,37 @@ export function Menu(props: MenuProps) {
   return (
     <Popover anchor={anchor} onClose={onClose} placement={placement} className={isDetailed ? 'w-88 max-w-[calc(100vw-1rem)]' : 'w-60'}>
       <div onKeyDown={onKeyDown}>
-        <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setHighlighted(0);
-            }}
-            placeholder={placeholder ?? 'Search...'}
-            aria-label={placeholder ?? 'Search'}
-            role="combobox"
-            aria-expanded="true"
-            className="w-full bg-transparent placeholder:text-ink-faint"
-          />
-          {shortcut !== undefined && <Key>{shortcut}</Key>}
-        </div>
-        <div ref={listRef} role="listbox" className="max-h-[min(24rem,calc(var(--available-height)-3rem))] overflow-y-auto p-1">
-          {visible.length === 0 && <div className="px-2.5 py-2 text-ink-faint">Nothing found</div>}
+        {!isPlain && (
+          <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setHighlighted(0);
+              }}
+              placeholder={placeholder ?? 'Search...'}
+              aria-label={placeholder ?? 'Search'}
+              role="combobox"
+              aria-expanded="true"
+              aria-controls={id}
+              aria-activedescendant={visible[highlighted] && `${id}-${highlighted}`}
+              className="w-full bg-transparent placeholder:text-ink-faint"
+            />
+            {shortcut !== undefined && <Key>{shortcut}</Key>}
+          </div>
+        )}
+        <div
+          ref={listRef}
+          id={id}
+          role="listbox"
+          tabIndex={-1}
+          aria-label={placeholder}
+          aria-activedescendant={isPlain && visible[highlighted] ? `${id}-${highlighted}` : undefined}
+          onMouseDown={(event) => event.preventDefault()}
+          className="max-h-[min(24rem,calc(var(--available-height)-3rem))] overflow-y-auto p-1"
+        >
+          {visible.length === 0 && <div className="px-2.5 py-2 text-ink-faint">{emptyMessage}</div>}
           {visible.map((option, index) => (
             <div key={option.id}>
               {option.separated === true && index > 0 && <div className="mx-1 my-1 border-t border-line" />}
@@ -160,6 +183,7 @@ export function Menu(props: MenuProps) {
               )}
               <div
                 role="option"
+                id={`${id}-${index}`}
                 aria-selected={option.checked === true}
                 data-highlighted={index === highlighted ? '' : undefined}
                 onPointerMove={() => index !== highlighted && setHighlighted(index)}

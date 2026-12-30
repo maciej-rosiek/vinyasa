@@ -1,3 +1,4 @@
+import { ListFilter } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
@@ -9,21 +10,26 @@ import { neighborsToward } from '../tasks/arranging.ts';
 import type { Direction } from '../tasks/arranging.ts';
 import { useArrangement } from '../tasks/use-arrangement.ts';
 import { ScreenHeader } from '../shell/screen-header.tsx';
-import { Button } from '../ui/button.tsx';
+import { Button, IconButton } from '../ui/button.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
+import { showToast } from '../ui/toasts.tsx';
 import { useLatest } from '../ui/use-latest.ts';
 import { columnsOf } from './columns.ts';
 import { DisplayMenu } from './display-menu.tsx';
 import type { Display } from './display.ts';
 import { isDefaultDisplay } from './display.ts';
 import { dropTasks, isArrangeable } from './drop.ts';
-import { FilterButton, FilterChips } from './filter-bar.tsx';
+import { FilterBar } from './filter-bar.tsx';
+import { AddFilterMenu } from './filter-menu.tsx';
+import type { AddingFilter } from './filter-menu.tsx';
 import { visibleTasks } from './filtering.ts';
+import { NO_FILTER } from './filters.ts';
 import { groupTasks } from './grouping.ts';
 import type { TaskGroup } from './grouping.ts';
 import { propertiesIn } from './properties.ts';
 import type { ListContext } from './properties.ts';
 import { SelectionBar } from './selection-bar.tsx';
+import { shownFieldsOf } from './shown-fields.ts';
 import { tasksFrom } from './source.ts';
 import type { TaskSource } from './source.ts';
 import { TaskBoard } from './task-board.tsx';
@@ -40,13 +46,16 @@ export interface TaskScreenProps {
   display: Display;
   defaultDisplay: Display;
   onDisplay(change: Partial<Display>): void;
+  onReset(): void;
 }
 
-export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay, onDisplay }: TaskScreenProps) {
+export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay, onDisplay, onReset }: TaskScreenProps) {
   const { session } = useReplica();
   const actions = useActions();
   const [, navigate] = useLocation();
-  const [isFiltering, setFiltering] = useState(false);
+  const [filterButton, setFilterButton] = useState<HTMLButtonElement | null>(null);
+  const [adding, setAdding] = useState<AddingFilter | null>(null);
+  const [isDisplaying, setDisplaying] = useState(false);
   const projectId = source.kind === 'project' ? source.projectId : null;
   const project = useRecord('project', projectId);
   const context = useQuery(
@@ -54,20 +63,46 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
     (store): ListContext => ({ projectId, userId: session.userId, properties: propertiesIn(store, projectId) }),
     [projectId, session.userId],
   );
-  const { groups, total } = useQuery(
+  const { groups, total, hiddenClosed, hasKeys } = useQuery(
     TASK_KINDS,
     (store) => {
       const all = tasksFrom(store, source, session.userId);
-      return { groups: groupTasks(visibleTasks(all, display, context), display, context, store), total: all.length };
+      const { tasks, hiddenClosed: hidden } = visibleTasks(all, display, context);
+      return {
+        groups: groupTasks(tasks, display, context, store),
+        total: all.length,
+        hiddenClosed: hidden,
+        hasKeys: tasks.some(({ key }) => key !== null),
+      };
     },
     [source, display, context],
   );
   const hasPriority = project === undefined || project.priorities.length > 0;
   const columns = useMemo(() => columnsOf(display, projectId, hasPriority), [display.columns, projectId, hasPriority]);
 
+  const fields = useMemo(() => shownFieldsOf(display, context, hasPriority, hasKeys), [display, context, hasPriority, hasKeys]);
+
+  function change(next: Partial<Display>): void {
+    actions.remember('change the filters or the display', () => onDisplay(display));
+    onDisplay(next);
+  }
+
+  function reset(): void {
+    const undo = () => onDisplay(display);
+    actions.remember('reset the display', undo);
+    onReset();
+    showToast({ title: 'Filters and display options are reset', action: { label: 'Undo', run: undo } });
+  }
+
   useShortcuts({
-    f: () => setFiltering(true),
-    'mod+shift+b': () => onDisplay({ layout: display.layout === 'list' ? 'board' : 'list' }),
+    f: () => {
+      const anchor = document.querySelector('[data-add-filter=top]') ?? filterButton;
+      if (anchor) {
+        setAdding({ anchor, place: { kind: 'top' } });
+      }
+    },
+    'shift+v': () => setDisplaying(true),
+    'mod+shift+b': () => change({ layout: display.layout === 'list' ? 'board' : 'list' }),
   });
 
   const canArrange = isArrangeable(display, projectId);
@@ -88,11 +123,13 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
   const collection: TaskCollectionProps = {
     groups,
     projectId,
-    hasPriority,
+    fields,
     hasHeaders: display.groupBy !== 'none',
     onOpen: useLatest((id) => navigate(`/issue/${id}`)),
     onDrop: useLatest((dragged, target) =>
-      dropTasks(actions, groups, display, projectId, dragged, target, () => onDisplay({ groupBy: 'status', orderBy: 'manual' })),
+      dropTasks(actions, groups, display, projectId, dragged, target, () =>
+        change({ groupBy: 'status', subGroupBy: 'none', orderBy: 'manual' }),
+      ),
     ),
     onAdd: (group) => openComposer({ ...(projectId === null ? {} : { projectId }), ...defaultsOf(group) }),
   };
@@ -103,23 +140,43 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
     <>
       <ScreenHeader title={title} url={project?.url}>
         {extra}
-        <FilterButton filters={display.filters} context={context} onChange={onDisplay} isOpen={isFiltering} onOpenChange={setFiltering} />
+        <IconButton
+          ref={setFilterButton}
+          label="Filter"
+          aria-pressed={display.filters.rules.length > 0}
+          data-popover={adding ? '' : undefined}
+          onClick={(event) => setAdding(adding ? null : { anchor: event.currentTarget, place: { kind: 'top' } })}
+        >
+          <ListFilter size={15} />
+        </IconButton>
         <DisplayMenu
           display={display}
           context={context}
+          hasPriority={hasPriority}
+          isOpen={isDisplaying}
           isChanged={!isDefaultDisplay(display, defaultDisplay)}
-          onChange={onDisplay}
-          onReset={() => onDisplay(defaultDisplay)}
+          onOpenChange={setDisplaying}
+          onChange={change}
+          onReset={reset}
         />
       </ScreenHeader>
       {tabs}
-      <FilterChips filters={display.filters} context={context} onChange={onDisplay} />
+      <FilterBar filter={display.filters} context={context} hiddenClosed={hiddenClosed} onAdd={setAdding} onChange={change} />
+      {adding && (
+        <AddFilterMenu
+          adding={adding}
+          filter={display.filters}
+          context={context}
+          onChange={(filters) => change({ filters })}
+          onClose={() => setAdding(null)}
+        />
+      )}
       <div className="relative min-h-0 flex-1">
         {isEmpty && !showsColumns ? (
           <Empty
             isLoading={project?.loaded === false}
             isFiltered={total > 0}
-            onClear={() => onDisplay({ filters: [], closed: 'all' })}
+            onClear={() => change({ filters: NO_FILTER, closed: 'all' })}
             onCreate={() => openComposer(projectId === null ? {} : { projectId })}
           />
         ) : display.layout === 'board' ? (
@@ -128,7 +185,7 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
           <TaskList
             key={display.layout}
             {...collection}
-            table={display.layout === 'table' ? { columns, display, context, onDisplay } : null}
+            table={display.layout === 'table' ? { columns, display, context, onDisplay: change } : null}
           />
         )}
         <SelectionBar />

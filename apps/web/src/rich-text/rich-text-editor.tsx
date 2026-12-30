@@ -189,7 +189,7 @@ function Suggestions({ items, command, clientRect, keyHandler }: SuggestionsProp
     return null;
   }
   return (
-    <Popover anchor={anchor} onClose={() => {}} className="w-56 p-1">
+    <Popover isPassive anchor={anchor} onClose={() => {}} className="w-56 p-1">
       {items.map((item, position) => (
         <button
           key={item.id}

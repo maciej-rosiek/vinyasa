@@ -1,6 +1,7 @@
 import type { Property, PropertyType } from '@vinyasa/core';
 import {
   AlignLeft,
+  CalendarCheck,
   CalendarClock,
   CalendarDays,
   CircleDashed,
@@ -9,6 +10,8 @@ import {
   Gauge,
   Hash,
   History,
+  ListTree,
+  Network,
   SignalHigh,
   Tag,
   Type,
@@ -17,7 +20,8 @@ import {
   UsersRound,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ColumnField, FilterField } from './display.ts';
+import type { ColumnField, ShownField } from './display.ts';
+import type { FilterField } from './filters.ts';
 import { isPropertyField } from './properties.ts';
 import type { PropertyField } from './properties.ts';
 
@@ -28,7 +32,9 @@ interface FieldDescription {
   icon: ReactNode;
 }
 
-const FIXED_FIELDS: Record<Exclude<ColumnField | FilterField, PropertyField>, FieldDescription> = {
+type AnyField = ColumnField | FilterField | ShownField;
+
+const FIXED_FIELDS: Record<Exclude<AnyField, PropertyField>, FieldDescription> = {
   status: { label: 'Status', icon: <CircleDashed size={SIZE} /> },
   assignee: { label: 'Assignee', icon: <UserRound size={SIZE} /> },
   priority: { label: 'Priority', icon: <SignalHigh size={SIZE} /> },
@@ -40,6 +46,11 @@ const FIXED_FIELDS: Record<Exclude<ColumnField | FilterField, PropertyField>, Fi
   creator: { label: 'Creator', icon: <UserPen size={SIZE} /> },
   created: { label: 'Created', icon: <CalendarDays size={SIZE} /> },
   updated: { label: 'Last updated', icon: <History size={SIZE} /> },
+  completed: { label: 'Completed', icon: <CalendarCheck size={SIZE} /> },
+  title: { label: 'Title', icon: <Type size={SIZE} /> },
+  key: { label: 'ID', icon: <Hash size={SIZE} /> },
+  parent: { label: 'Parent issue', icon: <Network size={SIZE} /> },
+  subIssues: { label: 'Sub-issue count', icon: <ListTree size={SIZE} /> },
 };
 
 const PROPERTY_ICONS: Record<PropertyType, ReactNode> = {
@@ -52,7 +63,7 @@ const PROPERTY_ICONS: Record<PropertyType, ReactNode> = {
   readOnly: <AlignLeft size={SIZE} />,
 };
 
-export function describeField(field: ColumnField | FilterField, properties: ReadonlyMap<PropertyField, Property>): FieldDescription {
+export function describeField(field: AnyField, properties: ReadonlyMap<PropertyField, Property>): FieldDescription {
   if (!isPropertyField(field)) {
     return FIXED_FIELDS[field];
   }

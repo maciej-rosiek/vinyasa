@@ -3,7 +3,7 @@ import type { Store } from '../replica/index.ts';
 import { byName } from '../tasks/actions.ts';
 import { KIND_ORDER, progressOf, statusOf } from '../tasks/statuses.ts';
 import { PRIORITY_LABEL, STATUS_KIND_LABEL } from '../ui/icons.tsx';
-import type { Display } from './display.ts';
+import type { Display, Grouping } from './display.ts';
 import { comparisonOf } from './ordering.ts';
 import { optionIdsOf } from './properties.ts';
 import type { ListContext } from './properties.ts';
@@ -23,26 +23,64 @@ export interface TaskGroup {
   label: string;
   value: GroupValue;
   tasks: Task[];
+  subgroups: TaskGroup[];
 }
+
+type Level = Pick<Display, 'layout'> & { groupBy: Grouping };
 
 const PRIORITIES: Priority[] = [1, 2, 3, 4, 0];
 
 export function groupTasks(tasks: Task[], display: Display, context: ListContext, store: Store): TaskGroup[] {
-  const groups = emptyGroups(display, context, store);
+  const { layout, subGroupBy } = display;
+  const groups = splitInto(tasks.toSorted(comparisonOf(display, context, store)), display, context, store).filter(
+    (group) => group.tasks.length > 0 || display.emptyGroups || showsEveryColumn(display),
+  );
+  if (!hasSubgroups(display)) {
+    return groups;
+  }
+  return groups.map((group) => ({
+    ...group,
+    subgroups: splitInto(group.tasks, { layout, groupBy: subGroupBy }, context, store)
+      .filter((subgroup) => subgroup.tasks.length > 0)
+      .map((subgroup) => ({ ...subgroup, id: `${group.id}/${subgroup.id}` })),
+  }));
+}
+
+export function showsEveryColumn({ layout, groupBy }: Display): boolean {
+  return layout === 'board' && (groupBy === 'status' || groupBy === 'priority');
+}
+
+export function hasSubgroups({ groupBy, subGroupBy }: Display): boolean {
+  return groupBy !== 'none' && subGroupBy !== 'none' && subGroupBy !== groupBy;
+}
+
+export function leavesOf(groups: TaskGroup[]): TaskGroup[] {
+  return groups.flatMap((group) => (group.subgroups.length > 0 ? group.subgroups : [group]));
+}
+
+export function groupPath(groups: TaskGroup[], id: string): TaskGroup[] {
+  for (const group of groups) {
+    const subgroup = group.subgroups.find((candidate) => candidate.id === id);
+    if (group.id === id || subgroup) {
+      return subgroup ? [group, subgroup] : [group];
+    }
+  }
+  return [];
+}
+
+function splitInto(tasks: Task[], level: Level, context: ListContext, store: Store): TaskGroup[] {
+  const groups = emptyGroups(level, context, store);
   const byId = new Map(groups.map((group) => [group.id, group]));
   for (const task of tasks) {
-    for (const id of groupIdsOf(task, display, context)) {
+    for (const id of groupIdsOf(task, level, context)) {
       byId.get(id)?.tasks.push(task);
     }
   }
-  const compare = comparisonOf(display, context, store);
-  groups.forEach((group) => group.tasks.sort(compare));
-  const showEmpty = display.emptyGroups || (display.layout === 'board' && (display.groupBy === 'status' || display.groupBy === 'priority'));
-  return groups.filter((group) => group.tasks.length > 0 || showEmpty);
+  return groups;
 }
 
-function emptyGroups({ groupBy, layout }: Display, { projectId, properties }: ListContext, store: Store): TaskGroup[] {
-  const group = (id: string, label: string, value: GroupValue): TaskGroup => ({ id, label, value, tasks: [] });
+function emptyGroups({ groupBy, layout }: Level, { projectId, properties }: ListContext, store: Store): TaskGroup[] {
+  const group = (id: string, label: string, value: GroupValue): TaskGroup => ({ id, label, value, tasks: [], subgroups: [] });
   switch (groupBy) {
     case 'status': {
       const statuses = projectId === null ? null : (store.get('project', projectId)?.statuses ?? []);
@@ -93,7 +131,7 @@ function emptyGroups({ groupBy, layout }: Display, { projectId, properties }: Li
   }
 }
 
-function groupIdsOf(task: Task, { groupBy }: Display, { projectId, properties }: ListContext): string[] {
+function groupIdsOf(task: Task, { groupBy }: Level, { projectId, properties }: ListContext): string[] {
   switch (groupBy) {
     case 'status': {
       const status = statusOf(task, projectId);

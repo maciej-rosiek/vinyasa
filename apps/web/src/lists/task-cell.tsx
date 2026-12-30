@@ -25,31 +25,23 @@ export function TaskCell({ task, field, projectId, properties }: TaskCellProps) 
       return <TaskPriority task={task} isCell />;
     case 'due':
       return (
-        <PickerCell kind="dueOn" task={task} label="Due date">
+        <PickerCell kind="dueOn" task={task} label={withValue('Due date', task.dueOn && dayLabel(task.dueOn))}>
           <TaskDueDate task={task} />
         </PickerCell>
       );
     case 'start':
       return (
-        <PickerCell kind="startOn" task={task} label="Start date">
+        <PickerCell kind="startOn" task={task} label={withValue('Start date', task.startOn && dayLabel(task.startOn))}>
           {task.startOn !== null && dayLabel(task.startOn)}
         </PickerCell>
       );
     case 'label':
-      return (
-        <PickerCell kind="labels" task={task} label="Labels">
-          <TaskLabels task={task} />
-        </PickerCell>
-      );
+      return <LabelsCell task={task} />;
     case 'project':
-      return (
-        <PickerCell kind="project" task={task} label="Projects">
-          <TaskProject task={task} />
-        </PickerCell>
-      );
+      return <ProjectCell task={task} />;
     case 'estimate':
       return (
-        <PickerCell kind="estimate" task={task} label="Estimate">
+        <PickerCell kind="estimate" task={task} label={withValue('Estimate', task.estimate)}>
           {task.estimate}
         </PickerCell>
       );
@@ -64,6 +56,30 @@ export function TaskCell({ task, field, projectId, properties }: TaskCellProps) 
       return property ? <PropertyCell task={task} property={property} /> : null;
     }
   }
+}
+
+function withValue(name: string, value: string | number | null): string {
+  return `${name}: ${value ?? 'none'}`;
+}
+
+function LabelsCell({ task }: { task: Task }) {
+  const names = useQuery(['label'], (store) => task.labelIds.flatMap((id) => store.get('label', id)?.name ?? []), [task.labelIds]);
+  return (
+    <PickerCell kind="labels" task={task} label={withValue('Labels', names.join(', ') || null)}>
+      <TaskLabels task={task} />
+    </PickerCell>
+  );
+}
+
+function ProjectCell({ task }: { task: Task }) {
+  const names = useQuery(['project'], (store) => task.placements.flatMap(({ projectId }) => store.get('project', projectId)?.name ?? []), [
+    task.placements,
+  ]);
+  return (
+    <PickerCell kind="project" task={task} label={withValue('Projects', names.join(', ') || null)}>
+      <TaskProject task={task} />
+    </PickerCell>
+  );
 }
 
 function PickerCell({ kind, task, label, children }: { kind: PickerKind; task: Task; label: string; children: ReactNode }) {

@@ -1,4 +1,5 @@
 import { SharedValue } from '../ui/keyed-state.ts';
+import { swallowClick } from '../ui/swallow-click.ts';
 import { idsWithSelection } from '../tasks/targets.ts';
 
 const THRESHOLD_PX = 5;
@@ -59,8 +60,7 @@ export function startDrag(event: React.PointerEvent, { taskId, groupId, onDrop }
     window.removeEventListener('keydown', onKey, true);
     if (ghost) {
       ghost.remove();
-      window.addEventListener('click', swallow, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener('click', swallow, true));
+      setTimeout(swallowClick());
     }
     const [dragged, target] = [drag.value, dropTarget.value];
     drag.set(null);
@@ -86,11 +86,6 @@ export function startDrag(event: React.PointerEvent, { taskId, groupId, onDrop }
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onCancel);
   window.addEventListener('keydown', onKey, true);
-}
-
-function swallow(event: Event): void {
-  event.stopPropagation();
-  event.preventDefault();
 }
 
 function createGhost(taskId: string, count: number): HTMLElement {

@@ -10,7 +10,9 @@ import { shortDate } from '../ui/dates.ts';
 import { useShared } from '../ui/keyed-state.ts';
 import { drag, dropTarget, startDrag } from './drag.ts';
 import type { DragStart, DropTarget } from './drag.ts';
-import { TaskAssignee, TaskDueDate, TaskLabels, TaskPriority, TaskProject, TaskStatus } from './task-parts.tsx';
+import type { ShownFields } from './shown-fields.ts';
+import { TaskFacts } from './task-facts.tsx';
+import { TaskAssignee, TaskPriority, TaskStatus } from './task-parts.tsx';
 
 export const ROW_HEIGHT = 44;
 
@@ -22,8 +24,9 @@ export interface TaskItemProps {
   onDrop: DragStart['onDrop'];
 }
 
-export const TaskRow = memo(function TaskRow({ hasPriority, ...item }: TaskItemProps & { hasPriority: boolean }) {
+export const TaskRow = memo(function TaskRow({ fields, ...item }: TaskItemProps & { fields: ShownFields }) {
   const { task, groupId, projectId } = item;
+  const { shown, hasKeys } = fields;
   const { id } = task;
   const { isHighlighted, isSelected, isDragged, edge } = useTaskItem(id, groupId);
   const parent = useRecord('task', task.parentId);
@@ -37,32 +40,39 @@ export const TaskRow = memo(function TaskRow({ hasPriority, ...item }: TaskItemP
     >
       <DropLine edge={edge} />
       <SelectBox id={id} isSelected={isSelected} />
-      {hasPriority && <TaskPriority task={task} />}
-      {task.key !== null && <span className="min-w-17 shrink-0 max-md:hidden text-ink-faint tabular-nums">{task.key}</span>}
+      {shown.has('priority') && <TaskPriority task={task} />}
+      {shown.has('key') && hasKeys && <span className="min-w-17 shrink-0 max-md:hidden text-ink-faint tabular-nums">{task.key}</span>}
       <TaskStatus task={task} projectId={projectId} />
       <span data-title className="min-w-0 truncate font-medium">
         {task.title}
       </span>
-      {parent && (
+      {shown.has('parent') && parent && (
         <span className="flex min-w-0 shrink items-center gap-0.5 truncate text-ink-faint">
           <ChevronRight size={12} className="shrink-0" />
           <span className="truncate">{parent.title}</span>
         </span>
       )}
-      {task.childCount > 0 && <SubtaskCount count={task.childCount} />}
+      {shown.has('subIssues') && task.childCount > 0 && <SubtaskCount count={task.childCount} />}
       <span className="flex-1" />
       <span className="hidden shrink-0 items-center gap-1.5 lg:flex">
-        <TaskLabels task={task} />
-        {projectId === null && <TaskProject task={task} />}
-        <TaskDueDate task={task} />
-        {task.estimate !== null && <Estimate points={task.estimate} />}
+        <TaskFacts task={task} fields={fields} />
       </span>
-      <TaskAssignee task={task} />
-      <span className="w-12 shrink-0 text-right max-md:hidden text-mini text-ink-faint">{shortDate(new Date(task.createdAt))}</span>
+      {shown.has('assignee') && <TaskAssignee task={task} />}
+      {shown.has('updated') && <RowDate label="Last updated" instant={task.updatedAt} />}
+      {shown.has('created') && <RowDate label="Created" instant={task.createdAt} />}
       <OpenInProviderOnHover url={task.url} className="absolute right-1.5" />
     </div>
   );
 });
+
+function RowDate({ label, instant }: { label: string; instant: string }) {
+  const day = shortDate(new Date(instant));
+  return (
+    <span title={`${label}: ${day}`} className="w-12 shrink-0 text-right max-md:hidden text-mini text-ink-faint">
+      {day}
+    </span>
+  );
+}
 
 export function DropLine({ edge }: { edge: DropTarget['edge'] | null }) {
   return edge === null ? null : (
@@ -156,17 +166,6 @@ export function SubtaskCount({ count }: { count: number }) {
         <circle cx="7.5" cy="8" r="1.5" />
       </svg>
       {count}
-    </span>
-  );
-}
-
-export function Estimate({ points }: { points: number }) {
-  return (
-    <span
-      title={`${points} points`}
-      className="inline-flex h-5.5 shrink-0 items-center rounded-full border border-line-strong px-2 text-mini text-ink-muted tabular-nums"
-    >
-      {points}
     </span>
   );
 }

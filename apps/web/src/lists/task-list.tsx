@@ -8,8 +8,9 @@ import { dropTarget } from './drag.ts';
 import type { DragStart } from './drag.ts';
 import { GroupMark } from './group-mark.tsx';
 import type { TaskGroup } from './grouping.ts';
+import type { ShownFields } from './shown-fields.ts';
 import { ROW_HEIGHT, TaskRow } from './task-row.tsx';
-import { TABLE_HEADER_HEIGHT, TABLE_ROW_HEIGHT, TableHeader, TableRow, columnVariable } from './task-table.tsx';
+import { TABLE_HEADER_HEIGHT, TABLE_ROW_HEIGHT, TITLE_VARIABLE, TableHeader, TableRow, columnVariable } from './task-table.tsx';
 import type { TableSetup } from './task-table.tsx';
 import { useListKeys } from './use-list-keys.ts';
 
@@ -19,19 +20,19 @@ const OVERSCAN = 12;
 export interface TaskCollectionProps {
   groups: TaskGroup[];
   projectId: string | null;
-  hasPriority: boolean;
+  fields: ShownFields;
   hasHeaders: boolean;
   onOpen(taskId: string): void;
   onDrop: DragStart['onDrop'];
   onAdd(group: TaskGroup): void;
 }
 
-type Entry = { kind: 'header'; group: TaskGroup } | { kind: 'task'; group: TaskGroup; index: number };
+type Entry = { kind: 'header'; group: TaskGroup; isSub: boolean } | { kind: 'task'; group: TaskGroup; index: number };
 
 export function TaskList({
   groups,
   projectId,
-  hasPriority,
+  fields,
   hasHeaders,
   onOpen,
   onDrop,
@@ -43,37 +44,52 @@ export function TaskList({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
-  const { entries, headers, taskIds, entryOfTask } = useMemo(() => {
+  const { entries, headers, subheaders, taskIds, entryOfTask } = useMemo(() => {
     const flat: Entry[] = [];
     const headerIndexes: number[] = [];
+    const subheaderIndexes: number[] = [];
     const ids: string[] = [];
     const positions = new Map<string, number>();
+    const addTasks = (group: TaskGroup) =>
+      group.tasks.forEach((task, index) => {
+        if (!positions.has(task.id)) {
+          positions.set(task.id, flat.length);
+          ids.push(task.id);
+        }
+        flat.push({ kind: 'task', group, index });
+      });
     for (const group of groups) {
       if (hasHeaders) {
         headerIndexes.push(flat.length);
-        flat.push({ kind: 'header', group });
+        flat.push({ kind: 'header', group, isSub: false });
       }
-      if (!collapsed.has(group.id)) {
-        group.tasks.forEach((task, index) => {
-          if (!positions.has(task.id)) {
-            positions.set(task.id, flat.length);
-            ids.push(task.id);
-          }
-          flat.push({ kind: 'task', group, index });
-        });
+      if (collapsed.has(group.id)) {
+        continue;
+      }
+      if (group.subgroups.length === 0) {
+        addTasks(group);
+      }
+      for (const subgroup of group.subgroups) {
+        subheaderIndexes.push(flat.length);
+        flat.push({ kind: 'header', group: subgroup, isSub: true });
+        if (!collapsed.has(subgroup.id)) {
+          addTasks(subgroup);
+        }
       }
     }
-    return { entries: flat, headers: headerIndexes, taskIds: ids, entryOfTask: positions };
+    return { entries: flat, headers: headerIndexes, subheaders: subheaderIndexes, taskIds: ids, entryOfTask: positions };
   }, [groups, collapsed, hasHeaders]);
 
-  const stickyRef = useRef(0);
+  const stickyRef = useRef<{ header: number; subheader: number }>({ header: -1, subheader: -1 });
   const rangeExtractor = useCallback(
     (range: Range) => {
-      stickyRef.current = headers.findLast((index) => index <= range.startIndex) ?? -1;
-      const indexes = defaultRangeExtractor(range);
-      return stickyRef.current < 0 || indexes.includes(stickyRef.current) ? indexes : [stickyRef.current, ...indexes];
+      const header = headers.findLast((index) => index <= range.startIndex) ?? -1;
+      const subheader = subheaders.findLast((index) => index > header && index <= range.startIndex + 1) ?? -1;
+      stickyRef.current = { header, subheader };
+      const stuck = [header, subheader].filter((index) => index >= 0);
+      return [...stuck, ...defaultRangeExtractor(range).filter((index) => !stuck.includes(index))];
     },
-    [headers],
+    [headers, subheaders],
   );
 
   const virtualizer = useVirtualizer({
@@ -85,7 +101,7 @@ export function TaskList({
       return entry?.kind === 'task' ? `${entry.group.id}/${entry.group.tasks[entry.index]?.id}` : `header/${entry?.group.id}`;
     },
     scrollMargin: top,
-    scrollPaddingStart: top + (hasHeaders ? HEADER_HEIGHT : 0),
+    scrollPaddingStart: top + (hasHeaders ? HEADER_HEIGHT : 0) + (subheaders.length > 0 ? HEADER_HEIGHT : 0),
     overscan: OVERSCAN,
     rangeExtractor,
   });
@@ -101,9 +117,15 @@ export function TaskList({
   });
 
   const columns = table?.columns;
+  const titleWidth = table?.display.titleWidth ?? null;
   useLayoutEffect(() => {
     columns?.forEach(({ width }, index) => scrollRef.current?.style.setProperty(columnVariable(index), `${width}px`));
-  }, [columns]);
+    if (titleWidth === null) {
+      scrollRef.current?.style.removeProperty(TITLE_VARIABLE);
+    } else {
+      scrollRef.current?.style.setProperty(TITLE_VARIABLE, `${titleWidth}px`);
+    }
+  }, [columns, titleWidth]);
 
   const toggle = (groupId: string) =>
     setCollapsed((current) => {
@@ -119,9 +141,10 @@ export function TaskList({
       ref={scrollRef}
       data-drag-scroll=""
       data-scroll=""
-      className={`h-full overscroll-contain ${table === null ? 'overflow-y-auto' : 'overflow-auto'}`}
+      className={`group/grid h-full overscroll-contain ${table === null ? 'overflow-y-auto' : 'overflow-auto'}`}
       role="grid"
       aria-label="Issues"
+      onScroll={(event) => event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollLeft > 0)}
     >
       <div className={table === null ? '' : 'w-max min-w-full'}>
         {table && <TableHeader {...table} />}
@@ -132,15 +155,16 @@ export function TaskList({
               return null;
             }
             if (entry.kind === 'header') {
-              const isStuck = index === stickyRef.current;
+              const isStuck = index === stickyRef.current.header || index === stickyRef.current.subheader;
               return (
                 <div
                   key={key}
-                  className={isStuck ? 'sticky z-20' : 'absolute top-0 left-0 w-full'}
-                  style={isStuck ? { top } : { transform: `translateY(${start - top}px)` }}
+                  className={isStuck ? `sticky ${entry.isSub ? 'z-10' : 'z-20'}` : 'absolute top-0 left-0 w-full'}
+                  style={isStuck ? { top: entry.isSub ? top + HEADER_HEIGHT : top } : { transform: `translateY(${start - top}px)` }}
                 >
                   <GroupHeader
                     group={entry.group}
+                    isSub={entry.isSub}
                     isCollapsed={collapsed.has(entry.group.id)}
                     onToggle={() => toggle(entry.group.id)}
                     onAdd={() => onAdd(entry.group)}
@@ -158,18 +182,13 @@ export function TaskList({
                     projectId={projectId}
                     columns={table.columns}
                     context={table.context}
+                    hasKeys={fields.hasKeys}
+                    titleWidth={titleWidth}
                     onOpen={onOpen}
                     onDrop={onDrop}
                   />
                 ) : (
-                  <TaskRow
-                    task={task}
-                    groupId={entry.group.id}
-                    projectId={projectId}
-                    hasPriority={hasPriority}
-                    onOpen={onOpen}
-                    onDrop={onDrop}
-                  />
+                  <TaskRow task={task} groupId={entry.group.id} projectId={projectId} fields={fields} onOpen={onOpen} onDrop={onDrop} />
                 )}
               </div>
             ) : null;
@@ -180,16 +199,17 @@ export function TaskList({
   );
 }
 
-function GroupHeader({ group, isCollapsed, onToggle, onAdd }: { group: TaskGroup; isCollapsed: boolean; onToggle(): void; onAdd(): void }) {
+function GroupHeader(props: { group: TaskGroup; isSub: boolean; isCollapsed: boolean; onToggle(): void; onAdd(): void }) {
+  const { group, isSub, isCollapsed, onToggle, onAdd } = props;
   const isTarget = useShared(dropTarget, (target) => target?.groupId === group.id && target.taskId === null);
   return (
     <div
       data-group-id={group.id}
       style={{ height: HEADER_HEIGHT }}
-      className={`group flex items-center gap-2 bg-app pr-4 pl-3 dark:bg-[#18181b] ${isTarget ? 'shadow-[inset_0_0_0_1px_var(--accent)]' : ''}`}
+      className={`group flex items-center gap-2 pr-4 ${isSub ? 'border-b border-line/60 bg-panel pl-8' : 'bg-app pl-3 dark:bg-[#18181b]'} ${isTarget ? 'shadow-[inset_0_0_0_1px_var(--accent)]' : ''}`}
     >
       <button type="button" onClick={onToggle} aria-expanded={!isCollapsed} className="flex min-w-0 flex-1 text-left">
-        <span className="sticky left-3 flex min-w-0 items-center gap-2">
+        <span className={`sticky flex min-w-0 items-center gap-2 ${isSub ? 'left-8' : 'left-3'}`}>
           <ChevronRight
             size={12}
             className={`shrink-0 text-ink-faint transition-transform duration-100 ${isCollapsed ? '' : 'rotate-90'}`}

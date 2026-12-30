@@ -350,6 +350,55 @@ test('a filter can be saved as a view', async ({ app }) => {
   await expect(app.getByRole('row').first()).toContainText('Bug');
 });
 
+test('a view with a group of conditions, sub-groups and a second order keeps its changes until they are saved', async ({ app, stack }) => {
+  // given
+  const issues = () => app.locator('[role=row][data-task-id]');
+  const task = stack.taskIn('Backlog');
+  stack.world.updateTask(task.createdById, task.gid, { name: 'Rename the harbour' });
+  await app.keyboard.press('f');
+  await app.keyboard.type('harbour');
+  await app.getByRole('option', { name: 'Title contains "harbour"' }).click();
+  await expect(issues()).toHaveCount(1);
+
+  // when
+  await app.getByRole('button', { name: 'Add a filter' }).click();
+  await app.getByRole('option', { name: 'Group of conditions' }).click();
+  await app.keyboard.type('urgent');
+  await app.keyboard.press('Enter');
+  await app.getByRole('button', { name: 'Add to the group' }).click();
+  await app.keyboard.type('bug');
+  await app.keyboard.press('Enter');
+  await app.getByRole('button', { name: 'Joined with and, change to or' }).first().click();
+  await app.keyboard.press('Shift+V');
+  await app.getByRole('button', { name: 'Sub-grouping: No sub-grouping' }).click();
+  await app.getByRole('option', { name: 'Priority' }).click();
+  await app.getByRole('button', { name: 'Ordering: Manual' }).click();
+  await app.getByRole('option', { name: 'Due date' }).click();
+  await app.getByRole('button', { name: 'Then by: Nothing else' }).click();
+  await app.getByRole('option', { name: 'Title' }).click();
+  await app.keyboard.press('Escape');
+  await app.getByRole('button', { name: 'Save as view' }).click();
+  await app.getByRole('textbox', { name: 'Name of the view' }).fill('Harbour');
+  await app.getByRole('button', { name: 'Save', exact: true }).click();
+  await app.getByRole('button', { name: 'Remove the filter Title' }).click();
+  await issues().first().click();
+  await app.getByRole('textbox', { name: 'Title' }).waitFor();
+  await app.goBack();
+
+  // then
+  const filters = app.getByRole('group', { name: 'Filters' });
+  await expect(filters.getByRole('button', { name: /^Label: / })).toBeVisible();
+  await expect(filters.getByRole('button', { name: /^Title: / })).toBeHidden();
+  await app.getByRole('button', { name: 'Discard' }).click();
+  await expect(filters.getByRole('button', { name: 'Title: "harbour"' })).toBeVisible();
+  await expect(app.getByText('Rename the harbour')).toBeVisible();
+  await app.getByRole('button', { name: 'More for this view' }).click();
+  await app.getByRole('option', { name: 'Rename' }).click();
+  await app.keyboard.type('Port');
+  await app.keyboard.press('Enter');
+  await expect(app.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Port' })).toBeVisible();
+});
+
 test('a table with a field as a column is sorted, edited, saved as a view and shared', async ({ app, stack }) => {
   // given
   const task = stack.taskIn('In Progress');
@@ -365,14 +414,15 @@ test('a table with a field as a column is sorted, edited, saved as a view and sh
   // when
   await app.getByRole('button', { name: 'Display options' }).click();
   await app.getByRole('button', { name: 'Table' }).click();
-  await app.getByLabel('Grouping').selectOption('No grouping');
+  await app.getByRole('button', { name: 'Grouping: Status', exact: true }).click();
+  await app.getByRole('option', { name: 'No grouping' }).click();
   await app.keyboard.press('Escape');
   await app.getByRole('button', { name: 'Add or remove columns' }).click();
   await app.getByRole('option', { name: 'Platform' }).click();
   await app.keyboard.press('Escape');
   await expect(cellOf(task.gid)).toContainText(second?.name ?? '');
   await app.getByRole('button', { name: 'Column Platform' }).click();
-  await app.getByRole('option', { name: 'Sort ascending' }).click();
+  await app.getByRole('option', { name: 'First option first' }).click();
   await expect(app.locator('[role=row][data-task-id]').first()).toHaveAttribute('data-task-id', other?.gid ?? '');
   await cellOf(task.gid).click();
   await app.getByRole('option', { name: first?.name ?? '' }).click();

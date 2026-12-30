@@ -1,5 +1,5 @@
 import type { SearchResult } from '@vinyasa/core';
-import { CircleUserRound, Folder, Inbox, Keyboard, ListTodo, Moon, PanelLeft, SquarePen, Sun, Undo2 } from 'lucide-react';
+import { CircleUserRound, Folder, Inbox, Keyboard, Layers, ListTodo, Moon, PanelLeft, SquarePen, Sun, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useLocation } from 'wouter';
@@ -7,7 +7,7 @@ import { ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
 import { byRelevance } from '../projects/own-projects.ts';
 import { api, useReplica, useStore } from '../replica/index.ts';
-import { useActions } from '../tasks/actions.ts';
+import { byName, useActions } from '../tasks/actions.ts';
 import { openComposer } from '../tasks/composer-state.ts';
 import { findTasks } from '../tasks/find-tasks.ts';
 import { targetIds } from '../tasks/targets.ts';
@@ -45,11 +45,17 @@ function CommandMenu() {
   const commands = useCommands();
   const found = useFoundTasks(query);
   const projects = useFoundProjects(query);
+  const views = useFoundViews(query);
   const close = () => commandMenuIsOpen.set(false);
 
   const entries = useMemo(
-    () => [...commands.filter(({ label }) => matches(label, query)).slice(0, query === '' ? undefined : 5), ...projects, ...found],
-    [commands, projects, found, query],
+    () => [
+      ...commands.filter(({ label }) => matches(label, query)).slice(0, query === '' ? undefined : 5),
+      ...views,
+      ...projects,
+      ...found,
+    ],
+    [commands, views, projects, found, query],
   );
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
@@ -160,6 +166,29 @@ function useCommands(): Entry[] {
       { id: 'help', section, label: 'Keyboard shortcuts', icon: <Keyboard size={SIZE} />, hint: '?', run: () => helpIsOpen.set(true) },
     ];
   }, [navigate, actions]);
+}
+
+function useFoundViews(query: string): Entry[] {
+  const store = useStore();
+  const [, navigate] = useLocation();
+  return useMemo(
+    () =>
+      query.trim() === ''
+        ? []
+        : store
+            .all('view')
+            .filter(({ name }) => matches(name, query))
+            .toSorted(byName)
+            .slice(0, 5)
+            .map(({ id, name }) => ({
+              id: `view/${id}`,
+              section: 'Views',
+              label: name,
+              icon: <Layers size={SIZE} />,
+              run: () => navigate(`/view/${id}`),
+            })),
+    [store, query, navigate],
+  );
 }
 
 function useFoundProjects(query: string): Entry[] {

@@ -1,84 +1,267 @@
 import { isClosed } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
 import { statusOf } from '../tasks/statuses.ts';
-import { inDays } from '../ui/dates.ts';
-import type { Display, Filter } from './display.ts';
-import { valueOf } from './properties.ts';
-import type { ListContext, PropertyField } from './properties.ts';
+import { dayOf, inDays } from '../ui/dates.ts';
+import type { Display } from './display.ts';
+import { ANY, CLOSED, ME, NONE, OPEN, OVERDUE, TODAY, conditionsIn, isGroup, otherMatch, tokenOf } from './filters.ts';
+import type { Condition, Filter, FilterField, Match, Range } from './filters.ts';
+import { isPropertyField, valueOf } from './properties.ts';
+import type { ListContext } from './properties.ts';
 
-export const ME = 'me';
-export const ANY = 'any';
+type Test = (task: Task) => boolean;
+type FieldKind = 'choice' | 'day' | 'number' | 'text';
 
 const WEEK_MS = 7 * 86_400_000;
-const NONE = 'none';
+const LATEST_DAY = '9999-12-31';
 
-export function visibleTasks(tasks: Task[], display: Display, context: ListContext): Task[] {
+export interface VisibleTasks {
+  tasks: Task[];
+  hiddenClosed: number;
+}
+
+export function visibleTasks(tasks: Task[], display: Display, context: ListContext): VisibleTasks {
+  const passes = testOf(display.filters, context);
+  const isWanted = wantsClosed(display.filters, context);
   const weekAgo = new Date(Date.now() - WEEK_MS).toISOString();
-  const filters = display.filters.map((filter) => ({
-    ...filter,
-    values: filter.values.map((value) => (value === ME ? context.userId : value)),
-  }));
-  return tasks.filter((task) => {
-    if (!display.subIssues && task.parentId !== null) {
+  const isHidden: Test = (task) => {
+    if (display.closed === 'all' || !isClosed(statusOf(task, context.projectId).kind)) {
       return false;
     }
-    if (display.closed !== 'all' && isClosed(statusOf(task, context.projectId).kind)) {
-      const isRecent = task.completedAt === null || task.completedAt > weekAgo;
-      if (display.closed === 'none' || !isRecent) {
-        return false;
-      }
-    }
-    return filters.every((filter) => passes(task, filter, context));
-  });
+    const isRecent = task.completedAt === null || task.completedAt > weekAgo;
+    return (display.closed === 'none' || !isRecent) && !isWanted(task);
+  };
+  const found = tasks.filter((task) => (display.subIssues || task.parentId === null) && passes(task));
+  const visible = found.filter((task) => !isHidden(task));
+  return { tasks: visible, hiddenClosed: found.length - visible.length };
 }
 
-function passes(task: Task, { field, values, isNegated }: Filter, context: ListContext): boolean {
-  if (values.length === 0) {
-    return true;
-  }
-  return valuesOf(task, field, context).some((value) => values.includes(value)) !== isNegated;
-}
-
-function valuesOf(task: Task, field: Filter['field'], context: ListContext): string[] {
-  const { projectId } = context;
+export function fieldKind(field: FilterField, { properties }: Pick<ListContext, 'properties'>): FieldKind {
   switch (field) {
-    case 'status': {
-      const status = statusOf(task, projectId);
-      return [projectId === null ? status.kind : status.id];
-    }
-    case 'assignee':
-      return [task.assigneeId ?? NONE];
-    case 'creator':
-      return [task.creatorId ?? NONE];
-    case 'priority':
-      return [String(task.priority)];
-    case 'label':
-      return task.labelIds.length === 0 ? [NONE] : task.labelIds;
-    case 'project':
-      return task.placements.length === 0 ? [NONE] : task.placements.map((placement) => placement.projectId);
     case 'due':
-      return dayValues(task.dueOn);
+    case 'start':
+    case 'created':
+    case 'updated':
+    case 'completed':
+      return 'day';
+    case 'estimate':
+      return 'number';
+    case 'title':
+      return 'text';
+    case 'status':
+    case 'assignee':
+    case 'priority':
+    case 'label':
+    case 'project':
+    case 'creator':
+      return 'choice';
     default:
-      return propertyValues(task, field, context);
+      switch (properties.get(field)?.type) {
+        case 'date':
+          return 'day';
+        case 'number':
+          return 'number';
+        case 'text':
+        case 'readOnly':
+          return 'text';
+        default:
+          return 'choice';
+      }
   }
 }
 
-function propertyValues(task: Task, field: PropertyField, { properties }: ListContext): string[] {
-  const property = properties.get(field);
-  const value = property ? valueOf(task, property) : null;
-  if (value === null) {
-    return [NONE];
-  }
-  if (property?.type === 'date') {
-    return dayValues(String(value));
-  }
-  return [...(Array.isArray(value) ? value : [String(value)]), ANY];
+export function hasManyValues(field: FilterField, { properties }: ListContext): boolean {
+  const type = isPropertyField(field) ? properties.get(field)?.type : undefined;
+  return field === 'label' || field === 'project' || type === 'multiSelect' || type === 'people';
 }
 
-function dayValues(day: string | null): string[] {
-  if (day === null) {
-    return [NONE];
+function wantsClosed(filter: Filter, context: ListContext): Test {
+  const tests = conditionsIn(filter)
+    .filter(({ field, operator }) => (field === 'status' || field === 'completed') && operator !== 'isNot')
+    .map((condition) => conditionTest(condition, context));
+  return (task) => tests.some((test) => test(task));
+}
+
+function testOf({ match, rules }: Filter, context: ListContext): Test {
+  return combined(
+    match,
+    rules.map((rule) =>
+      isGroup(rule)
+        ? combined(
+            otherMatch(match),
+            rule.conditions.map((condition) => conditionTest(condition, context)),
+          )
+        : conditionTest(rule, context),
+    ),
+  );
+}
+
+function combined(match: Match, tests: Test[]): Test {
+  if (tests.length === 0) {
+    return () => true;
   }
+  return match === 'all' ? (task) => tests.every((test) => test(task)) : (task) => tests.some((test) => test(task));
+}
+
+function conditionTest({ field, operator, values }: Condition, context: ListContext): Test {
+  const tests = values.map((value) => valueTest(field, value, context));
+  switch (operator) {
+    case 'is':
+      return (task) => tests.some((test) => test(task));
+    case 'isNot':
+      return (task) => !tests.some((test) => test(task));
+    case 'hasAll':
+      return (task) => tests.every((test) => test(task));
+  }
+}
+
+function valueTest(field: FilterField, value: string, context: ListContext): Test {
+  switch (fieldKind(field, context)) {
+    case 'day':
+      return dayTest(field, value, context);
+    case 'number':
+      return numberTest(field, value, context);
+    case 'text':
+      return textTest(field, value, context);
+    case 'choice':
+      return choiceTest(field, value === ME ? context.userId : value, context);
+  }
+}
+
+function dayTest(field: FilterField, value: string, context: ListContext): Test {
+  const read = dayReader(field, context);
+  const token = tokenOf(value);
   const today = inDays(0);
-  return [day < today ? 'overdue' : '', day === today ? 'today' : '', day >= today && day <= inDays(7) ? 'week' : '', ANY];
+  const within =
+    ({ from, to }: Range): Test =>
+    (task) => {
+      const day = read(task);
+      return day !== null && day >= from && day <= (to === '' ? LATEST_DAY : to);
+    };
+  switch (token.kind) {
+    case 'next':
+      return within({ from: today, to: inDays(token.days) });
+    case 'last':
+      return within({ from: inDays(-token.days), to: today });
+    case 'range':
+      return within(token.range);
+    default:
+      break;
+  }
+  switch (value) {
+    case OVERDUE:
+      return (task) => {
+        const day = read(task);
+        return day !== null && day < today && !isClosed(statusOf(task, context.projectId).kind);
+      };
+    case TODAY:
+      return (task) => read(task) === today;
+    case ANY:
+      return (task) => read(task) !== null;
+    default:
+      return (task) => read(task) === (value === NONE ? null : value);
+  }
+}
+
+function dayReader(field: FilterField, context: ListContext): (task: Task) => string | null {
+  const readInstant = (read: (task: Task) => string | null) => {
+    return (task: Task) => {
+      const instant = read(task);
+      return instant === null ? null : dayOf(instant);
+    };
+  };
+  switch (field) {
+    case 'due':
+      return ({ dueOn }) => dueOn;
+    case 'start':
+      return ({ startOn }) => startOn;
+    case 'created':
+      return readInstant(({ createdAt }) => createdAt);
+    case 'updated':
+      return readInstant(({ updatedAt }) => updatedAt);
+    case 'completed':
+      return readInstant(({ completedAt }) => completedAt);
+    default:
+      return (task) => textOf(task, field, context);
+  }
+}
+
+function numberTest(field: FilterField, value: string, context: ListContext): Test {
+  const read = (task: Task): number | null => {
+    if (field === 'estimate') {
+      return task.estimate;
+    }
+    const text = textOf(task, field, context);
+    return text === null ? null : Number(text);
+  };
+  const token = tokenOf(value);
+  if (token.kind === 'range') {
+    const from = token.range.from === '' ? -Infinity : Number(token.range.from);
+    const to = token.range.to === '' ? Infinity : Number(token.range.to);
+    return (task) => {
+      const found = read(task);
+      return found !== null && found >= from && found <= to;
+    };
+  }
+  switch (value) {
+    case ANY:
+      return (task) => read(task) !== null;
+    case NONE:
+      return (task) => read(task) === null;
+    default:
+      return (task) => read(task) === Number(value);
+  }
+}
+
+function textTest(field: FilterField, value: string, context: ListContext): Test {
+  const read = (task: Task) => (field === 'title' ? task.title : textOf(task, field, context));
+  const token = tokenOf(value);
+  if (token.kind === 'text') {
+    const wanted = token.text.toLowerCase();
+    return (task) => read(task)?.toLowerCase().includes(wanted) === true;
+  }
+  return (task) => (read(task) === null) === (value === NONE);
+}
+
+function textOf(task: Task, field: FilterField, { properties }: ListContext): string | null {
+  const property = isPropertyField(field) ? properties.get(field) : undefined;
+  const value = property ? valueOf(task, property) : null;
+  return value === null ? null : String(value);
+}
+
+function choiceTest(field: FilterField, value: string, context: ListContext): Test {
+  const { projectId } = context;
+  const isNone = value === NONE;
+  switch (field) {
+    case 'status':
+      return (task) => {
+        const { id, kind } = statusOf(task, projectId);
+        if (value === OPEN || value === CLOSED) {
+          return isClosed(kind) === (value === CLOSED);
+        }
+        return (projectId === null ? kind : id) === value;
+      };
+    case 'assignee':
+      return ({ assigneeId }) => (assigneeId ?? NONE) === value;
+    case 'creator':
+      return ({ creatorId }) => (creatorId ?? NONE) === value;
+    case 'priority':
+      return ({ priority }) => String(priority) === value;
+    case 'label':
+      return ({ labelIds }) => (isNone ? labelIds.length === 0 : labelIds.includes(value));
+    case 'project':
+      return ({ placements }) => (isNone ? placements.length === 0 : placements.some((placement) => placement.projectId === value));
+    default:
+      return propertyChoiceTest(field, value, context);
+  }
+}
+
+function propertyChoiceTest(field: FilterField, value: string, { properties }: ListContext): Test {
+  const property = isPropertyField(field) ? properties.get(field) : undefined;
+  return (task) => {
+    const chosen = property ? valueOf(task, property) : null;
+    if (chosen === null) {
+      return value === NONE;
+    }
+    return value === ANY || (Array.isArray(chosen) ? chosen.includes(value) : String(chosen) === value);
+  };
 }
