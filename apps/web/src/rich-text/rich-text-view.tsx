@@ -4,6 +4,7 @@ import { memo } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { CodeFrame } from './code-frame.tsx';
+import { SizedTable } from './table-columns.tsx';
 
 const SAFE_LINK = /^(https?:|mailto:|\/)/i;
 
@@ -56,11 +57,7 @@ function RichNodeView({ node }: { node: RichNode }): ReactNode {
         />
       );
     case 'table':
-      return (
-        <table>
-          <tbody>{childrenOf(node)}</tbody>
-        </table>
-      );
+      return <SizedTable node={node}>{childrenOf(node)}</SizedTable>;
     case 'tableRow':
       return <tr>{childrenOf(node)}</tr>;
     case 'tableCell':

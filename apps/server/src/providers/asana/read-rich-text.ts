@@ -4,6 +4,7 @@ import { parseMarkup } from './markup.ts';
 import type { Element, MarkupNode } from './markup.ts';
 
 const MARKS: Record<string, string> = { strong: 'bold', b: 'bold', em: 'italic', i: 'italic', u: 'underline', s: 'strike', code: 'code' };
+const CELL_ATTRIBUTES = new Set(['colspan', 'rowspan', 'width', 'data-cell-widths']);
 const BLOCK_TAGS = new Set(['h1', 'h2', 'ul', 'ol', 'pre', 'blockquote', 'hr', 'img', 'table', 'object']);
 
 interface Reading {
@@ -61,7 +62,6 @@ function blockOf(element: Element, reading: Reading): RichNode[] {
     case 'img':
       return [imageOf(element)];
     case 'table':
-      reading.lossless = false;
       return [tableOf(element, reading)];
     default:
       reading.lossless = false;
@@ -118,13 +118,31 @@ function imageOf({ attributes }: Element): RichNode {
 function tableOf(element: Element, reading: Reading): RichNode {
   const rows = descendants(element, 'tr').map((row): RichNode => ({
     type: 'tableRow',
-    content: descendants(row, 'td').map((cell): RichNode => ({
-      type: 'tableCell',
-      attrs: { colspan: numberOf(cell.attributes.colspan) ?? 1, rowspan: numberOf(cell.attributes.rowspan) ?? 1 },
-      content: orEmptyParagraph(blocksOf(cell.children, reading)),
-    })),
+    content: descendants(row, 'td').map((cell) => cellOf(cell, reading)),
   }));
+  if (!hasOnly(element, 'tr') || !descendants(element, 'tr').every((row) => hasOnly(row, 'td'))) {
+    reading.lossless = false;
+  }
   return { type: 'table', content: rows };
+}
+
+function cellOf({ attributes, children }: Element, reading: Reading): RichNode {
+  const colspan = numberOf(attributes.colspan) ?? 1;
+  const widths = attributes['data-cell-widths']?.split(',').map(Number) ?? null;
+  const colwidth = widths?.length === colspan && widths.every((width) => Number.isInteger(width) && width > 0) ? widths : null;
+  const content = orEmptyParagraph(blocksOf(children, reading));
+  const isKnown = Object.keys(attributes).every((name) => CELL_ATTRIBUTES.has(name)) && content.every(({ type }) => type === 'paragraph');
+  if (!isKnown || (widths !== null && colwidth === null)) {
+    reading.lossless = false;
+  }
+  return { type: 'tableCell', attrs: { colspan, rowspan: numberOf(attributes.rowspan) ?? 1, colwidth }, content };
+}
+
+function hasOnly({ attributes, children }: Element, tag: string): boolean {
+  const elements = children.filter((child) => typeof child !== 'string' || child.trim() !== '');
+  return (
+    Object.keys(attributes).length === 0 && elements.length > 0 && elements.every((child) => typeof child !== 'string' && child.tag === tag)
+  );
 }
 
 function descendants(element: Element, tag: string): Element[] {

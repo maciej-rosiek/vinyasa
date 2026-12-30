@@ -5,7 +5,7 @@ import type { MentionNodeAttrs } from '@tiptap/extension-mention';
 import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
 import { richNodeSchema } from '@vinyasa/core';
 import type { RichNode } from '@vinyasa/core';
-import { Bold, Code, Italic, List, ListOrdered, Quote, Strikethrough } from 'lucide-react';
+import { Bold, Code, Italic, List, ListOrdered, Quote, Strikethrough, Table2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '../replica/index.ts';
@@ -16,6 +16,7 @@ import { Popover } from '../ui/popover.tsx';
 import { useLatest } from '../ui/use-latest.ts';
 import { extensionsFor } from './extensions.ts';
 import type { MentionItem } from './extensions.ts';
+import { TableTools } from './table-tools.tsx';
 
 const MAX_SUGGESTIONS = 8;
 
@@ -24,6 +25,7 @@ export interface RichTextEditorProps {
   label: string;
   placeholder?: string;
   autoFocus?: boolean;
+  hasTables?: boolean;
   onChange(body: RichNode): void;
   onBlur?(): void;
   onSubmit?(): void;
@@ -31,7 +33,7 @@ export interface RichTextEditorProps {
 }
 
 export default function RichTextEditor(props: RichTextEditorProps) {
-  const { body, label, placeholder = '', autoFocus = false } = props;
+  const { body, label, placeholder = '', autoFocus = false, hasTables = false } = props;
   const store = useStore();
   const [suggestion, setSuggestion] = useState<SuggestionProps<MentionItem, MentionNodeAttrs> | null>(null);
   const suggestionKey = useRef<((event: KeyboardEvent) => boolean) | null>(null);
@@ -43,22 +45,26 @@ export default function RichTextEditor(props: RichTextEditorProps) {
 
   const extensions = useMemo(
     () =>
-      extensionsFor(placeholder, {
-        items: ({ query }) =>
-          store
-            .all('user')
-            .filter(({ name }) => matches(name, query))
-            .toSorted(byName)
-            .slice(0, MAX_SUGGESTIONS)
-            .map(({ id, name }) => ({ id, kind: 'user', label: name })),
-        render: () => ({
-          onStart: setSuggestion,
-          onUpdate: setSuggestion,
-          onKeyDown: ({ event }: SuggestionKeyDownProps) => suggestionKey.current?.(event) ?? false,
-          onExit: () => setSuggestion(null),
-        }),
+      extensionsFor({
+        placeholder,
+        hasTables,
+        suggestion: {
+          items: ({ query }) =>
+            store
+              .all('user')
+              .filter(({ name }) => matches(name, query))
+              .toSorted(byName)
+              .slice(0, MAX_SUGGESTIONS)
+              .map(({ id, name }) => ({ id, kind: 'user', label: name })),
+          render: () => ({
+            onStart: setSuggestion,
+            onUpdate: setSuggestion,
+            onKeyDown: ({ event }: SuggestionKeyDownProps) => suggestionKey.current?.(event) ?? false,
+            onExit: () => setSuggestion(null),
+          }),
+        },
       }),
-    [store, placeholder],
+    [store, placeholder, hasTables],
   );
 
   const editor = useEditor({
@@ -98,8 +104,9 @@ export default function RichTextEditor(props: RichTextEditorProps) {
     <>
       <EditorContent editor={editor} />
       <BubbleMenu editor={editor} className="flex rounded-lg bg-raised p-1 shadow-popover">
-        <Formatting editor={editor} />
+        <Formatting editor={editor} hasTables={hasTables} />
       </BubbleMenu>
+      {hasTables && <TableTools editor={editor} />}
       {suggestion && <Suggestions {...suggestion} keyHandler={suggestionKey} />}
     </>
   );
@@ -118,7 +125,7 @@ function takeFiles(transfer: DataTransfer | null, onFiles: (files: File[]) => vo
   return true;
 }
 
-function Formatting({ editor }: { editor: Editor }) {
+function Formatting({ editor, hasTables }: { editor: Editor; hasTables: boolean }) {
   const button = (label: string, icon: ReactNode, name: string, toggle: () => void) => (
     <button
       key={name}
@@ -143,6 +150,11 @@ function Formatting({ editor }: { editor: Editor }) {
       {button('Bulleted list', <List size={14} />, 'bulletList', () => chain().toggleBulletList().run())}
       {button('Numbered list', <ListOrdered size={14} />, 'orderedList', () => chain().toggleOrderedList().run())}
       {button('Quote', <Quote size={14} />, 'blockquote', () => chain().toggleBlockquote().run())}
+      {hasTables &&
+        !editor.isActive('table') &&
+        button('Insert table', <Table2 size={14} />, 'table', () =>
+          chain().setTextSelection(editor.state.selection.to).insertTable({ rows: 3, cols: 3, withHeaderRow: false }).run(),
+        )}
     </>
   );
 }

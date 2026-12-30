@@ -114,6 +114,7 @@ function Composer({ defaults }: { defaults: Partial<NewTask> }) {
         />
         <div className="compact mt-2 max-h-[36vh] min-h-24 overflow-y-auto">
           <RichTextEditor
+            hasTables
             key={`description/${round}`}
             label="Description"
             body={task.description ?? { type: 'doc' }}

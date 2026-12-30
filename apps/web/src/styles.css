@@ -234,14 +234,40 @@
   border: 1px solid var(--line);
 }
 
+.rich-text .tableWrapper {
+  overflow-x: auto;
+}
+
 .rich-text table {
+  width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
 }
 
 .rich-text td {
   border: 1px solid var(--line-strong);
+  position: relative;
   padding: 0.35rem 0.6rem;
   vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.rich-text .selectedCell {
+  background: var(--selected);
+}
+
+.rich-text .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -1px;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.rich-text.resize-cursor {
+  cursor: col-resize;
 }
 
 .rich-text .mention {

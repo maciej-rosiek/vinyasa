@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export type RichAttribute = string | number | boolean | null;
+export type RichAttribute = string | number | boolean | number[] | null;
 
 export interface RichMark {
   type: string;
@@ -15,7 +15,7 @@ export interface RichNode {
   marks?: RichMark[];
 }
 
-const attributesSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]));
+const attributesSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.number()), z.null()]));
 
 export const richNodeSchema: z.ZodType<RichNode> = z.lazy(() =>
   z.object({

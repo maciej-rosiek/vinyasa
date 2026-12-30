@@ -39,7 +39,7 @@ A project can choose other fields in its settings.
 
 ## Limits
 
-- Descriptions with tables or embedded objects are shown but can only be edited in Asana, so nothing in them gets lost.
+- Descriptions with embedded objects, or with tables that hold more than text, are shown but can only be edited in Asana, so nothing in them gets lost.
 - Portfolios, goals, forms and rules are not shown.
 
 ## The simulated Asana

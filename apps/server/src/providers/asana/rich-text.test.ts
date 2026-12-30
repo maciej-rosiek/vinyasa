@@ -24,13 +24,32 @@ test('a description survives the way into the editor and back', () => {
   expect(written).toContain('<a href="https://example.com/?a=1&amp;b=2">link</a>');
 });
 
-test('a description with a table is not editable, so nothing of it gets lost', () => {
+test('a table keeps its merged cells and widths on the way into the editor and back', () => {
   // given
-  const html = '<body>Numbers<table><tr><td>1</td><td>2</td></tr></table></body>';
+  const html = [
+    '<body>Numbers<table><tr><td colspan="2" width="300" data-cell-widths="100,200">Both\n<strong>columns</strong></td></tr>',
+    '<tr><td width="100" data-cell-widths="100">Left</td><td width="200" data-cell-widths="200"></td></tr></table>After</body>',
+  ].join('');
 
   // when
-  const { lossless } = readAsanaHtml(html);
+  const { body, lossless } = readAsanaHtml(html);
 
   // then
-  expect(lossless).toBe(false);
+  expect(lossless).toBe(true);
+  expect(writeAsanaHtml(body)).toBe(html.replaceAll(/ width="\d+"/g, ''));
+});
+
+test('a table with something unknown is not editable, so nothing of it gets lost', () => {
+  // given
+  const tables = [
+    '<table><tr><td data-color="red">1</td></tr></table>',
+    '<table><tr><td><ul><li>1</li></ul></td></tr></table>',
+    '<table><tr><td colspan="2" data-cell-widths="100">1</td></tr></table>',
+  ];
+
+  // when
+  const results = tables.map((table) => readAsanaHtml(`<body>${table}</body>`).lossless);
+
+  // then
+  expect(results).toEqual([false, false, false]);
 });

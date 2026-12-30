@@ -1,4 +1,4 @@
-import type { RichMark, RichNode } from '@vinyasa/core';
+import type { RichAttribute, RichMark, RichNode } from '@vinyasa/core';
 import { escapeMarkup } from './markup.ts';
 
 const MARK_TAGS: Record<string, string> = { bold: 'strong', italic: 'em', underline: 'u', strike: 's', code: 'code' };
@@ -58,9 +58,23 @@ function block(node: RichNode): string {
       return '<hr/>';
     case 'image':
       return node.attrs?.id ? `<img data-asana-gid="${escapeMarkup(String(node.attrs.id))}"/>` : '';
+    case 'table':
+      return `<table>${(node.content ?? []).map(tableRow).join('')}</table>`;
     default:
       return blocks(node.content ?? []);
   }
+}
+
+function tableRow({ content }: RichNode): string {
+  return `<tr>${(content ?? []).map(tableCell).join('')}</tr>`;
+}
+
+function tableCell({ attrs, content }: RichNode): string {
+  const { colspan, rowspan, colwidth } = attrs ?? {};
+  const span = (name: string, value: RichAttribute | undefined) => (typeof value === 'number' && value > 1 ? ` ${name}="${value}"` : '');
+  const hasWidths = Array.isArray(colwidth) && colwidth.length === (colspan ?? 1) && colwidth.every((width) => width > 0);
+  const widths = hasWidths ? ` data-cell-widths="${colwidth.map(Math.round).join(',')}"` : '';
+  return `<td${span('colspan', colspan)}${span('rowspan', rowspan)}${widths}>${(content ?? []).map((line) => inline(line.content)).join('\n')}</td>`;
 }
 
 function listItem(item: RichNode): string {

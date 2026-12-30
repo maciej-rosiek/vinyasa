@@ -247,7 +247,7 @@ function TaskDescription({ task, onFiles }: { task: Task; onFiles(files: File[])
       <div className="mt-4">
         <RichTextView body={description.body} />
         <p className="mt-3 text-mini text-ink-faint">
-          This description has content that only {session.provider.name} can edit.{' '}
+          This description has an embedded object or special formatting that only {session.provider.name} can edit, so nothing gets lost.{' '}
           <a href={task.url} target="_blank" rel="noreferrer" className="text-accent">
             Edit it there
           </a>
@@ -258,6 +258,7 @@ function TaskDescription({ task, onFiles }: { task: Task; onFiles(files: File[])
   return (
     <div className="mt-4 min-h-16">
       <RichTextEditor
+        hasTables
         label="Description"
         placeholder="Add a description..."
         body={description.body}

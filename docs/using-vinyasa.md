@@ -38,6 +38,12 @@ The panel at the right shows the fields that have a value. **Show empty fields**
 
 The arrows button at the top of an issue lets the text use the full width. A block of code has buttons to copy it and to wrap its long lines. A click on an image shows it in full size: the arrow keys go to the next one, a click zooms in, and `Esc` closes it. Drag the edge of a side panel to resize it, and double-click the edge to reset it. Vinyasa remembers all of this in your browser.
 
+### Tables in a description
+
+Click a cell to edit it, `Tab` goes to the next one. The button at the corner of the cell adds and deletes rows and columns, and merges cells. Drag the line between two columns to change their width. To add a table, select some text and press the table button, or paste one from a spreadsheet.
+
+A description with something that Vinyasa does not know stays read-only, so nothing gets lost.
+
 ## Arrange issues
 
 Drag an issue up or down to change its place, in a project or in the sub-issues of an issue. Select several first to move them together: the box next to an issue selects it, and `Shift` with a click selects everything in between. The bar at the bottom and the right-click menu move the selection to the top or the bottom.

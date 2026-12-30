@@ -231,6 +231,32 @@ test('an issue opens in Asana from its row, its page and the keyboard', async ({
   await expect(app).toHaveURL(new RegExp(`/issue/${task.gid}$`));
 });
 
+test('a table in a description is edited and arrives in Asana with its widths', async ({ app, stack }) => {
+  // given
+  const task = stack.taskIn('In Progress');
+  const cell = (text: string) => `<td data-cell-widths="150">${text}</td>`;
+  const htmlNotes = `<body>Costs<table><tr>${cell('Item')}${cell('Price')}</tr><tr>${cell('Map')}${cell('10')}</tr></table></body>`;
+  stack.world.updateTask(task.createdById, task.gid, { htmlNotes });
+  await rowOf(app, task).locator('[data-title]').click();
+  const description = app.getByRole('textbox', { name: 'Description' });
+
+  // when
+  await description.getByRole('cell', { name: '10' }).click();
+  await app.keyboard.press('End');
+  await app.keyboard.type('0');
+  await app.getByRole('button', { name: 'Change the table' }).click();
+  await app.getByRole('option', { name: 'Insert row below' }).click();
+  await app.keyboard.press('ArrowDown');
+  await app.keyboard.type('20');
+
+  // then
+  await expect
+    .poll(() => stack.world.task(task.gid).htmlNotes)
+    .toBe(
+      `<body>Costs<table><tr>${cell('Item')}${cell('Price')}</tr><tr>${cell('Map')}${cell('100')}</tr><tr>${cell('')}${cell('20')}</tr></table></body>`,
+    );
+});
+
 test('images open in a viewer, from the attachments and from the text', async ({ app, stack }) => {
   // given
   const task = stack.taskIn('In Progress');
