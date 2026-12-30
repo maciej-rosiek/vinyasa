@@ -20,7 +20,7 @@ When you come back from an issue or reload the page, a list is as you left it: t
 
 ### Sub-issues
 
-An issue with sub-issues has an arrow in front of it, in lists and tables. Click it, or press `→` and `←`, to show and hide them right there. A sub-issue works like every other row: open it, change it, select it, or drag it to another place among its siblings.
+An issue with sub-issues has an arrow in front of it, in lists and tables. Click it, or press `→` and `←`, to show and hide them right there. A sub-issue works like every other row: open it, change it, select it, or drag it to another place among its siblings. Without a project of its own, it has the fields of the project of its parent.
 
 The display options have **Expand all sub-issues**, and a choice between sub-issues under their parent, as separate issues, or hidden. A sub-issue whose parent is not in the same group keeps its own row. When you filter, an open sub-issue that does not match is pale.
 

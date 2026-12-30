@@ -1,0 +1,61 @@
+# Development
+
+How the parts work together: [How it works](architecture.md). Commands and rules: [AGENTS.md](../AGENTS.md).
+
+## Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| `packages/core/src/` | The model, the commands, the contract between browser and server, rich text |
+| `apps/server/src/providers/` | The port to a task tracker, and one folder for each |
+| `apps/server/src/sync/` | The mirror, who sees what, the jobs that sync, the execution of commands |
+| `apps/server/src/storage/` | The database port, SQLite and Postgres, the encryption of tokens |
+| `apps/server/src/auth/`, `mail/`, `config/`, `api/` | Sign-in, mail, settings, HTTP and WebSocket |
+| `apps/web/src/replica/` | The copy in the browser, the outbox, the projection of commands |
+| `apps/web/src/lists/` | Lists, tables, boards, filters, grouping, views, sub-issue trees |
+| `apps/web/src/tasks/` | The page of an issue, the actions on issues, the composer |
+| `apps/web/src/pickers/`, `projects/`, `inbox/`, `shell/`, `sign-in/` | The menus that change a value, and the other screens |
+| `apps/web/src/rich-text/` | The editor and the read-only view |
+| `apps/web/src/ui/` | Building blocks without knowledge of issues. Look here before you write a new one |
+| `packages/fake-asana/` | The simulated Asana, its seed for the demo, and its made-up colleagues |
+| `e2e/`, `contract/` | Browser tests, the check against the OpenAPI description of Asana |
+
+## Common changes
+
+**A new action on issues**
+
+1. Add the command to `packages/core/src/commands.ts`.
+2. Project it in `apps/web/src/replica/overlay.ts`, so the person sees it at once.
+3. Execute it in the provider, for Asana in `execute.ts`.
+4. Offer it in `apps/web/src/tasks/actions.ts`. All menus, shortcuts and drags go through there, and it makes the action work for a selection and with undo.
+
+**A new field of the issue**
+
+1. Add it to `Task` in `packages/core/src/model.ts`, and fill it in the mapping of the provider.
+2. For filters, grouping, columns and search, see `fields.tsx`, `filters.ts`, `grouping.ts`, `columns.ts` and `list-search.ts` in `apps/web/src/lists/`.
+
+Records that are already in a database do not have a new field until the next sync of the issue or the project.
+
+**A new option of a list**
+
+Add it to the schema in `apps/web/src/lists/display.ts` with a default. Saved views are stored in this format, so old ones must stay readable.
+
+**Another task tracker**: [Add a provider](architecture.md#add-a-provider). Another sign-in method, mail service or database: one file and one line in the list next to it.
+
+## Good to know
+
+- An issue that was just created has a temporary id until the tracker answers. `store.realId` and the server translate it. Do not store it anywhere else.
+- `task.placements` can be empty: a sub-issue, or an issue without a project. For the fields use `fieldsOf` in `apps/web/src/tasks/inherited-fields.ts`, not the placements.
+- An action on a row applies to the selection when the row is selected. Use `idsWithSelection` in `targets.ts`.
+- For a field with several values, change one option with `setPropertyOption`. Writing the whole list to several issues overwrites what each of them had.
+- What must survive a reload goes through `apps/web/src/ui/storage.ts`: `storedFlag` for the browser, `keptInTab` for the tab.
+- A list, a board or a page that scrolls uses `useScrollMemory`.
+- Subscribe with `useQuery` to the kinds of records that you read and select as little as possible. A row must not render again because of another one.
+- The server sends `apps/web/dist`, so after a change of the web app a build and a reload are enough. A change of the server needs a restart.
+
+## Test
+
+- `bun run test` starts the real server against the simulated Asana. `apps/server/src/testing/harness.ts` gives a client and the `World`, where a test changes and checks what is in the tracker.
+- `bun run test:browser` does the same with a browser. `e2e/stack.ts` gives `app`, `stack.world` and `stack.project`. Find elements by role and name, and wait for a state, never for a time.
+- Look at a change of the UI in the demo, in light and dark, in a wide and a narrow window. `PORT=4900 bun run demo` runs a second one.
+- With a `.env`, `bun run dev` and `bun run start` work on a real workspace, and every edit there is real. Try things in the demo.

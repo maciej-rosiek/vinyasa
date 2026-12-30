@@ -1,0 +1,73 @@
+# What we are building
+
+For people and coding agents who change Vinyasa. It says what the product is, what we decided and why, and what is open. What it does today, seen by a user: [Using Vinyasa](using-vinyasa.md).
+
+## The idea
+
+An organization has a task tracker, and it stays the place where the work lives. Its people want a faster and calmer app. Vinyasa is that app: a client on top of the tracker that they already have, with sync in both directions. Nobody has to migrate, and colleagues who stay in the tracker see no difference.
+
+It is open source and made for any organization, not for one.
+
+## Principles
+
+When two of them conflict, the higher one wins.
+
+1. **Lose nothing.** The tracker holds real work. What cannot be translated without loss is shown, but is not editable. A bulk edit changes only what the person chose and keeps the other values of each issue.
+2. **No waiting.** Every read comes from the copy in the browser, and every change shows at once. No spinner for something that is already known.
+3. **Everything stays where it was.** Back, reload and opening an issue keep the place in the list, the open sub-issues, the filters and the width of the panels. Nothing on the screen jumps.
+4. **Calm first, power one step away.** The first look is simple. Complex filters, sub-groups and columns are there for those who open them. Rare controls show on hover, empty fields are hidden.
+5. **The keyboard reaches everything.** The mouse too.
+6. **Agree with the tracker.** When Vinyasa and the tracker show different things for one issue, Vinyasa is wrong.
+7. **Simple before complete.** A small version that works beats a perfect one. No setting where a good default is enough.
+
+## Words
+
+The code and the app use the same words for all trackers.
+
+| Word | Meaning |
+| --- | --- |
+| Issue (`Task` in the code) | A piece of work. A sub-issue is an issue with a parent |
+| Placement | An issue in one project, with its status and position there. An issue can have several, or none |
+| Status, status kind | A project has its own statuses. The kind (triage, backlog, unstarted, started, completed, canceled) is the same everywhere |
+| Property | A field that a project defines, "Field" in the app |
+| Source | What a list shows before the filter: a project, my issues, all issues |
+| Display | Layout, grouping, ordering, filter and columns of a list |
+| View | A source and a display, saved under a name, private or shared |
+| Command | A change that a person makes |
+| Provider | The adapter to one task tracker |
+| Replica | The copy of a workspace: on the server for all its people, in the browser for one person |
+
+## Decisions
+
+| Decision | Why |
+| --- | --- |
+| The tracker is the source of truth, our database is a mirror that can be rebuilt | No migration, no second truth |
+| Views, favorites and project settings live only in Vinyasa | Trackers have no fitting place for them. With the connections of the people, this is the only data that a backup must save |
+| Everybody uses their own account in the tracker, there is no bot account | Names, permissions and private projects stay right |
+| Sign-in is separate from the connection to the tracker | An organization has its own identity service |
+| Providers, sign-in methods, mail services and databases are adapters | Each organization has others. Asana is only the first provider |
+| A shared view is open for everybody to filter and sort. Changes stay with the person until they press **Save for everyone** | People can look around without breaking the view of the team |
+| The owner of a view chooses if others may change it too | Both kinds of teams exist |
+| Tables are a layout of the same issues, not a spreadsheet of its own | Every cell syncs back |
+| A filter joins conditions with "and" or "or", and a group of conditions always joins the other way | Covers real questions without an editor for nested brackets |
+| A sub-issue without a project has the fields of the project of its nearest parent | The tracker does the same |
+| Development and tests run against a simulated Asana | Nobody needs an account, and the real client and sync code run |
+| Bun runs the server, installs the packages and runs the scripts | One tool, and `.ts` files without a build |
+
+## Not planned
+
+- A task tracker of our own, without a provider behind it.
+- Portfolios, goals, forms and automation rules.
+- Native mobile and desktop apps. The web app must work in a narrow window.
+- Several servers for one database.
+
+## Known gaps
+
+- Sub-groups on a board are not aligned as rows across the columns.
+- Long lists of labels are cut off in tables.
+- The menu of actions for selected issues has no fields of the project. They change through the cells of a table.
+- Screen readers do not announce a move with the arrow keys.
+- The header of a shared view with unsaved changes is crowded.
+- A sub-issue without a project has only the statuses To do and Done of its own, also when its project uses a status field. That field is shown among its fields.
+
+Remove a gap here when you close it. Add one when you leave it open on purpose.

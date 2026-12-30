@@ -16,5 +16,7 @@
 
 **Change it**
 
+- [What we are building](product.md): the idea, the principles, the decisions, the known gaps
 - [How it works](architecture.md): the parts, and how to add a task tracker
+- [Development](development.md): where things are, and the steps of common changes
 - [AGENTS.md](../AGENTS.md): the commands and the rules

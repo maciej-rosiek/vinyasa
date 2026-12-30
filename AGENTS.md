@@ -2,6 +2,14 @@
 
 Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun 1.5+, a Bun workspace: the server in `apps/server/` (Hono, SQLite or Postgres), the web app in `apps/web/` (React), the homepage in `apps/site/` (static files without a build), the shared types in `packages/core/`, a simulated Asana in `packages/fake-asana/`. Bun runs the `.ts` files directly.
 
+## Read first
+
+- [docs/product.md](docs/product.md): what we build and for whom, the principles, the words, the decisions, what is not planned, and the known gaps. Read it before you design something.
+- [docs/architecture.md](docs/architecture.md): how the browser, the server and the provider work together.
+- [docs/development.md](docs/development.md): where things are, the steps of common changes, and the traps.
+
+When a change makes one of them wrong, correct it in the same commit. A new decision that limits later work gets a row in docs/product.md.
+
 ## Commands
 
 | Command | Use |
@@ -25,6 +33,7 @@ Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun
 - Only `apps/server/src/providers/asana/` knows Asana. A new provider, sign-in method, mail service or database is one file or folder plus one line in its list.
 - SQL must run on SQLite and Postgres: `?` placeholders, `ON CONFLICT` with its columns, no functions that only one of them has.
 - Nothing from a real workspace and no names of organizations in code, tests, docs and commits. Screenshots show only the demo workspace.
+- `.env` and `data/` hold secrets and real issues. Never commit them or copy from them. Never try out a change on a real workspace, use the demo.
 - Write nothing back to the provider that could lose content. What cannot be translated is not editable.
 
 ## Tests
@@ -40,4 +49,4 @@ Finished work that passes `bun run verify` and `bun run test:browser` goes strai
 
 The README has one screenshot and one diagram, from `apps/site/pictures/`. More pictures go on the homepage.
 
-The README and the general docs speak of the task tracker. What is special to one belongs into `docs/providers/`. A new setting goes into [docs/configuration.md](docs/configuration.md) and `.env.example`. How it works: [docs/architecture.md](docs/architecture.md).
+The README and the general docs speak of the task tracker. What is special to one belongs into `docs/providers/`. A new setting goes into [docs/configuration.md](docs/configuration.md) and `.env.example`. A change that a person sees goes into [docs/using-vinyasa.md](docs/using-vinyasa.md).
