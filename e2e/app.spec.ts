@@ -261,6 +261,31 @@ test('images open in a viewer, from the attachments and from the text', async ({
   await expect(app.getByRole('textbox', { name: 'Title' })).toHaveValue(task.name);
 });
 
+test('empty fields stay out of the way until a person asks for them', async ({ app, stack }) => {
+  // given
+  const task = stack.taskIn('In Progress');
+  const platform = [...stack.world.fields.values()].find(({ name }) => name === 'Platform');
+  const [option] = platform?.options ?? [];
+  const valueOf = () => stack.world.task(task.gid).fieldValues[platform?.gid ?? ''];
+  stack.world.updateTask(task.createdById, task.gid, { fieldValues: { [platform?.gid ?? '']: [] } });
+  await rowOf(app, task).locator('[data-title]').click();
+  const field = app.getByRole('button', { name: 'Platform' });
+  const showEmpty = app.getByRole('button', { name: 'Show 1 empty field' });
+  await expect(showEmpty).toBeVisible();
+  await expect(field).toBeHidden();
+
+  // when
+  await showEmpty.click();
+  await field.click();
+  await app.getByRole('option', { name: option?.name ?? '' }).click();
+
+  // then
+  await expect.poll(valueOf).toEqual([option?.gid]);
+  await expect(showEmpty).toBeHidden();
+  await app.reload();
+  await expect(field).toContainText(option?.name ?? '');
+});
+
 test('changes made offline stay visible and arrive when the connection is back', async ({ app, stack, context }) => {
   // given
   const task = stack.taskIn('In Progress');

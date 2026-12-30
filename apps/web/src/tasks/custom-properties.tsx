@@ -1,13 +1,22 @@
 import type { Property, PropertyValue, Task } from '@vinyasa/core';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Dot, NONE, dayOptions, typedDayOptions, useUserOptions } from '../pickers/options.tsx';
 import { useQuery } from '../replica/index.ts';
 import { dayLabel } from '../ui/dates.ts';
+import { useSharedValue } from '../ui/keyed-state.ts';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
+import { storedFlag } from '../ui/storage.ts';
 import { useActions } from './actions.ts';
 import { Group } from './task-properties.tsx';
+
+const showsEmptyFields = storedFlag('empty-fields', false);
+
+function isFilled(value: PropertyValue | undefined): boolean {
+  return value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0);
+}
 
 export function CustomProperties({ task }: { task: Task }) {
   const properties = useQuery(
@@ -18,24 +27,56 @@ export function CustomProperties({ task }: { task: Task }) {
     },
     [task.placements],
   );
-  const shown = properties.filter(({ id, type }) => type !== 'readOnly' || (task.properties[id] ?? null) !== null);
-  return shown.length === 0 ? null : (
+  const showsEmpty = useSharedValue(showsEmptyFields);
+  const [changedIds, setChangedIds] = useState<ReadonlySet<string>>(new Set());
+  const available = properties.filter(({ id, type }) => type !== 'readOnly' || isFilled(task.properties[id]));
+  const isKept = ({ id }: Property) => isFilled(task.properties[id]) || changedIds.has(id);
+  const emptyCount = available.filter((property) => !isKept(property)).length;
+  const shown = showsEmpty ? available : available.filter(isKept);
+  return available.length === 0 ? null : (
     <Group title="Fields">
       {shown.map((property) => (
-        <PropertyRow key={property.id} task={task} property={property} value={task.properties[property.id] ?? null} />
+        <PropertyRow
+          key={property.id}
+          task={task}
+          property={property}
+          value={task.properties[property.id] ?? null}
+          onChanged={() => setChangedIds((current) => new Set([...current, property.id]))}
+        />
       ))}
+      {emptyCount > 0 && (
+        <button
+          type="button"
+          aria-expanded={showsEmpty}
+          onClick={() => showsEmptyFields.set(!showsEmpty)}
+          className="ml-2 inline-flex h-6 items-center gap-1 self-start rounded-full px-1.5 text-mini text-ink-faint hover:bg-active hover:text-ink"
+        >
+          {showsEmpty ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          {showsEmpty ? 'Hide empty fields' : `Show ${emptyCount} empty ${emptyCount === 1 ? 'field' : 'fields'}`}
+        </button>
+      )}
     </Group>
   );
 }
 
-function PropertyRow({ task, property, value }: { task: Task; property: Property; value: PropertyValue }) {
+interface PropertyRowProps {
+  task: Task;
+  property: Property;
+  value: PropertyValue;
+  onChanged(): void;
+}
+
+function PropertyRow({ task, property, value, onChanged }: PropertyRowProps) {
   const actions = useActions();
   const [anchor, setAnchor] = useState<Element | null>(null);
-  const change = (next: PropertyValue) => actions.update([task.id], { properties: { [property.id]: next } });
+  const change = (next: PropertyValue) => {
+    onChanged();
+    actions.update([task.id], { properties: { [property.id]: next } });
+  };
   const isTyped = property.type === 'number' || property.type === 'text';
   return (
     <div className="flex min-h-8 items-center gap-2 px-2">
-      <span className="w-22 shrink-0 truncate text-ink-faint" title={property.name}>
+      <span className="w-2/5 shrink-0 truncate text-ink-faint" title={property.name}>
         {property.name}
       </span>
       {isTyped ? (
@@ -96,13 +137,13 @@ function PropertyDisplay({ property, value }: { property: Property; value: Prope
     case 'select':
     case 'multiSelect':
       return (
-        <span className="flex flex-wrap gap-x-2">
+        <span className="flex min-w-0 flex-wrap gap-x-2">
           {property.options
             .filter(({ id }) => chosenIds.includes(id))
             .map(({ id, name, color }) => (
-              <span key={id} className="flex items-center gap-1.5">
+              <span key={id} title={name} className="flex min-w-0 items-center gap-1.5">
                 <Dot color={color} />
-                {name}
+                <span className="truncate">{name}</span>
               </span>
             ))}
         </span>

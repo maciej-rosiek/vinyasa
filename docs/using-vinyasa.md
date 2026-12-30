@@ -20,6 +20,8 @@ Select issues with `X`, `Shift J`, `Shift K` or `Ctrl A`. Every shortcut for an 
 
 ## Read an issue
 
+The panel at the right shows the fields that have a value. **Show empty fields** below them brings up the others.
+
 The arrows button at the top of an issue lets the text use the full width. A block of code has buttons to copy it and to wrap its long lines. A click on an image shows it in full size: the arrow keys go to the next one, a click zooms in, and `Esc` closes it. Drag the edge of a side panel to resize it, and double-click the edge to reset it. Vinyasa remembers all of this in your browser.
 
 ## Arrange issues
