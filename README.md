@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <a href="https://vinyasa-org.github.io">Homepage</a> ·
+  <a href="https://vinyasa-org.github.io/vinyasa/">Homepage</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="docs/getting-started.md">Try the demo</a>
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/app-dark.png" />
-  <img src="docs/pictures/app-light.png" alt="A project of the demo workspace as a list, with the sidebar on the left" />
+  <source media="(prefers-color-scheme: dark)" srcset="apps/site/pictures/list-dark.webp" />
+  <img src="apps/site/pictures/list-light.webp" alt="A project of the demo workspace as a list, with the sidebar on the left" />
 </picture>
 
 Your organization keeps its task tracker as the place where the work lives. Vinyasa puts a calm, quick app on top of it. What you change here shows up there, and the other way around, so nobody has to switch.
@@ -37,8 +37,8 @@ Your organization keeps its task tracker as the place where the work lives. Viny
 ## How it works
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/how-it-works-dark.svg" />
-  <img src="docs/pictures/how-it-works-light.svg" alt="You change an issue and see it at once. Vinyasa sends the change to your task tracker in the background, and brings the changes of others back to you." />
+  <source media="(prefers-color-scheme: dark)" srcset="apps/site/pictures/how-it-works-dark.svg" />
+  <img src="apps/site/pictures/how-it-works-light.svg" alt="You change an issue and see it at once. Vinyasa sends the change to your task tracker in the background, and brings the changes of others back to you." />
 </picture>
 
 Your browser has a copy of your issues, so everything you do shows at once. Vinyasa passes your changes on to the task tracker, with your own account, and brings you what others change there. [More about it](docs/architecture.md)
