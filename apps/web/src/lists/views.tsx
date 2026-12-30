@@ -1,11 +1,12 @@
 import type { View, ViewSharing } from '@vinyasa/core';
-import { Copy, Ellipsis, Globe, Layers, Lock, Pencil, Trash2, UsersRound } from 'lucide-react';
+import { Copy, Ellipsis, Globe, Layers, Link2, Lock, Pencil, Trash2, UsersRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { ProjectMark } from '../pickers/options.tsx';
 import { useQuery, useRecord, useReplica } from '../replica/index.ts';
 import { byName, useActions } from '../tasks/actions.ts';
 import { Button, IconButton } from '../ui/button.tsx';
+import { copyText } from '../ui/copy.ts';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
 import { showToast } from '../ui/toasts.tsx';
@@ -18,6 +19,7 @@ import { Notice, TaskScreen } from './task-screen.tsx';
 import { useFocus } from './use-focus.ts';
 
 const SIZE = 14;
+const LINK = 'link';
 const PRIVATE = 'private';
 
 export function SaveAsView(props: { source: TaskSource; display: Display; label?: string; onSaved(): void }) {
@@ -80,7 +82,7 @@ function SavedView({ view }: { view: View }) {
   const source = useMemo(() => sourceFrom(view.source), [view.source]);
   const saved = useMemo(() => parseDisplay(view.display, defaultDisplayOf(source)), [view.display, source]);
   const draft = useDraft(view.id);
-  const display = useMemo(() => ({ ...saved, ...draft }), [saved, draft]);
+  const display = useMemo(() => (draft ? parseDisplay(JSON.stringify({ ...saved, ...draft }), saved) : saved), [saved, draft]);
   const [isRenaming, setRenaming] = useState(false);
   const isChanged = !isDefaultDisplay(display, saved);
   const isOwn = isOwnView(view, session.userId);
@@ -260,8 +262,15 @@ function ShareButton({ view, isOfProject }: { view: View; isOfProject: boolean }
           placement="bottom-end"
           isPlain
           placeholder="Who can use this view?"
-          options={choices.map(({ sharing: _sharing, ...option }) => ({ ...option, checked: option.id === (view.sharing ?? PRIVATE) }))}
+          options={[
+            ...choices.map(({ sharing: _sharing, ...option }) => ({ ...option, checked: option.id === (view.sharing ?? PRIVATE) })),
+            ...(view.sharing === undefined ? [] : [{ id: LINK, label: 'Copy link', icon: <Link2 size={SIZE} />, separated: true }]),
+          ]}
           onChoose={(id) => {
+            if (id === LINK) {
+              copyText(`${window.location.origin}/view/${view.id}`, 'Link copied');
+              return;
+            }
             const choice = choices.find((candidate) => candidate.id === id);
             if (choice && choice.sharing !== view.sharing) {
               actions.saveView({ ...view, sharing: choice.sharing });

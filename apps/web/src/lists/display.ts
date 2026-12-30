@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { NO_FILTER, storedFilterSchema } from './filters.ts';
 
 export const LAYOUTS = ['list', 'table', 'board'] as const;
-export const GROUPINGS = ['status', 'assignee', 'priority', 'project', 'label', 'none'] as const;
+export const GROUPINGS = ['status', 'assignee', 'priority', 'project', 'label', 'due', 'none'] as const;
 export const ORDERINGS = ['manual', 'priority', 'updated', 'created', 'due', 'title', 'status', 'assignee', 'start', 'estimate'] as const;
 export const SUB_ISSUE_CHOICES = ['nested', 'flat', 'hidden'] as const;
 export const CLOSED_CHOICES = ['all', 'week', 'none'] as const;

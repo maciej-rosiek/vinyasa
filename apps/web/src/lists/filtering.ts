@@ -1,7 +1,7 @@
 import { isClosed } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
 import { statusOf } from '../tasks/statuses.ts';
-import { dayOf, inDays } from '../ui/dates.ts';
+import { calendarPeriod, dayOf, inDays } from '../ui/dates.ts';
 import type { Display } from './display.ts';
 import { ANY, CLOSED, ME, NONE, OPEN, OVERDUE, TODAY, conditionsIn, isGroup, otherMatch, tokenOf } from './filters.ts';
 import type { Condition, Filter, FilterField, Match, Range } from './filters.ts';
@@ -27,7 +27,7 @@ export function visibleTasks(tasks: Task[], display: Display, context: ListConte
     if (display.closed === 'all' || !isClosed(statusOf(task, context.projectId).kind)) {
       return false;
     }
-    const isRecent = task.completedAt === null || task.completedAt > weekAgo;
+    const isRecent = (task.completedAt ?? task.updatedAt) > weekAgo;
     return (display.closed === 'none' || !isRecent) && !isWanted(task);
   };
   const found = tasks.filter((task) => (display.subIssues !== 'hidden' || task.parentId === null) && passes(task));
@@ -142,6 +142,8 @@ function dayTest(field: FilterField, value: string, context: ListContext): Test 
       return within({ from: today, to: inDays(token.days) });
     case 'last':
       return within({ from: inDays(-token.days), to: today });
+    case 'period':
+      return within(calendarPeriod(token.unit, token.offset));
     case 'range':
       return within(token.range);
     default:

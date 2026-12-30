@@ -43,7 +43,7 @@ export function matches(text: string, query: string): boolean {
     .every((word) => lower.includes(word));
 }
 
-function closenessOf({ label }: MenuOption, query: string): number {
+export function closenessOf({ label }: Pick<MenuOption, 'label'>, query: string): number {
   const [text, words] = [label.toLowerCase(), query.trim().toLowerCase()];
   if (text.startsWith(words)) {
     return 0;
@@ -90,7 +90,8 @@ export function Menu(props: MenuProps) {
 
   const visible = useMemo(() => {
     const found = query === '' ? options : searched(options, query);
-    return [...found, ...(optionsFor?.(query) ?? [])].slice(0, MAX_VISIBLE_OPTIONS);
+    const added = (optionsFor?.(query) ?? []).filter(({ id: addedId }) => !found.some((option) => option.id === addedId));
+    return [...found, ...added].slice(0, MAX_VISIBLE_OPTIONS);
   }, [options, optionsFor, query]);
 
   useEffect(() => {

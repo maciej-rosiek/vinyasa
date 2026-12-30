@@ -14,9 +14,10 @@ export interface TreePlace {
   branch: Branch | null;
   isLoading: boolean;
   hasToggles: boolean;
+  isDimmed: boolean;
 }
 
-export function TreeToggle({ task, depth, branch, isLoading, hasToggles }: TreePlace & { task: Task }) {
+export function TreeToggle({ task, depth, branch, isLoading, hasToggles }: Omit<TreePlace, 'isDimmed'> & { task: Task }) {
   const replica = useReplica();
   useEffect(() => {
     if (isLoading) {

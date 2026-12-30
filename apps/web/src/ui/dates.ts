@@ -88,9 +88,37 @@ export function parseDay(text: string): string | null {
   if (!/\d/.test(input)) {
     return null;
   }
-  const hasYear = /\d{4}/.test(input);
-  const parsed = new Date(hasYear ? input : `${input} ${new Date().getFullYear()}`);
-  return Number.isNaN(parsed.getTime()) ? null : toDay(parsed);
+  if (/\d{4}/.test(input)) {
+    const parsed = new Date(input);
+    return Number.isNaN(parsed.getTime()) ? null : toDay(parsed);
+  }
+  const year = new Date().getFullYear();
+  const [nearest] = [year, year + 1, year - 1]
+    .map((candidate) => new Date(`${input} ${candidate}`))
+    .filter((date) => !Number.isNaN(date.getTime()))
+    .toSorted((left, right) => distanceTo(left) - distanceTo(right));
+  return nearest ? toDay(nearest) : null;
+}
+
+function distanceTo(date: Date): number {
+  return Math.abs(date.getTime() - Date.now());
+}
+
+export type CalendarUnit = 'day' | 'week' | 'month';
+
+export function calendarPeriod(unit: CalendarUnit, offset: number): { from: string; to: string } {
+  const now = new Date();
+  const [year, month, date] = [now.getFullYear(), now.getMonth(), now.getDate()];
+  switch (unit) {
+    case 'day':
+      return { from: inDays(offset), to: inDays(offset) };
+    case 'week': {
+      const monday = date - ((now.getDay() + 6) % 7) + offset * 7;
+      return { from: toDay(new Date(year, month, monday)), to: toDay(new Date(year, month, monday + 6)) };
+    }
+    case 'month':
+      return { from: toDay(new Date(year, month + offset, 1)), to: toDay(new Date(year, month + offset + 1, 0)) };
+  }
 }
 
 function pad(value: number): string {

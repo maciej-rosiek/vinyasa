@@ -1,3 +1,4 @@
+import { CalendarDays } from 'lucide-react';
 import { useRecord } from '../replica/index.ts';
 import { Dot, ProjectMark } from '../pickers/options.tsx';
 import { Avatar } from '../ui/avatar.tsx';
@@ -20,6 +21,8 @@ export function GroupMark({ value }: { value: GroupValue }) {
       return <LabelMark labelId={value.labelId} />;
     case 'property':
       return <Dot color={value.option?.color ?? 'var(--line-strong)'} />;
+    case 'due':
+      return <CalendarDays size={14} className="text-ink-faint" />;
     case 'none':
       return null;
   }

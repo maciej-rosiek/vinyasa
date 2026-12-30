@@ -1,14 +1,15 @@
 import { Parentheses } from 'lucide-react';
 import { useState } from 'react';
-import { Menu, matches } from '../ui/menu.tsx';
+import { Menu, closenessOf, matches } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
 import { describeField } from './fields.tsx';
 import { fieldKind, hasManyValues } from './filtering.ts';
-import { CUSTOM_RANGE, labelOfTyped, typedValueOptions, useValueOptions } from './filter-values.tsx';
-import { FILTER_FIELDS, addedCondition, containing, rangeOf } from './filters.ts';
+import { CUSTOM_RANGE, useValueOptions } from './filter-values.tsx';
+import { FILTER_FIELDS, addedCondition, containing, hasOpenEnd, rangeOf } from './filters.ts';
 import type { Condition, Filter, FilterField, Place } from './filters.ts';
 import type { ListContext } from './properties.ts';
 import { RangeForm } from './range-form.tsx';
+import { labelOfTyped, typedValueOptions } from './typed-values.ts';
 
 const NEW_GROUP = 'group';
 const MIN_SUGGESTED_QUERY = 2;
@@ -38,7 +39,12 @@ export function AddFilterMenu(props: {
   ];
   const add = (from: Filter, condition: Condition) =>
     onChange(
-      addedCondition(from, place, condition, fieldKind(condition.field, context) === 'choice' && !hasManyValues(condition.field, context)),
+      addedCondition(
+        from,
+        place,
+        condition,
+        fieldKind(condition.field, context) !== 'text' && !hasManyValues(condition.field, context) && !condition.values.some(hasOpenEnd),
+      ),
     );
 
   if (draft !== null) {
@@ -64,11 +70,24 @@ export function AddFilterMenu(props: {
     if (text.length < MIN_SUGGESTED_QUERY) {
       return [];
     }
-    const found = fields.flatMap((field) =>
-      optionsOf(field)
-        .filter(({ id, label, keywords = '' }) => id !== CUSTOM_RANGE && matches(`${label} ${keywords}`, text))
-        .map(({ id, label, icon }) => ({ field, value: id, label, icon })),
-    );
+    const known = fields
+      .flatMap((field) =>
+        optionsOf(field)
+          .filter(({ id, label, keywords = '' }) => id !== CUSTOM_RANGE && matches(`${label} ${keywords}`, text))
+          .map(({ id, label, icon }) => ({ field, value: id, label, icon })),
+      )
+      .toSorted((left, right) => closenessOf(left, text) - closenessOf(right, text));
+    const typed = fields.flatMap((field) => {
+      const name = describeField(field, context.properties).label.toLowerCase();
+      const isNamed = text.toLowerCase().startsWith(`${name} `);
+      const kind = fieldKind(field, context);
+      if (kind !== 'day' && !(kind === 'number' && isNamed)) {
+        return [];
+      }
+      const options = typedValueOptions(field, context)?.(isNamed ? text.slice(name.length) : text) ?? [];
+      return options.slice(0, isNamed ? options.length : 1).map(({ id, label }) => ({ field, value: id, label, icon: undefined }));
+    });
+    const found = [...known, ...typed.filter(({ field, value }) => !known.some((own) => own.field === field && own.value === value))];
     const contains = { field: 'title' as const, value: containing(text), label: `Title contains "${text}"`, icon: undefined };
     return [...found.slice(0, MAX_SUGGESTIONS), contains].map(({ field, value, label, icon }) => {
       const id = `${field}/${value}`;
@@ -154,7 +173,7 @@ export function ConditionMenu(props: {
       placeholder={{ choice: `${label}...`, day: 'Try: 10 days, jan 5', number: 'Type a number...', text: 'Contains...' }[kind]}
       emptyMessage={kind === 'text' ? `Type a part of the ${label.toLowerCase()}` : undefined}
       options={[...typed, ...known].map((option) => ({ ...option, checked: values.includes(option.id) }))}
-      optionsFor={typedOptions && ((query) => typedOptions(query).filter(({ id }) => ![...typed, ...known].some((own) => own.id === id)))}
+      optionsFor={typedOptions && ((query) => typedOptions(query).map((option) => ({ ...option, checked: values.includes(option.id) })))}
       onChoose={(id) => {
         if (id === CUSTOM_RANGE) {
           setCustom(true);

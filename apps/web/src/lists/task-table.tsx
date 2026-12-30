@@ -295,6 +295,7 @@ export const TableRow = memo(function TableRow({
   branch,
   isLoading,
   hasToggles,
+  isDimmed,
   ...item
 }: TaskItemProps & TreePlace & Pick<TableSetup, 'columns' | 'context'> & { hasKeys: boolean }) {
   const { task, groupId, projectId } = item;
@@ -306,7 +307,7 @@ export const TableRow = memo(function TableRow({
     <div
       {...row}
       style={{ height: TABLE_ROW_HEIGHT, backgroundImage }}
-      className={`group relative flex border-b border-line/60 select-none ${isDragged ? 'opacity-40' : ''}`}
+      className={`group relative flex border-b border-line/60 select-none ${isDragged ? 'opacity-40' : isDimmed ? 'opacity-50' : ''}`}
     >
       <DropLine edge={edge} />
       <div className={`${TITLE_CELL} z-10 gap-2 pr-9 pl-2`} style={{ backgroundImage, ...TITLE_STYLE }}>

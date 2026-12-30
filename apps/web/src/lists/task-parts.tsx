@@ -1,3 +1,4 @@
+import { isClosed } from '@vinyasa/core';
 import type { Label, Property, Task } from '@vinyasa/core';
 import { CalendarDays } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
@@ -135,7 +136,7 @@ export function TaskDueDate({ task }: { task: Task }) {
   if (task.dueOn === null) {
     return null;
   }
-  const state = task.completedAt === null ? dueState(task.dueOn) : 'later';
+  const state = isClosed(task.statusKind) ? 'later' : dueState(task.dueOn);
   return (
     <Chip>
       <CalendarDays size={12} className={DUE_COLOR[state]} />

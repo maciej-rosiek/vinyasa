@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CalendarUnit } from '../ui/dates.ts';
 
 export const FILTER_FIELDS = [
   'status',
@@ -60,6 +61,7 @@ export const TODAY = 'today';
 
 const NEXT = 'next:';
 const LAST = 'last:';
+const PERIOD = 'period:';
 const RANGE = 'range:';
 const TEXT = 'text:';
 const RANGE_SEPARATOR = '..';
@@ -72,6 +74,7 @@ export interface Range {
 export type Token =
   | { kind: 'next'; days: number }
   | { kind: 'last'; days: number }
+  | { kind: 'period'; unit: CalendarUnit; offset: number }
   | { kind: 'range'; range: Range }
   | { kind: 'text'; text: string }
   | { kind: 'value'; value: string };
@@ -82,6 +85,10 @@ export function nextDays(days: number): string {
 
 export function lastDays(days: number): string {
   return `${LAST}${days}`;
+}
+
+export function period(unit: CalendarUnit, offset: number): string {
+  return `${PERIOD}${unit}:${offset}`;
 }
 
 export function rangeOf({ from, to }: Range): string {
@@ -99,11 +106,20 @@ export function tokenOf(value: string): Token {
   if (value.startsWith(LAST)) {
     return { kind: 'last', days: Number(value.slice(LAST.length)) };
   }
+  if (value.startsWith(PERIOD)) {
+    const [unit, offset] = value.slice(PERIOD.length).split(':');
+    return { kind: 'period', unit: unit === 'week' || unit === 'month' ? unit : 'day', offset: Number(offset) };
+  }
   if (value.startsWith(RANGE)) {
     const [from = '', to = ''] = value.slice(RANGE.length).split(RANGE_SEPARATOR);
     return { kind: 'range', range: { from, to } };
   }
   return value.startsWith(TEXT) ? { kind: 'text', text: value.slice(TEXT.length) } : { kind: 'value', value };
+}
+
+export function hasOpenEnd(value: string): boolean {
+  const token = tokenOf(value);
+  return token.kind === 'range' && (token.range.from === '' || token.range.to === '');
 }
 
 export function isGroup(rule: Rule): rule is ConditionGroup {

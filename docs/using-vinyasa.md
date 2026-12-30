@@ -18,14 +18,14 @@
 
 An issue with sub-issues has an arrow in front of it, in lists and tables. Click it, or press `→` and `←`, to show and hide them right there. A sub-issue works like every other row: open it, change it, select it, or drag it to another place among its siblings.
 
-The display options have **Expand all sub-issues**, and a choice between sub-issues under their parent, as separate issues, or hidden. A sub-issue whose parent is not in the same group keeps its own row.
+The display options have **Expand all sub-issues**, and a choice between sub-issues under their parent, as separate issues, or hidden. A sub-issue whose parent is not in the same group keeps its own row. When you filter, an open sub-issue that does not match is pale.
 
 ### Filters
 
 Press `F` and type what you look for: `urgent`, `me`, the name of a label, or a part of a title. Or choose a field first, then its values.
 
 - A condition can have several values, and one of them is enough. Click **is** to turn it into **is not**. With several labels you can also ask for **has all of**.
-- Dates and numbers take ranges. Type `10 days`, `last 2 weeks` or `jan 5`, or choose **Custom range**.
+- Dates and numbers take ranges. Type `10 days`, `last 2 weeks`, `this month` or `jan 5` for a date and `3+` or `3-8` for a number, or choose **Custom range**. In the first menu, put the name of the field in front: `created last week`.
 - Click the **and** between two conditions to change it to **or**.
 - **Group of conditions**, at the end of the filter menu, puts conditions in brackets: "Priority is Urgent, **or** (Label is Bug **and** nobody is assigned)". A group always joins its conditions the other way than the rest of the filter.
 - "Me" means the person who looks at the list, so a shared view fits everyone.
@@ -41,7 +41,7 @@ The views of a project are tabs at its top. Click the name of a view to rename i
 
 A view is yours alone until you share it. **Share** has three choices: only you, everyone who sees the project (or everyone in the workspace, for a view that is not of a project), or everyone, and they can change it too.
 
-You can always filter and sort a view for yourself. Your changes stay until you reload the page, and **Discard** drops them. Nobody else sees them until you press **Save for everyone**. **Save as my copy** keeps them as your own view.
+You can always filter and sort a view for yourself. Your changes stay in your browser, and **Discard** drops them. Nobody else sees them until you press **Save for everyone**. **Save as my copy** keeps them as your own view. The menu of a shared view also copies its link.
 
 Views live only in Vinyasa, the task tracker does not get them.
 

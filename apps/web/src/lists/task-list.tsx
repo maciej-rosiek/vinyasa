@@ -42,7 +42,7 @@ export interface TaskCollectionProps {
   onAdd(group: TaskGroup): void;
 }
 
-type Entry = { kind: 'header'; group: TaskGroup; isSub: boolean } | { kind: 'task'; row: TreeRow };
+type Entry = { kind: 'header'; group: TaskGroup; isSub: boolean } | { kind: 'task'; row: TreeRow; isDimmed: boolean };
 
 export function TaskList({
   groups,
@@ -72,13 +72,15 @@ export function TaskList({
       const subheaderIndexes: number[] = [];
       const ids: string[] = [];
       const positions = new Map<string, number>();
+      const matchingIds = new Set(groups.flatMap(({ tasks }) => tasks.map(({ id }) => id)));
+      const isFiltered = display.filters.rules.length > 0;
       const addTasks = (group: TaskGroup) =>
         treeRows(group, store, display, { toggled, loaded }).forEach((row) => {
           if (!positions.has(row.task.id)) {
             positions.set(row.task.id, flat.length);
             ids.push(row.task.id);
           }
-          flat.push({ kind: 'task', row });
+          flat.push({ kind: 'task', row, isDimmed: isFiltered && !matchingIds.has(row.task.id) });
         });
       for (const group of groups) {
         if (hasHeaders) {
@@ -219,7 +221,7 @@ export function TaskList({
               );
             }
             const { task, groupId, depth, branch, isLoading } = entry.row;
-            const shared = { task, groupId, depth, branch, isLoading, hasToggles, onOpen, onDrop };
+            const shared = { task, groupId, depth, branch, isLoading, hasToggles, isDimmed: entry.isDimmed, onOpen, onDrop };
             const ownProjectId = task.placements.some((placement) => placement.projectId === projectId) ? projectId : null;
             return (
               <div key={key} className="absolute top-0 left-0 w-full" style={{ transform: `translateY(${start - top}px)` }}>

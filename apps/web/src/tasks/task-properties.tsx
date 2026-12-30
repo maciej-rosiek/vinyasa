@@ -1,3 +1,4 @@
+import { isClosed } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
 import { CalendarDays, CalendarRange, Gauge, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -27,7 +28,7 @@ export function TaskProperties({ task }: { task: Task }) {
     [task.placements],
   );
   const status = statusOf(task, projectId);
-  const isLate = task.dueOn !== null && task.completedAt === null && dueState(task.dueOn) === 'overdue';
+  const isLate = task.dueOn !== null && !isClosed(task.statusKind) && dueState(task.dueOn) === 'overdue';
   return (
     <ResizablePanel
       size={propertiesSize}

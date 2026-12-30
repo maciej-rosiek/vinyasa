@@ -32,6 +32,7 @@ export const TaskRow = memo(function TaskRow({
   branch,
   isLoading,
   hasToggles,
+  isDimmed,
   ...item
 }: TaskItemProps & TreePlace & { fields: ShownFields }) {
   const { task, groupId, projectId } = item;
@@ -45,7 +46,7 @@ export const TaskRow = memo(function TaskRow({
     <div
       {...row}
       style={{ height: ROW_HEIGHT }}
-      className={`group relative flex items-center gap-2 border-b border-line/60 pr-8 pl-2 select-none ${isSelected ? 'bg-selected' : isHighlighted ? 'bg-hover' : ''} ${isDragged ? 'opacity-40' : ''}`}
+      className={`group relative flex items-center gap-2 border-b border-line/60 pr-8 pl-2 select-none ${isSelected ? 'bg-selected' : isHighlighted ? 'bg-hover' : ''} ${isDragged ? 'opacity-40' : isDimmed ? 'opacity-50' : ''}`}
     >
       <DropLine edge={edge} />
       <SelectBox id={id} isSelected={isSelected} />

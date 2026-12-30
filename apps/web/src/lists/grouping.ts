@@ -1,7 +1,9 @@
+import { isClosed } from '@vinyasa/core';
 import type { Priority, Property, PropertyOption, Status, StatusKind, Task } from '@vinyasa/core';
 import type { Store } from '../replica/index.ts';
 import { byName } from '../tasks/actions.ts';
 import { KIND_ORDER, progressOf, statusOf } from '../tasks/statuses.ts';
+import { inDays } from '../ui/dates.ts';
 import { PRIORITY_LABEL, STATUS_KIND_LABEL } from '../ui/icons.tsx';
 import type { Display, Grouping } from './display.ts';
 import { comparisonOf } from './ordering.ts';
@@ -16,6 +18,7 @@ export type GroupValue =
   | { field: 'project'; projectId: string | null }
   | { field: 'label'; labelId: string | null }
   | { field: 'property'; property: Property; option: PropertyOption | null }
+  | { field: 'due' }
   | { field: 'none' };
 
 export interface TaskGroup {
@@ -29,6 +32,14 @@ export interface TaskGroup {
 type Level = Pick<Display, 'layout'> & { groupBy: Grouping };
 
 const PRIORITIES: Priority[] = [1, 2, 3, 4, 0];
+const DUE_LABELS = {
+  overdue: 'Overdue',
+  today: 'Today',
+  soon: 'Next 7 days',
+  later: 'Later',
+  past: 'Completed, was due earlier',
+  none: 'No due date',
+};
 
 export function groupTasks(tasks: Task[], display: Display, context: ListContext, store: Store): TaskGroup[] {
   const { layout, subGroupBy } = display;
@@ -117,6 +128,8 @@ function emptyGroups({ groupBy, layout }: Level, { projectId, properties }: List
           .map(({ id, name }) => group(id, name, { field: 'label', labelId: id })),
         group('none', 'No label', { field: 'label', labelId: null }),
       ];
+    case 'due':
+      return Object.entries(DUE_LABELS).map(([id, label]) => group(id, label, { field: 'due' }));
     case 'none':
       return [group('all', 'All issues', { field: 'none' })];
     default: {
@@ -145,6 +158,8 @@ function groupIdsOf(task: Task, { groupBy }: Level, { projectId, properties }: L
       return task.placements.length === 0 ? ['none'] : task.placements.map((placement) => placement.projectId);
     case 'label':
       return task.labelIds.length === 0 ? ['none'] : task.labelIds;
+    case 'due':
+      return [dueGroupOf(task, projectId)];
     case 'none':
       return ['all'];
     default: {
@@ -153,4 +168,18 @@ function groupIdsOf(task: Task, { groupBy }: Level, { projectId, properties }: L
       return optionIds.length === 0 ? ['none'] : optionIds;
     }
   }
+}
+
+function dueGroupOf(task: Task, projectId: string | null): keyof typeof DUE_LABELS {
+  const today = inDays(0);
+  if (task.dueOn === null) {
+    return 'none';
+  }
+  if (task.dueOn < today) {
+    return isClosed(statusOf(task, projectId).kind) ? 'past' : 'overdue';
+  }
+  if (task.dueOn === today) {
+    return 'today';
+  }
+  return task.dueOn <= inDays(7) ? 'soon' : 'later';
 }

@@ -1,11 +1,12 @@
 import type { Task } from '@vinyasa/core';
 import { describe, expect, test } from 'vite-plus/test';
-import { inDays } from '../ui/dates.ts';
+import { inDays, toDay } from '../ui/dates.ts';
 import { PROJECT_DISPLAY, parseDisplay } from './display.ts';
 import type { Display } from './display.ts';
 import { visibleTasks } from './filtering.ts';
-import { ME, OVERDUE, containing, lastDays, nextDays, rangeOf } from './filters.ts';
-import type { Condition, Filter } from './filters.ts';
+import { ME, OVERDUE, containing, lastDays, nextDays, period, rangeOf } from './filters.ts';
+import type { Condition, Filter, FilterField } from './filters.ts';
+import { typedValueOptions } from './typed-values.ts';
 
 const CONTEXT = { projectId: null, userId: 'ada', properties: new Map() };
 
@@ -48,6 +49,20 @@ describe('the filter of a list', () => {
     expect(tasks.map(({ title }) => title)).toEqual(expected);
   });
 
+  test.each<[string, FilterField, string]>([
+    ['last 2 weeks', 'created', lastDays(14)],
+    ['this month', 'due', period('month', 0)],
+    ['20 dec', 'due', rangeOf({ from: nearestDay(12, 20), to: nearestDay(12, 20) })],
+    ['> 3', 'estimate', rangeOf({ from: '3', to: '' })],
+    ['3-8', 'estimate', rangeOf({ from: '3', to: '8' })],
+  ])('understands "%s" typed for the field %s', (query, field, expected) => {
+    // when
+    const [first] = typedValueOptions(field, CONTEXT)?.(query) ?? [];
+
+    // then
+    expect(first?.id).toBe(expected);
+  });
+
   test('reads a filter that was saved before there were groups', () => {
     // given
     const { subGroupBy: _subGroupBy, thenBy: _thenBy, fields: _fields, ...older } = PROJECT_DISPLAY;
@@ -63,6 +78,14 @@ describe('the filter of a list', () => {
     });
   });
 });
+
+function nearestDay(month: number, day: number): string {
+  const year = new Date().getFullYear();
+  const [nearest = new Date()] = [year - 1, year, year + 1]
+    .map((candidate) => new Date(candidate, month - 1, day))
+    .toSorted((left, right) => Math.abs(left.getTime() - Date.now()) - Math.abs(right.getTime() - Date.now()));
+  return toDay(nearest);
+}
 
 function is(field: Condition['field'], ...values: string[]): Condition {
   return { field, operator: 'is', values };
