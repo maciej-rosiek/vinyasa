@@ -51,7 +51,6 @@ export const TaskRow = memo(function TaskRow({
       <DropLine edge={edge} />
       <SelectBox id={id} isSelected={isSelected} />
       <TreeToggle task={task} depth={depth} branch={branch} isLoading={isLoading} hasToggles={hasToggles} />
-      {shown.has('priority') && <TaskPriority task={task} />}
       {shown.has('key') && hasKeys && <span className="min-w-17 shrink-0 max-md:hidden text-ink-faint tabular-nums">{task.key}</span>}
       <TaskStatus task={task} projectId={projectId} />
       <span data-title className="min-w-0 truncate font-medium">
@@ -64,6 +63,13 @@ export const TaskRow = memo(function TaskRow({
         </span>
       )}
       {shown.has('subIssues') && <TreeCount task={task} branch={branch} />}
+      {shown.has('priority') && (
+        <span
+          className={`flex shrink-0 ${task.priority === 0 ? 'opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100' : ''}`}
+        >
+          <TaskPriority task={task} />
+        </span>
+      )}
       <span className="flex-1" />
       <span className="flex shrink-0 items-center gap-1.5 max-md:hidden">
         <TaskFacts task={task} fields={fields} />
