@@ -10,7 +10,10 @@ import { Avatar } from '../ui/avatar.tsx';
 import { Button } from '../ui/button.tsx';
 import { timeAgo } from '../ui/dates.ts';
 import { StatusIcon } from '../ui/icons.tsx';
+import { ResizablePanel, panelSize } from '../ui/resizable-panel.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
+
+const listSize = panelSize('inbox', { initial: 384, min: 260, max: 720 });
 
 const KIND_ICON: Record<NotificationKind, typeof AtSign> = {
   comment: MessageSquare,
@@ -56,7 +59,12 @@ export function InboxPage({ notificationId }: { notificationId: string | null })
 
   return (
     <div className="flex h-full min-h-0">
-      <div className={`flex w-full shrink-0 flex-col border-line md:w-96 md:border-r ${opened ? 'max-md:hidden' : ''}`}>
+      <ResizablePanel
+        size={listSize}
+        edge="right"
+        label="Resize the list of notifications"
+        className={`relative flex w-full shrink-0 flex-col border-line md:w-(--panel-width) md:max-w-[60%] md:border-r ${opened ? 'max-md:hidden' : ''}`}
+      >
         <ScreenHeader title="Inbox">
           <Button
             variant="ghost"
@@ -82,7 +90,7 @@ export function InboxPage({ notificationId }: { notificationId: string | null })
             />
           ))}
         </div>
-      </div>
+      </ResizablePanel>
       <div className={`flex min-w-0 flex-1 flex-col ${opened ? '' : 'max-md:hidden'}`}>
         {opened?.taskId ? (
           <TaskPage key={opened.taskId} taskId={opened.taskId} isInList={false} />

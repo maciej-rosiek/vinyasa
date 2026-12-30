@@ -9,9 +9,12 @@ import { useQuery, useRecord } from '../replica/index.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { dayLabel, dueState } from '../ui/dates.ts';
 import { PRIORITY_LABEL, PriorityIcon, StatusIcon } from '../ui/icons.tsx';
+import { ResizablePanel, panelSize } from '../ui/resizable-panel.tsx';
 import { CustomProperties } from './custom-properties.tsx';
 import { Relations } from './relations.tsx';
 import { primaryProjectId, progressOf, statusOf } from './statuses.ts';
+
+const propertiesSize = panelSize('properties', { initial: 272, min: 220, max: 560 });
 
 export function TaskProperties({ task }: { task: Task }) {
   const projectId = primaryProjectId(task);
@@ -26,76 +29,86 @@ export function TaskProperties({ task }: { task: Task }) {
   const status = statusOf(task, projectId);
   const isLate = task.dueOn !== null && task.completedAt === null && dueState(task.dueOn) === 'overdue';
   return (
-    <aside
-      aria-label="Properties"
-      className="flex w-full shrink-0 flex-col gap-5 border-line px-4 py-6 max-md:order-first max-md:border-b md:w-68 md:overflow-y-auto md:border-l"
+    <ResizablePanel
+      size={propertiesSize}
+      edge="left"
+      label="Resize the properties"
+      className="relative w-full shrink-0 border-line max-md:order-first max-md:border-b md:w-(--panel-width) md:max-w-[60%] md:border-l"
     >
-      <Group title="Properties">
-        <PropertyButton
-          kind="status"
-          task={task}
-          projectId={projectId}
-          label="Status"
-          icon={<StatusIcon kind={status.kind} progress={progressOf(status, project?.statuses ?? [])} />}
-        >
-          {status.name}
-        </PropertyButton>
-        {(project === undefined || project.priorities.length > 0) && (
+      <aside aria-label="Properties" className="flex flex-col gap-5 px-4 py-6 md:h-full md:overflow-y-auto">
+        <Group title="Properties">
           <PropertyButton
-            kind="priority"
+            kind="status"
             task={task}
-            label="Priority"
-            icon={<PriorityIcon priority={task.priority} />}
-            isEmpty={task.priority === 0}
+            projectId={projectId}
+            label="Status"
+            icon={<StatusIcon kind={status.kind} progress={progressOf(status, project?.statuses ?? [])} />}
           >
-            {task.priority === 0 ? 'Set priority' : PRIORITY_LABEL[task.priority]}
+            {status.name}
           </PropertyButton>
-        )}
-        <PropertyButton kind="assignee" task={task} label="Assignee" icon={<Avatar user={assignee} />} isEmpty={!assignee}>
-          {assignee?.name ?? 'Assign'}
-        </PropertyButton>
-        {project?.hasEstimate === true && (
-          <PropertyButton kind="estimate" task={task} label="Estimate" icon={<Gauge size={15} />} isEmpty={task.estimate === null}>
-            {task.estimate === null ? 'Set estimate' : `${task.estimate} points`}
+          {(project === undefined || project.priorities.length > 0) && (
+            <PropertyButton
+              kind="priority"
+              task={task}
+              label="Priority"
+              icon={<PriorityIcon priority={task.priority} />}
+              isEmpty={task.priority === 0}
+            >
+              {task.priority === 0 ? 'Set priority' : PRIORITY_LABEL[task.priority]}
+            </PropertyButton>
+          )}
+          <PropertyButton kind="assignee" task={task} label="Assignee" icon={<Avatar user={assignee} />} isEmpty={!assignee}>
+            {assignee?.name ?? 'Assign'}
           </PropertyButton>
-        )}
-        <PropertyButton
-          kind="dueOn"
-          task={task}
-          label="Due date"
-          icon={<CalendarDays size={15} className={isLate ? 'text-danger' : ''} />}
-          isEmpty={task.dueOn === null}
-        >
-          {task.dueOn === null ? 'Set due date' : `Due ${dayLabel(task.dueOn)}`}
-        </PropertyButton>
-        {task.dueOn !== null && (
-          <PropertyButton kind="startOn" task={task} label="Start date" icon={<CalendarRange size={15} />} isEmpty={task.startOn === null}>
-            {task.startOn === null ? 'Set start date' : `Starts ${dayLabel(task.startOn)}`}
+          {project?.hasEstimate === true && (
+            <PropertyButton kind="estimate" task={task} label="Estimate" icon={<Gauge size={15} />} isEmpty={task.estimate === null}>
+              {task.estimate === null ? 'Set estimate' : `${task.estimate} points`}
+            </PropertyButton>
+          )}
+          <PropertyButton
+            kind="dueOn"
+            task={task}
+            label="Due date"
+            icon={<CalendarDays size={15} className={isLate ? 'text-danger' : ''} />}
+            isEmpty={task.dueOn === null}
+          >
+            {task.dueOn === null ? 'Set due date' : `Due ${dayLabel(task.dueOn)}`}
           </PropertyButton>
-        )}
-      </Group>
-      <Group title="Labels">
-        <div className="flex flex-wrap items-center gap-1.5 px-2">
-          {labels.map((label) => (
-            <LabelChip key={label.id} label={label} />
-          ))}
-          <AddButton kind="labels" task={task} label="Add label" />
-        </div>
-      </Group>
-      <Group title="Projects">
-        {projects.map(({ id, name, color }) => (
-          <div key={id} className="flex h-7 items-center gap-2 px-2">
-            <ProjectMark color={color} />
-            <span className="truncate">{name}</span>
+          {task.dueOn !== null && (
+            <PropertyButton
+              kind="startOn"
+              task={task}
+              label="Start date"
+              icon={<CalendarRange size={15} />}
+              isEmpty={task.startOn === null}
+            >
+              {task.startOn === null ? 'Set start date' : `Starts ${dayLabel(task.startOn)}`}
+            </PropertyButton>
+          )}
+        </Group>
+        <Group title="Labels">
+          <div className="flex flex-wrap items-center gap-1.5 px-2">
+            {labels.map((label) => (
+              <LabelChip key={label.id} label={label} />
+            ))}
+            <AddButton kind="labels" task={task} label="Add label" />
           </div>
-        ))}
-        <div className="px-2">
-          <AddButton kind="project" task={task} label="Add to project" />
-        </div>
-      </Group>
-      <CustomProperties task={task} />
-      <Relations task={task} />
-    </aside>
+        </Group>
+        <Group title="Projects">
+          {projects.map(({ id, name, color }) => (
+            <div key={id} className="flex h-7 items-center gap-2 px-2">
+              <ProjectMark color={color} />
+              <span className="truncate">{name}</span>
+            </div>
+          ))}
+          <div className="px-2">
+            <AddButton kind="project" task={task} label="Add to project" />
+          </div>
+        </Group>
+        <CustomProperties task={task} />
+        <Relations task={task} />
+      </aside>
+    </ResizablePanel>
   );
 }
 

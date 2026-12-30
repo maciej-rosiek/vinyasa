@@ -11,11 +11,13 @@ import { openComposer } from '../tasks/composer-state.ts';
 import { IconButton } from '../ui/button.tsx';
 import { Logo } from '../ui/icons.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
+import { ResizablePanel, panelSize } from '../ui/resizable-panel.tsx';
 import { AccountMenu } from './account-menu.tsx';
 import { commandMenuIsOpen } from './command-menu.tsx';
 import { sidebarIsOpen } from './screen-header.tsx';
 
 const SIZE = 15;
+const sidebarSize = panelSize('sidebar', { initial: 244, min: 180, max: 480 });
 
 export function Sidebar({ onSessionChanged }: { onSessionChanged(): Promise<void> }) {
   const isOpen = useSharedValue(sidebarIsOpen);
@@ -34,55 +36,62 @@ export function Sidebar({ onSessionChanged }: { onSessionChanged(): Promise<void
     return null;
   }
   return (
-    <nav aria-label="Main" className="flex h-full w-61 shrink-0 flex-col max-md:absolute max-md:z-40 max-md:bg-app max-md:shadow-popover">
-      <div className="flex h-13 items-center gap-1 pr-2 pl-3">
-        <button
-          type="button"
-          onClick={(event) => setMenuAnchor(event.currentTarget)}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 hover:bg-active"
-        >
-          <Logo size={20} />
-          <span className="truncate font-semibold">{session.workspace.name}</span>
-          <ChevronDown size={12} className="shrink-0 text-ink-faint" />
-        </button>
-        <IconButton label="Search and commands" onClick={() => commandMenuIsOpen.set(true)}>
-          <Search size={SIZE} />
-        </IconButton>
-        <IconButton label="New issue" onClick={() => openComposer()}>
-          <SquarePen size={SIZE} />
-        </IconButton>
-      </div>
-      {menuAnchor && <AccountMenu anchor={menuAnchor} onClose={() => setMenuAnchor(null)} onSessionChanged={onSessionChanged} />}
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        <NavItem href="/inbox" icon={<Inbox size={SIZE} />} badge={unread}>
-          Inbox
-        </NavItem>
-        <NavItem href="/my-issues" icon={<CircleUserRound size={SIZE} />}>
-          My issues
-        </NavItem>
-        <NavItem href="/all" icon={<ListTodo size={SIZE} />}>
-          All issues
-        </NavItem>
-        <NavItem href="/projects" icon={<Folder size={SIZE} />}>
-          Projects
-        </NavItem>
-        {views.length > 0 && (
-          <Section title="Views">
-            {views.map(({ id, name }) => (
-              <NavItem key={id} href={`/view/${id}`} icon={<Layers size={SIZE} />}>
-                {name}
-              </NavItem>
-            ))}
-          </Section>
-        )}
-        <ProjectSection title="Favorites" projects={favorites} />
-        <ProjectSection title="My projects" projects={own} />
-        {favorites.length + own.length === 0 && (
-          <p className="mt-5 px-2 text-mini text-ink-faint">Star a project on the Projects page to keep it here.</p>
-        )}
-      </div>
-      <Footer />
-    </nav>
+    <ResizablePanel
+      size={sidebarSize}
+      edge="right"
+      label="Resize the sidebar"
+      className="relative h-full w-(--panel-width) max-w-[50vw] shrink-0 max-md:absolute max-md:z-40 max-md:max-w-none max-md:bg-app max-md:shadow-popover"
+    >
+      <nav aria-label="Main" className="flex h-full flex-col">
+        <div className="flex h-13 items-center gap-1 pr-2 pl-3">
+          <button
+            type="button"
+            onClick={(event) => setMenuAnchor(event.currentTarget)}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 hover:bg-active"
+          >
+            <Logo size={20} />
+            <span className="truncate font-semibold">{session.workspace.name}</span>
+            <ChevronDown size={12} className="shrink-0 text-ink-faint" />
+          </button>
+          <IconButton label="Search and commands" onClick={() => commandMenuIsOpen.set(true)}>
+            <Search size={SIZE} />
+          </IconButton>
+          <IconButton label="New issue" onClick={() => openComposer()}>
+            <SquarePen size={SIZE} />
+          </IconButton>
+        </div>
+        {menuAnchor && <AccountMenu anchor={menuAnchor} onClose={() => setMenuAnchor(null)} onSessionChanged={onSessionChanged} />}
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          <NavItem href="/inbox" icon={<Inbox size={SIZE} />} badge={unread}>
+            Inbox
+          </NavItem>
+          <NavItem href="/my-issues" icon={<CircleUserRound size={SIZE} />}>
+            My issues
+          </NavItem>
+          <NavItem href="/all" icon={<ListTodo size={SIZE} />}>
+            All issues
+          </NavItem>
+          <NavItem href="/projects" icon={<Folder size={SIZE} />}>
+            Projects
+          </NavItem>
+          {views.length > 0 && (
+            <Section title="Views">
+              {views.map(({ id, name }) => (
+                <NavItem key={id} href={`/view/${id}`} icon={<Layers size={SIZE} />}>
+                  {name}
+                </NavItem>
+              ))}
+            </Section>
+          )}
+          <ProjectSection title="Favorites" projects={favorites} />
+          <ProjectSection title="My projects" projects={own} />
+          {favorites.length + own.length === 0 && (
+            <p className="mt-5 px-2 text-mini text-ink-faint">Star a project on the Projects page to keep it here.</p>
+          )}
+        </div>
+        <Footer />
+      </nav>
+    </ResizablePanel>
   );
 }
 

@@ -146,6 +146,38 @@ test('a notification opens its issue', async ({ app, stack }) => {
   await expect(app.getByRole('textbox', { name: 'Title' })).toHaveValue(name);
 });
 
+test('the side panels keep the width that a person gives them', async ({ app }) => {
+  // given
+  const handles = [
+    { name: 'Resize the sidebar', by: 60 },
+    { name: 'Resize the list of notifications', by: 80 },
+    { name: 'Resize the properties', by: -50 },
+  ];
+  await app.getByRole('link', { name: 'Inbox' }).click();
+  await app.locator('[data-notification-id]').first().click();
+  const widthOf = async (name: string) => Number(await app.getByRole('separator', { name }).getAttribute('aria-valuenow'));
+  const initial = new Map<string, number>();
+
+  // when
+  for (const { name, by } of handles) {
+    const box = await app.getByRole('separator', { name }).boundingBox();
+    const x = (box?.x ?? 0) + 4;
+    initial.set(name, await widthOf(name));
+    await app.mouse.move(x, 300);
+    await app.mouse.down();
+    await app.mouse.move(x + by, 320, { steps: 5 });
+    await app.mouse.up();
+  }
+  await app.reload();
+
+  // then
+  for (const { name, by } of handles) {
+    await expect(app.getByRole('separator', { name })).toHaveAttribute('aria-valuenow', String((initial.get(name) ?? 0) + Math.abs(by)));
+  }
+  await app.getByRole('separator', { name: 'Resize the sidebar' }).dblclick();
+  expect(await widthOf('Resize the sidebar')).toBe(initial.get('Resize the sidebar'));
+});
+
 test('a project found in the browser can be kept in the sidebar', async ({ app, stack }) => {
   // given
   const sidebar = app.getByRole('navigation', { name: 'Main' });
