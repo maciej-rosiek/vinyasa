@@ -14,6 +14,11 @@
   <a href="docs/getting-started.md">Try the demo</a>
 </p>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/app-dark.png" />
+  <img src="docs/pictures/app-light.png" alt="A project of the demo workspace as a list, with the sidebar on the left" />
+</picture>
+
 Your organization keeps its task tracker as the place where the work lives. Vinyasa puts a calm, quick app on top of it. What you change here shows up there, and the other way around, so nobody has to switch.
 
 > [!NOTE]
@@ -28,6 +33,15 @@ Your organization keeps its task tracker as the place where the work lives. Viny
 - **An inbox** for what happened on your issues.
 - **Your own account.** Everybody acts as themselves, so names, permissions and private projects stay as they are.
 - **Bad connections are fine.** Keep working offline. Your changes are sent when you are back.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/how-it-works-dark.svg" />
+  <img src="docs/pictures/how-it-works-light.svg" alt="You change an issue and see it at once. Vinyasa sends the change to your task tracker in the background, and brings the changes of others back to you." />
+</picture>
+
+Your browser has a copy of your issues, so everything you do shows at once. Vinyasa passes your changes on to the task tracker, with your own account, and brings you what others change there. [More about it](docs/architecture.md)
 
 ## Try it
 

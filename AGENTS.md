@@ -24,7 +24,7 @@ Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun
 - The web app never waits for the server to show a change. A new action is a command in `packages/core/src/commands.ts`, its projection in `apps/web/src/replica/overlay.ts` and its execution in the provider.
 - Only `apps/server/src/providers/asana/` knows Asana. A new provider, sign-in method, mail service or database is one file or folder plus one line in its list.
 - SQL must run on SQLite and Postgres: `?` placeholders, `ON CONFLICT` with its columns, no functions that only one of them has.
-- Nothing from a real workspace and no names of organizations in code, tests, docs and commits. No screenshots.
+- Nothing from a real workspace and no names of organizations in code, tests, docs and commits. Screenshots show only the demo workspace.
 - Write nothing back to the provider that could lose content. What cannot be translated is not editable.
 
 ## Tests

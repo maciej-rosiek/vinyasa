@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" role="img" aria-labelledby="title">
+  <title id="title">You change an issue and see it at once. Vinyasa sends the change to your task tracker in the background, and brings the changes of others back to you.</title>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; text-anchor: middle; }
+    .title { font-size: 17px; font-weight: 600; fill: #1c1c1f; }
+    .sub { font-size: 13px; fill: #5f6068; }
+    .wire-label { font-size: 12px; fill: #5f6068; }
+    .key-label { font-size: 14px; font-weight: 600; fill: #1c1c1f; }
+    .card { fill: #ffffff; stroke: #dcdce0; }
+    .middle { fill: #f2f2fd; stroke: #5b62d6; }
+    .bar { fill: #e4e4e9; }
+    .ring { fill: none; stroke: #a3a5ae; stroke-width: 1.6; }
+    .accent { fill: #5b62d6; }
+    .tick, .wave { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .wave { stroke-width: 2.6; }
+    .key { fill: #f6f6f7; stroke: #dcdce0; stroke-width: 1.4; }
+    .wire { fill: none; stroke: #c9cad3; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .dot { fill: #5b62d6; opacity: 0; }
+    .press, .mine, .mine-there, .theirs, .theirs-here, .dot { animation: 9s linear infinite; }
+    .press { animation-name: press; }
+    .mine { animation-name: mine; }
+    .mine-there { animation-name: mine-there; }
+    .theirs { animation-name: theirs; }
+    .theirs-here { animation-name: theirs-here; }
+    .go-1 { animation-name: go-1; }
+    .go-2 { animation-name: go-2; }
+    .back-1 { animation-name: back-1; }
+    .back-2 { animation-name: back-2; }
+    @keyframes press { 0%, 6%, 11%, 100% { transform: none; } 8%, 9% { transform: translateY(3px); } }
+    @keyframes mine { 0%, 8% { opacity: 0; } 9%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes mine-there { 0%, 38% { opacity: 0; } 39%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes theirs { 0%, 50% { opacity: 0; } 51%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes theirs-here { 0%, 80% { opacity: 0; } 81%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes go-1 { 0%, 11% { opacity: 0; transform: none; } 12% { opacity: 1; } 22% { opacity: 1; } 23%, 100% { opacity: 0; transform: translateX(104px); } }
+    @keyframes go-2 { 0%, 26% { opacity: 0; transform: none; } 27% { opacity: 1; } 37% { opacity: 1; } 38%, 100% { opacity: 0; transform: translateX(104px); } }
+    @keyframes back-1 { 0%, 53% { opacity: 0; transform: none; } 54% { opacity: 1; } 64% { opacity: 1; } 65%, 100% { opacity: 0; transform: translateX(-104px); } }
+    @keyframes back-2 { 0%, 68% { opacity: 0; transform: none; } 69% { opacity: 1; } 79% { opacity: 1; } 80%, 100% { opacity: 0; transform: translateX(-104px); } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <rect x="10" y="20" width="230" height="200" rx="14" class="card"/><text x="125" y="172" class="title">Your browser</text><text x="125" y="195" class="sub">Has a copy, so nothing waits</text>
+  <g class="press"><rect x="36" y="69" width="40" height="40" rx="9" class="key"/><text x="56" y="94" class="key-label">S</text></g>
+  <circle cx="106" cy="60" r="7" class="ring"/><g class="mine"><circle cx="106" cy="60" r="8" class="accent"/><path d="M102.4 60.3 l2.5 2.5 4.7-5" class="tick"/></g><rect x="124" y="56" width="92" height="8" rx="4" class="bar"/>
+  <circle cx="106" cy="89" r="7" class="ring"/><g class="theirs-here"><circle cx="106" cy="89" r="8" class="accent"/><path d="M102.4 89.3 l2.5 2.5 4.7-5" class="tick"/></g><rect x="124" y="85" width="72" height="8" rx="4" class="bar"/>
+  <circle cx="106" cy="118" r="7" class="ring"/><rect x="124" y="114" width="84" height="8" rx="4" class="bar"/>
+  <rect x="365" y="20" width="230" height="200" rx="14" class="card middle"/><text x="480" y="172" class="title">Vinyasa</text><text x="480" y="195" class="sub">Carries changes both ways</text>
+  <rect x="448" y="57" width="64" height="64" rx="16" class="accent"/>
+  <path transform="translate(448 57) scale(2)" class="wave" d="M7 19c3.2 0 3.2-6 6.4-6s3.2 6 6.4 6 3-3.4 5.2-5.6"/><circle cx="498" cy="75" r="4" fill="#fff"/>
+  <rect x="720" y="20" width="230" height="200" rx="14" class="card"/><text x="835" y="172" class="title">Your task tracker</text><text x="835" y="195" class="sub">Where the work lives</text>
+  <circle cx="782" cy="60" r="7" class="ring"/><g class="mine-there"><circle cx="782" cy="60" r="8" class="accent"/><path d="M778.4 60.3 l2.5 2.5 4.7-5" class="tick"/></g><rect x="800" y="56" width="96" height="8" rx="4" class="bar"/>
+  <circle cx="782" cy="89" r="7" class="ring"/><g class="theirs"><circle cx="782" cy="89" r="8" class="accent"/><path d="M778.4 89.3 l2.5 2.5 4.7-5" class="tick"/></g><rect x="800" y="85" width="76" height="8" rx="4" class="bar"/>
+  <circle cx="782" cy="118" r="7" class="ring"/><rect x="800" y="114" width="88" height="8" rx="4" class="bar"/>
+  <path class="wire" d="M250 72h105m-7-6 7 6-7 6M605 72h105m-7-6 7 6-7 6"/>
+  <path class="wire" d="M355 108H250m7-6-7 6 7 6M710 108H605m7-6-7 6 7 6"/>
+  <text x="302" y="58" class="wire-label">from you</text>
+  <text x="657" y="58" class="wire-label">from you</text>
+  <text x="302" y="130" class="wire-label">from others</text>
+  <text x="657" y="130" class="wire-label">from others</text>
+  <circle cx="250" cy="72" r="5" class="dot go-1"/>
+  <circle cx="605" cy="72" r="5" class="dot go-2"/>
+  <circle cx="710" cy="108" r="5" class="dot back-1"/>
+  <circle cx="355" cy="108" r="5" class="dot back-2"/>
+</svg>
