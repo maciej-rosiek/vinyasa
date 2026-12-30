@@ -4,9 +4,11 @@ import { useRecord } from '../replica/index.ts';
 import { imageUrl } from '../rich-text/rich-text-view.tsx';
 import { Button } from '../ui/button.tsx';
 import { timeAgo } from '../ui/dates.ts';
+import { viewImage } from './image-viewer.tsx';
 
 export function Attachments({ taskId, onFiles }: { taskId: string; onFiles(files: File[]): void }) {
   const attachments = useRecord('thread', taskId)?.attachments ?? [];
+  const images = attachments.filter(({ isImage }) => isImage);
   const input = useRef<HTMLInputElement>(null);
   return (
     <section className="mt-2" aria-label="Attachments">
@@ -31,6 +33,12 @@ export function Attachments({ taskId, onFiles }: { taskId: string; onFiles(files
                 href={imageUrl(id)}
                 target="_blank"
                 rel="noreferrer"
+                onClick={(event) => {
+                  if (isImage && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+                    event.preventDefault();
+                    viewImage(id, images);
+                  }
+                }}
                 className="flex h-13 w-60 items-center gap-3 overflow-hidden rounded-lg border border-line-strong pr-3 hover:bg-hover"
               >
                 {isImage ? (

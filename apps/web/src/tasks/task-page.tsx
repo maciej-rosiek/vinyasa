@@ -1,6 +1,7 @@
 import type { Task } from '@vinyasa/core';
 import { ChevronDown, ChevronUp, Ellipsis, MoveHorizontal, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useFocus } from '../lists/pages.tsx';
 import { SelectionBar } from '../lists/selection-bar.tsx';
@@ -19,6 +20,7 @@ import { ActivityFeed } from './activity-feed.tsx';
 import { useActions } from './actions.ts';
 import { Attachments } from './attachments.tsx';
 import { openComposer } from './composer-state.ts';
+import { viewImage } from './image-viewer.tsx';
 import { SubIssues } from './sub-issues.tsx';
 import { primaryProjectId } from './statuses.ts';
 import { highlighted, openedTask, visibleTaskIds } from './targets.ts';
@@ -66,6 +68,13 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
   const shownProject = project ?? parentProject;
   useFocus(projectId);
   const isWide = useSharedValue(issueIsWide);
+
+  const viewClickedImage = ({ target }: MouseEvent) => {
+    const id = target instanceof HTMLImageElement ? target.dataset.imageId : undefined;
+    if (id) {
+      viewImage(id, replica.store.get('thread', task.id)?.attachments.filter(({ isImage }) => isImage) ?? []);
+    }
+  };
 
   const upload = (files: File[]) => {
     for (const file of files) {
@@ -117,7 +126,7 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
       </ScreenHeader>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden" data-scroll="">
         <div className="min-w-0 flex-1 md:overflow-y-auto" data-drag-scroll="">
-          <article className={`mx-auto px-6 py-8 lg:px-10 ${isWide ? '' : 'max-w-190'}`}>
+          <article onClick={viewClickedImage} className={`mx-auto px-6 py-8 lg:px-10 ${isWide ? '' : 'max-w-190'}`}>
             <TaskTitle task={task} />
             <TaskDescription task={task} onFiles={upload} />
             <div className="mt-3 flex gap-1">

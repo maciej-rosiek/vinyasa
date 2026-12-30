@@ -228,6 +228,7 @@
 }
 
 .rich-text img {
+  cursor: zoom-in;
   max-width: 100%;
   border-radius: 8px;
   border: 1px solid var(--line);

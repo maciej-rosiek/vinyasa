@@ -19,7 +19,7 @@ const Image = Node.create({
   atom: true,
   draggable: true,
   addAttributes: () => ({ id: { default: null }, width: { default: null }, height: { default: null } }),
-  renderHTML: ({ node }) => ['img', { src: imageUrl(node.attrs.id), alt: '' }],
+  renderHTML: ({ node }) => ['img', { src: imageUrl(node.attrs.id), alt: '', 'data-image-id': node.attrs.id }],
 });
 
 const ProviderMention = Mention.extend({

@@ -231,6 +231,36 @@ test('an issue opens in Asana from its row, its page and the keyboard', async ({
   await expect(app).toHaveURL(new RegExp(`/issue/${task.gid}$`));
 });
 
+test('images open in a viewer, from the attachments and from the text', async ({ app, stack }) => {
+  // given
+  const task = stack.taskIn('In Progress');
+  const picture = new Uint8Array(await app.screenshot());
+  const [, second] = ['first.png', 'second.png'].map((name) =>
+    stack.world.addAttachment(task.createdById, task.gid, { name, type: 'image/png', content: picture }),
+  );
+  stack.world.updateTask(task.createdById, task.gid, { htmlNotes: `<body>Look<img data-asana-gid="${second?.gid}"/></body>` });
+  await rowOf(app, task).locator('[data-title]').click();
+  const viewer = app.getByRole('dialog', { name: 'Image viewer' });
+  const shown = (name: string) => viewer.getByRole('img', { name });
+
+  // when
+  await app.getByRole('link', { name: 'first.png' }).click();
+
+  // then
+  await expect.poll(() => shown('first.png').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  const fitted = (await shown('first.png').boundingBox())?.width ?? 0;
+  await shown('first.png').click();
+  await expect.poll(async () => (await shown('first.png').boundingBox())?.width).toBeGreaterThan(fitted);
+  await app.keyboard.press('ArrowRight');
+  await expect(shown('second.png')).toBeVisible();
+  await app.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+  await app.getByRole('textbox', { name: 'Description' }).locator(`img[data-image-id="${second?.gid}"]`).click();
+  await expect(shown('second.png')).toBeVisible();
+  await app.keyboard.press('Escape');
+  await expect(app.getByRole('textbox', { name: 'Title' })).toHaveValue(task.name);
+});
+
 test('changes made offline stay visible and arrive when the connection is back', async ({ app, stack, context }) => {
   // given
   const task = stack.taskIn('In Progress');

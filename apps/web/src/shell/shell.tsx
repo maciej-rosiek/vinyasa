@@ -13,6 +13,7 @@ import { useActions } from '../tasks/actions.ts';
 import { openComposer } from '../tasks/composer-state.ts';
 import { ComposerHost } from '../tasks/composer.tsx';
 import { clearSelection, openedTask, targetIds } from '../tasks/targets.ts';
+import { ImageViewerHost } from '../tasks/image-viewer.tsx';
 import { TaskPage } from '../tasks/task-page.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
 import { CommandMenuHost, commandMenuIsOpen } from './command-menu.tsx';
@@ -47,6 +48,7 @@ export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> 
       <ComposerHost />
       <CommandMenuHost />
       <HelpHost />
+      <ImageViewerHost />
     </div>
   );
 }

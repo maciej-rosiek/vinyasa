@@ -47,6 +47,7 @@ function RichNodeView({ node }: { node: RichNode }): ReactNode {
       return (
         <img
           src={imageUrl(node.attrs?.id)}
+          data-image-id={String(node.attrs?.id ?? '')}
           alt=""
           width={sizeOf(node.attrs?.width)}
           height={sizeOf(node.attrs?.height)}
