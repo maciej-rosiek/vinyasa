@@ -35,15 +35,17 @@ export function CustomProperties({ task }: { task: Task }) {
   const shown = showsEmpty ? available : available.filter(isKept);
   return available.length === 0 ? null : (
     <Group title="Fields">
-      {shown.map((property) => (
-        <PropertyRow
-          key={property.id}
-          task={task}
-          property={property}
-          value={task.properties[property.id] ?? null}
-          onChanged={() => setChangedIds((current) => new Set([...current, property.id]))}
-        />
-      ))}
+      <div className="grid grid-cols-[fit-content(55%)_minmax(0,1fr)] gap-x-4 px-2">
+        {shown.map((property) => (
+          <PropertyRow
+            key={property.id}
+            task={task}
+            property={property}
+            value={task.properties[property.id] ?? null}
+            onChanged={() => setChangedIds((current) => new Set([...current, property.id]))}
+          />
+        ))}
+      </div>
       {emptyCount > 0 && (
         <button
           type="button"
@@ -75,23 +77,23 @@ function PropertyRow({ task, property, value, onChanged }: PropertyRowProps) {
   };
   const isTyped = property.type === 'number' || property.type === 'text';
   return (
-    <div className="flex min-h-8 items-center gap-2 px-2">
-      <span className="w-2/5 shrink-0 truncate text-ink-faint" title={property.name}>
-        {property.name}
-      </span>
-      {isTyped ? (
-        <TypedValue key={String(value)} property={property} value={value} onChange={change} />
-      ) : (
-        <button
-          type="button"
-          aria-label={property.name}
-          disabled={property.type === 'readOnly'}
-          onClick={(event) => setAnchor(event.currentTarget)}
-          className="-mx-1.5 flex min-h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left enabled:hover:bg-active"
-        >
-          <PropertyDisplay property={property} value={value} />
-        </button>
-      )}
+    <div className="col-span-2 grid min-h-8 grid-cols-subgrid items-center">
+      <span className="py-1 text-ink-faint wrap-anywhere">{property.name}</span>
+      <div className="flex min-w-0">
+        {isTyped ? (
+          <TypedValue key={String(value)} property={property} value={value} onChange={change} />
+        ) : (
+          <button
+            type="button"
+            aria-label={property.name}
+            disabled={property.type === 'readOnly'}
+            onClick={(event) => setAnchor(event.currentTarget)}
+            className="-mx-1.5 flex min-h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left enabled:hover:bg-active"
+          >
+            <PropertyDisplay property={property} value={value} />
+          </button>
+        )}
+      </div>
       {anchor && <PropertyMenu anchor={anchor} property={property} value={value} onChange={change} onClose={() => setAnchor(null)} />}
     </div>
   );
