@@ -2,7 +2,7 @@
 
 ```
 browser                          server                         provider
-memory + IndexedDB   <-- pull    database mirror  <-- sync      Asana
+memory + IndexedDB   <-- pull    database mirror  <-- sync      task tracker
 optimistic outbox    commands -> command runner   writes ->
                      <-- poke    WebSocket        <-- webhooks
 ```
@@ -44,9 +44,3 @@ The rest of the server knows a task system only through `apps/server/src/provide
 4. Add it to `providersOf` in `apps/server/src/index.ts`, and its settings to `config/`.
 
 The web app needs no change. It shows the name of the provider that the session reports.
-
-## The simulated Asana
-
-`packages/fake-asana` is a stateful Asana: tasks, sections, fields, events, webhooks with signatures, OAuth. The demo and all tests use it, so the real HTTP client and sync code run in them.
-
-`contract/` keeps it honest. It checks every request that Vinyasa makes and every answer of the simulation against the official OpenAPI description of Asana.

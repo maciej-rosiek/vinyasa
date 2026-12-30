@@ -32,8 +32,8 @@ The browser holds a copy of the issues, in memory and in IndexedDB. Every screen
 
 ## Run it for your organization
 
-1. Connect your task tracker. For Asana, create an app at <https://app.asana.com/0/my-apps> with the redirect URL `https://vinyasa.example.com/api/connect/asana/callback`.
-2. Copy `.env.example` to `.env` and fill in `ORIGIN`, `ASANA_ID` and `ASANA_SECRET`.
+1. Copy `.env.example` to `.env` and set `ORIGIN` to the address that people open.
+2. Connect your task tracker, as described on the page of its [provider](#task-tracker-providers).
 3. Choose how people sign in: Okta, Auth0 or any OpenID Connect issuer, Google, GitHub, a link by mail, or the task tracker itself. Several can be on at once.
 4. Start it behind a reverse proxy with HTTPS that passes WebSockets:
 
@@ -52,27 +52,8 @@ The task tracker is a provider behind one interface. The sync engine, the API an
 
 | Provider | State |
 | --- | --- |
-| Asana | Works, with two-way sync, webhooks and OAuth |
+| [Asana](docs/providers/asana.md) | Works, with two-way sync, webhooks and OAuth |
 | Jira and others | Not there yet. [How to add a provider](docs/architecture.md#add-a-provider) |
-
-### Asana
-
-| Asana | Vinyasa |
-| --- | --- |
-| Task, subtask | Issue, sub-issue |
-| Section, or a status field | Status. Its kind (backlog, started, done...) comes from its name |
-| Custom field "Priority" | Priority |
-| Number field for points or an estimate | Estimate |
-| Tag | Label |
-| ID field | Issue key, such as WEB-42 |
-| Dependency | Blocked by, blocks |
-
-A project can choose other fields in its settings.
-
-Limits:
-
-- Descriptions with tables or embedded objects are shown but can only be edited in Asana, so nothing in them gets lost.
-- Portfolios, goals, forms and rules are not shown.
 
 ## Known limits
 

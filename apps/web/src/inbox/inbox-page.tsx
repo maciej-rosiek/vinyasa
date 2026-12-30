@@ -89,7 +89,13 @@ export function InboxPage({ notificationId }: { notificationId: string | null })
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-ink-faint">
             <Inbox size={40} strokeWidth={1} />
-            <p>{unread.length === 0 ? 'You have read everything' : `${unread.length} unread notifications`}</p>
+            <p>
+              {opened
+                ? 'This notification is not about an issue'
+                : unread.length === 0
+                  ? 'You have read everything'
+                  : `${unread.length} unread notifications`}
+            </p>
           </div>
         )}
       </div>

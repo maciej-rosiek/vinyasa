@@ -40,6 +40,10 @@ interface Specification {
   components: { parameters: Record<string, Parameter>; schemas: Record<string, Schema> };
 }
 
+function isBaseField(field: string): boolean {
+  return /(^|\.)(gid|resource_type)$/.test(field);
+}
+
 export interface CheckedExchange {
   method: string;
   path: string;
@@ -109,7 +113,7 @@ export class AsanaSpec {
     const missing = parameters.filter(({ name, required }) => required === true && query[name] === undefined).map(({ name }) => name);
     const allowedFields = known.get('opt_fields')?.schema?.items?.enum;
     const fields = query.opt_fields?.split(',') ?? [];
-    const unknownFields = allowedFields ? fields.filter((field) => field !== 'gid' && !allowedFields.includes(field)) : [];
+    const unknownFields = allowedFields ? fields.filter((field) => !isBaseField(field) && !allowedFields.includes(field)) : [];
     return [
       ...unknown.map((name) => `unknown query parameter ${name}`),
       ...missing.map((name) => `missing query parameter ${name}`),

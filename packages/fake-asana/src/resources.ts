@@ -52,7 +52,7 @@ function copyPath(source: Resource, target: Resource, [head, ...rest]: string[])
 }
 
 function pickNested(value: Resource, existing: unknown, rest: string[]): Resource {
-  const base = 'gid' in value ? { gid: value.gid, resource_type: value.resource_type } : {};
+  const base = 'gid' in value ? { gid: value.gid } : {};
   const nested: Resource = { ...base, ...(isResource(existing) ? existing : {}) };
   if (rest.length === 0) {
     return 'gid' in value ? nested : value;

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Vinyasa is a fast client for Asana with two-way sync. TypeScript on Node 22.18+, a pnpm workspace: the server in `apps/server/` (Hono, SQLite or Postgres), the web app in `apps/web/` (React), the shared types in `packages/core/`, a simulated Asana in `packages/fake-asana/`. Node runs the `.ts` files directly.
+Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Node 22.18+, a pnpm workspace: the server in `apps/server/` (Hono, SQLite or Postgres), the web app in `apps/web/` (React), the shared types in `packages/core/`, a simulated Asana in `packages/fake-asana/`. Node runs the `.ts` files directly.
 
 ## Commands
 
@@ -36,4 +36,4 @@ Finished work that passes `pnpm verify` and `pnpm test:browser` goes straight to
 
 ## Docs
 
-A new setting goes into [docs/configuration.md](docs/configuration.md) and `.env.example`. How it works: [docs/architecture.md](docs/architecture.md).
+The README and the general docs speak of the task tracker. What is special to one belongs into `docs/providers/`. A new setting goes into [docs/configuration.md](docs/configuration.md) and `.env.example`. How it works: [docs/architecture.md](docs/architecture.md).

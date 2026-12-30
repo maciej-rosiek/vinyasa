@@ -221,11 +221,12 @@ export function asanaConnection(options: ConnectionOptions): ProviderConnection 
       const query = { workspace: workspaceId, limit: NOTIFICATION_LIMIT };
       const notifications = await rest.listOnce('/users/me/notifications', NOTIFICATION_FIELDS, notificationSchema, query);
       return notifications.map((notification): Notification => {
-        const work = notification.work_objects.find(({ resource_type }) => resource_type === 'task') ?? notification.work_objects[0];
+        const task = notification.work_objects.find(({ resource_type }) => resource_type === 'task' || resource_type === '');
+        const work = task ?? notification.work_objects[0];
         const { kind, summary } = notificationSummary(notification.story_resource_subtype);
         return {
           id: notification.gid,
-          taskId: work?.resource_type === 'task' ? work.gid : null,
+          taskId: task?.gid ?? null,
           title: work?.name ?? '',
           kind,
           summary,

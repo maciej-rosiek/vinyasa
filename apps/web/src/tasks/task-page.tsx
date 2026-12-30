@@ -48,7 +48,7 @@ export function TaskPage({ taskId, isInList = true }: { taskId: string; isInList
   }, [replica, realId]);
 
   if (!task) {
-    return isSearching ? null : <Notice message="This issue does not exist, or you have no access to it." />;
+    return <Notice message={isSearching ? 'Opening the issue...' : 'This issue does not exist, or you have no access to it.'} />;
   }
   return <TaskDetails key={task.createdAt + (task.creatorId ?? '')} task={task} isInList={isInList} />;
 }

@@ -1,6 +1,6 @@
 # Configuration
 
-Vinyasa reads environment variables, or a `.env` file in the folder where it starts. Only `ORIGIN` and one way to reach Asana are needed.
+Vinyasa reads environment variables, or a `.env` file in the folder where it starts. Only `ORIGIN` and a task tracker are needed.
 
 ## Server
 
@@ -10,8 +10,8 @@ Vinyasa reads environment variables, or a `.env` file in the folder where it sta
 | `ADDRESS`, `PORT` | `127.0.0.1`, `4800` | Where the server listens |
 | `DATA` | `data` | The folder of the SQLite database and of the key file |
 | `DATABASE_URL` | SQLite in `DATA` | Another database, see [Database](#database) |
-| `SECRET` | a key file in `DATA` | Encrypts the Asana tokens in the database. Changing it disconnects everybody |
-| `WEBHOOKS` | on with an `https` origin | `1` or `0`. Without webhooks, changes in Asana are polled |
+| `SECRET` | a key file in `DATA` | Encrypts the tokens of the task tracker in the database. Changing it disconnects everybody |
+| `WEBHOOKS` | on with an `https` origin | `1` or `0`. Without webhooks, changes in the task tracker are polled |
 | `SESSION_DAYS` | `30` | How long a sign-in lasts |
 
 ## Database
@@ -24,27 +24,19 @@ Vinyasa reads environment variables, or a `.env` file in the folder where it sta
 
 Vinyasa creates its tables when it starts. With `DATABASE_URL`, `SECRET` must be set too, because the key file does not move with the database.
 
-Changing the database does not copy the data. Asana content is synced again. People sign in again, and their saved views, favorites and project settings start empty.
+Changing the database does not copy the data. The issues are synced again. People sign in again, and their saved views, favorites and project settings start empty.
 
 To add a database to the code, write one file in `apps/server/src/storage/databases/` and add it to the list in `index.ts`. It must understand `ON CONFLICT` and `RETURNING`.
 
-## Asana
+## Task tracker
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `ASANA_ID`, `ASANA_SECRET` | | The Asana app. Redirect URL: `ORIGIN/api/connect/asana/callback` |
-| `ASANA_SIGN_IN` | on when nothing else is set up | `1` or `0`. Lets people sign in with Asana itself |
-| `ASANA_TOKENS` | on without an Asana app | `1` or `0`. Lets people connect with a personal access token |
-| `ASANA_WORKSPACES` | all | The ids of the workspaces that may be used, separated by commas |
-| `COMPLETED_HISTORY_DAYS` | `90` | How far back completed tasks are loaded |
-| `ASANA_URL` | `https://app.asana.com` | Another address, for tests |
-| `DEMO_TOKEN` | | Shows a button that signs in with this token. Only for demos |
+Each provider has its own settings: [Asana](providers/asana.md#settings).
 
 ## Who may sign in
 
-`SIGNUP_ALLOW` is a list of addresses and domains, for example `@example.com,ada@partner.example`. The default `*` lets everybody in who can sign in. A person still sees only what their own Asana account may see.
+`SIGNUP_ALLOW` is a list of addresses and domains, for example `@example.com,ada@partner.example`. The default `*` lets everybody in who can sign in. A person still sees only what their own account in the task tracker may see.
 
-With a restricted list, an address counts only when the sign-in method confirms it. Asana does not confirm addresses, so use another method together with a restricted list, or limit the server with `ASANA_WORKSPACES`.
+With a restricted list, an address counts only when the sign-in method confirms it. A task tracker may not confirm addresses, so use another method together with a restricted list.
 
 Sign-ins with the same confirmed address belong to the same person.
 

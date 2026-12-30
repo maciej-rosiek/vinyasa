@@ -217,6 +217,7 @@ export const NOTIFICATION_FIELDS = [
   'story_resource_subtype',
   'work_objects',
   'work_objects.name',
+  'work_objects.resource_type',
 ] as const;
 
 export const notificationSchema = z.object({

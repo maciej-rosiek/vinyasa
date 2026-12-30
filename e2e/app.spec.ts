@@ -132,6 +132,20 @@ test('a filter can be saved as a view', async ({ app }) => {
   await expect(app.getByRole('row').first()).toContainText('Bug');
 });
 
+test('a notification opens its issue', async ({ app, stack }) => {
+  // given
+  const [me] = stack.world.users.keys();
+  const taskId = stack.world.notifications.find(({ userId }) => userId === me)?.taskId ?? '';
+  const { name } = stack.world.task(taskId);
+  await app.getByRole('link', { name: 'Inbox' }).click();
+
+  // when
+  await app.getByRole('button', { name }).first().click();
+
+  // then
+  await expect(app.getByRole('textbox', { name: 'Title' })).toHaveValue(name);
+});
+
 test('a project found in the browser can be kept in the sidebar', async ({ app, stack }) => {
   // given
   const sidebar = app.getByRole('navigation', { name: 'Main' });
