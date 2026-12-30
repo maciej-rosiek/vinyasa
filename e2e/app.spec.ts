@@ -220,7 +220,10 @@ test('the way back from an issue leads to the same place in the list and on the 
 
   // when
   await app.locator('[role=row][data-task-id]:hover').click({ position: { x: 300, y: 12 } });
-  await app.getByRole('main').getByRole('link', { name: stack.project.name }).click();
+  await app
+    .getByRole('main')
+    .getByRole('link', { name: `Back to ${stack.project.name}` })
+    .click();
 
   // then
   await expect.poll(places).toEqual(before);
@@ -238,6 +241,28 @@ test('the way back from an issue leads to the same place in the list and on the 
   // then
   await expect.poll(() => column.evaluate((area) => area.scrollTop)).toBe(345);
   await expect.poll(places).toEqual(cards);
+});
+
+test('an issue leads back to the list that it was opened from, also from its sub-issue', async ({ app, stack }) => {
+  // given
+  await app.getByRole('link', { name: 'My issues' }).click();
+  await app.getByRole('tab', { name: 'Created' }).click();
+  await app
+    .getByRole('row')
+    .filter({ has: app.getByRole('button', { name: 'Show the sub-issues' }) })
+    .first()
+    .locator('[data-title]')
+    .click();
+  await expect(app.getByRole('link', { name: 'Back to My issues' })).toHaveText('My issues');
+
+  // when
+  await app.getByRole('article').locator('[data-task-id] [data-title]').first().click();
+  await expect(app.getByRole('textbox', { name: 'Title' })).toBeVisible();
+  await app.reload();
+  await app.getByRole('link', { name: 'Back to My issues' }).click();
+
+  // then
+  await expect(app).toHaveURL(`${stack.url}/my-issues/created`);
 });
 
 test('the search of a list finds fields and sub-issues that nobody opened yet, and a reload keeps the list as it was', async ({

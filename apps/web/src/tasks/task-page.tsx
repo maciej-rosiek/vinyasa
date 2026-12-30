@@ -10,6 +10,7 @@ import { ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
 import { useQuery, useRecord, useReplica } from '../replica/index.ts';
 import { RichTextEditor, RichTextView } from '../rich-text/index.tsx';
+import { BackLink } from '../shell/back-link.tsx';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
@@ -96,6 +97,7 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
         url={task.url}
         title={
           <>
+            {isInList && <BackLink projectId={shownProject?.id ?? null} />}
             {shownProject && (
               <Link
                 href={`/project/${shownProject.id}`}

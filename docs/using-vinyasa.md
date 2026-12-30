@@ -14,6 +14,8 @@
 
 `Ctrl Z` also takes back a change of the filters or the display.
 
+The arrow at the top left of an issue goes back to the list that you came from, and `Esc` goes one step back.
+
 When you come back from an issue or reload the page, a list is as you left it: the same place, the same open sub-issues and closed groups, and the same search.
 
 ### Sub-issues

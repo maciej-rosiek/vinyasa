@@ -17,6 +17,7 @@ import { clearSelection, openedTask, targetIds } from '../tasks/targets.ts';
 import { ImageViewerHost } from '../tasks/image-viewer.tsx';
 import { TaskPage } from '../tasks/task-page.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
+import { useOriginOfIssues } from './back-link.tsx';
 import { CommandMenuHost, commandMenuIsOpen } from './command-menu.tsx';
 import { HelpHost, helpIsOpen } from './help.tsx';
 import { sidebarIsOpen } from './screen-header.tsx';
@@ -26,6 +27,7 @@ import { usePageTitle } from './use-page-title.ts';
 export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> }) {
   useGlobalShortcuts();
   usePageTitle();
+  useOriginOfIssues();
   useEffect(preloadEditor, []);
   return (
     <div className="flex h-full">
