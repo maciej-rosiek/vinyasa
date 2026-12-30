@@ -7,6 +7,7 @@ import type { DragStart } from '../lists/drag.ts';
 import { TaskAssignee, TaskStatus } from '../lists/task-parts.tsx';
 import { DropLine, SelectBox, taskItemHandlers, useTaskItem } from '../lists/task-row.tsx';
 import { useQuery } from '../replica/index.ts';
+import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
 import { useShared } from '../ui/keyed-state.ts';
 import { useShortcuts } from '../ui/shortcuts.ts';
 import { useActions } from './actions.ts';
@@ -97,6 +98,7 @@ function SubIssue({ task, groupId, onOpen, onDrop }: SubIssueProps) {
         {task.title}
       </span>
       <TaskAssignee task={task} />
+      <OpenInProviderOnHover url={task.url} className="absolute -right-6" />
     </div>
   );
 }

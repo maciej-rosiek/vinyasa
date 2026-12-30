@@ -53,7 +53,7 @@ export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> 
 
 function useGlobalShortcuts(): void {
   const actions = useActions();
-  const { session } = useReplica();
+  const { session, store } = useReplica();
   const [path, navigate] = useLocation();
   const pick = (kind: PickerKind) => () => {
     const taskIds = targetIds();
@@ -69,6 +69,7 @@ function useGlobalShortcuts(): void {
     'shift+d': pick('dueOn'),
     'shift+e': pick('estimate'),
     i: () => actions.update(targetIds(), { assigneeId: session.userId }),
+    o: () => openInProvider(),
     delete: () => remove(),
     'mod+backspace': () => remove(),
     'mod+k': () => {
@@ -84,6 +85,14 @@ function useGlobalShortcuts(): void {
     'g p': () => navigate('/projects'),
     'g a': () => navigate('/all'),
   });
+
+  function openInProvider(): void {
+    const [id, ...others] = targetIds();
+    const url = id === undefined || others.length > 0 ? '' : store.get('task', id)?.url;
+    if (url) {
+      window.open(url, '_blank', 'noreferrer');
+    }
+  }
 
   function remove(): void {
     const ids = targetIds();

@@ -1,10 +1,12 @@
-import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 const VARIANTS = {
   primary: 'bg-accent text-accent-ink hover:brightness-110 disabled:opacity-50',
   secondary: 'border border-line-strong bg-raised text-ink hover:bg-active disabled:opacity-50',
   ghost: 'text-ink-muted hover:bg-active hover:text-ink aria-pressed:bg-active aria-pressed:text-ink',
 };
+
+const ICON_SHAPE = `inline-flex size-7 shrink-0 items-center justify-center rounded-md ${VARIANTS.ghost}`;
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: keyof typeof VARIANTS;
@@ -23,13 +25,9 @@ export function Button({ variant = 'secondary', className = '', ...props }: Butt
 }
 
 export function IconButton({ label, className = '', ...props }: ButtonProps & { label: string }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className={`inline-flex size-7 shrink-0 items-center justify-center rounded-md ${VARIANTS.ghost} ${className}`}
-      {...props}
-    />
-  );
+  return <button type="button" aria-label={label} title={label} className={`${ICON_SHAPE} ${className}`} {...props} />;
+}
+
+export function IconLink({ label, className = '', ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { label: string }) {
+  return <a target="_blank" rel="noreferrer" aria-label={label} title={label} className={`${ICON_SHAPE} ${className}`} {...props} />;
 }

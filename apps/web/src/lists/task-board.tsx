@@ -4,6 +4,7 @@ import { memo, useMemo, useRef } from 'react';
 import { useReplica } from '../replica/index.ts';
 import { drag, dropTarget, startDrag } from './drag.ts';
 import { highlighted } from '../tasks/targets.ts';
+import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
 import { IconButton } from '../ui/button.tsx';
 import { useShared } from '../ui/keyed-state.ts';
 import { GroupMark } from './group-mark.tsx';
@@ -93,11 +94,12 @@ const TaskCard = memo(function TaskCard({ task, groupId, projectId, hasPriority,
           void replica.prepareTask(id);
         }
       }}
-      className={`relative flex flex-col gap-2 rounded-lg border bg-panel px-3 py-2.5 select-none dark:bg-raised ${isSelected ? 'border-accent bg-selected' : isHighlighted ? 'border-ink-faint/60' : 'border-line-strong/70'} ${isDragged ? 'opacity-40' : ''}`}
+      className={`group relative flex flex-col gap-2 rounded-lg border bg-panel px-3 py-2.5 select-none dark:bg-raised ${isSelected ? 'border-accent bg-selected' : isHighlighted ? 'border-ink-faint/60' : 'border-line-strong/70'} ${isDragged ? 'opacity-40' : ''}`}
     >
       {edge !== null && <span className={`absolute inset-x-0 h-0.5 rounded bg-accent ${edge === 'above' ? '-top-1.5' : '-bottom-1.5'}`} />}
       <div className="flex h-5 items-center justify-between text-mini text-ink-faint">
-        <span className="tabular-nums">{task.key}</span>
+        <span className="flex-1 tabular-nums">{task.key}</span>
+        <OpenInProviderOnHover url={task.url} className="mr-1" />
         <TaskAssignee task={task} />
       </div>
       <div className="flex items-start gap-1.5">

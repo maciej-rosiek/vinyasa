@@ -91,7 +91,7 @@ export function TaskScreen({ source, title, extra, display, defaultDisplay, onDi
 
   return (
     <>
-      <ScreenHeader title={title}>
+      <ScreenHeader title={title} url={project?.url}>
         {extra}
         <FilterButton
           filters={display.filters}

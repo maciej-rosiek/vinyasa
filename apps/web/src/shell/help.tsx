@@ -45,6 +45,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Shift P', 'Projects'],
       ['Shift D', 'Due date'],
       ['Shift E', 'Estimate'],
+      ['O', 'Open in the task tracker'],
       ['Delete', 'Delete'],
     ],
   ],

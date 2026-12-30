@@ -28,6 +28,10 @@ Drag an issue up or down to change its place, in a project or in the sub-issues 
 
 A project keeps your order when it is grouped by status and in manual order. The task tracker gets the same order.
 
+## Open something in the task tracker
+
+The arrow button opens an issue or a project in the task tracker. It is always at the right edge: the last button at the top of a page, and at the end of a row when you point at it. `O` does the same for an issue.
+
 ## Undo
 
 `Ctrl Z` takes back your last change, also after a delete.
@@ -85,4 +89,5 @@ You can keep reading and changing issues. Your changes wait on your computer and
 | `Shift P` | Projects |
 | `Shift D` | Due date |
 | `Shift E` | Estimate |
+| `O` | Open in the task tracker |
 | `Delete` | Delete |

@@ -6,6 +6,7 @@ import type { KeyboardEvent } from 'react';
 import { useLocation } from 'wouter';
 import { ProjectMark } from '../pickers/options.tsx';
 import { useQuery, useRecord, useReplica } from '../replica/index.ts';
+import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { byName } from '../tasks/actions.ts';
 import { Avatar } from '../ui/avatar.tsx';
@@ -106,7 +107,7 @@ export function ProjectsPage({ tab }: { tab: ProjectTab }) {
         <span className="text-mini tabular-nums">{entries.length}</span>
       </label>
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="sticky top-0 z-10 flex h-9 items-center gap-4 border-b border-line bg-panel px-5 text-mini text-ink-faint">
+        <div className="sticky top-0 z-10 flex h-9 items-center gap-4 border-b border-line bg-panel pr-10 pl-5 text-mini text-ink-faint">
           <span className="flex-1">Name</span>
           <span className="w-28 max-lg:hidden">Health</span>
           <span className="w-10">Lead</span>
@@ -186,7 +187,7 @@ function ProjectRow({ project, total, done, isHighlighted }: ProjectEntry & { is
       data-highlighted={isHighlighted}
       onClick={open}
       onKeyDown={(event) => event.key === 'Enter' && event.target === event.currentTarget && open()}
-      className="group flex h-12 items-center gap-4 border-b border-line/60 px-5 [contain-intrinsic-size:auto_48px] [content-visibility:auto] hover:bg-hover data-[highlighted=true]:bg-active"
+      className="group relative flex h-12 items-center gap-4 border-b border-line/60 pr-10 pl-5 [contain-intrinsic-size:auto_48px] [content-visibility:auto] hover:bg-hover data-[highlighted=true]:bg-active"
     >
       <span className="flex min-w-0 flex-1 items-center gap-2.5">
         <ProjectMark color={project.color} size={16} />
@@ -211,6 +212,7 @@ function ProjectRow({ project, total, done, isHighlighted }: ProjectEntry & { is
           </>
         )}
       </span>
+      <OpenInProviderOnHover url={project.url} className="absolute right-2.5" />
     </div>
   );
 }

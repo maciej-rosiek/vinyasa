@@ -79,6 +79,7 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
   return (
     <div data-opened-task="" className="relative flex min-h-0 flex-1 flex-col">
       <ScreenHeader
+        url={task.url}
         title={
           <>
             {shownProject && (

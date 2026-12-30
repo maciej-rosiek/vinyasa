@@ -5,6 +5,7 @@ import type { MouseEvent } from 'react';
 import { useRecord, useReplica } from '../replica/index.ts';
 import { openPicker } from '../pickers/picker-state.ts';
 import { highlighted, idsWithSelection, selectRange, selection, toggleSelected } from '../tasks/targets.ts';
+import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
 import { shortDate } from '../ui/dates.ts';
 import { useShared } from '../ui/keyed-state.ts';
 import { drag, dropTarget, startDrag } from './drag.ts';
@@ -44,7 +45,7 @@ export const TaskRow = memo(function TaskRow({ task, groupId, projectId, hasPrio
       role="row"
       aria-selected={isSelected}
       style={{ height: ROW_HEIGHT }}
-      className={`group relative flex items-center gap-2 border-b border-line/60 pr-5 pl-2 select-none ${isSelected ? 'bg-selected' : isHighlighted ? 'bg-hover' : ''} ${isDragged ? 'opacity-40' : ''}`}
+      className={`group relative flex items-center gap-2 border-b border-line/60 pr-8 pl-2 select-none ${isSelected ? 'bg-selected' : isHighlighted ? 'bg-hover' : ''} ${isDragged ? 'opacity-40' : ''}`}
     >
       <DropLine edge={edge} />
       <SelectBox id={id} isSelected={isSelected} />
@@ -70,6 +71,7 @@ export const TaskRow = memo(function TaskRow({ task, groupId, projectId, hasPrio
       </span>
       <TaskAssignee task={task} />
       <span className="w-12 shrink-0 text-right max-md:hidden text-mini text-ink-faint">{shortDate(new Date(task.createdAt))}</span>
+      <OpenInProviderOnHover url={task.url} className="absolute right-1.5" />
     </div>
   );
 });

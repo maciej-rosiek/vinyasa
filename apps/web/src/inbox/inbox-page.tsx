@@ -3,6 +3,7 @@ import { AtSign, CheckCheck, CircleCheck, Clock, Inbox, MessageSquare, UserRound
 import { useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { useQuery, useRecord } from '../replica/index.ts';
+import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { useActions } from '../tasks/actions.ts';
 import { TaskPage } from '../tasks/task-page.tsx';
@@ -123,31 +124,34 @@ function NotificationRow({ notification, isOpened, onOpen }: { notification: Not
   const task = useRecord('task', taskId);
   const KindIcon = KIND_ICON[kind];
   return (
-    <button
-      type="button"
-      data-notification-id={id}
-      aria-current={isOpened ? 'true' : undefined}
-      onClick={onOpen}
-      className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left ${isOpened ? 'bg-active' : 'hover:bg-hover'}`}
-    >
-      <span className="relative mt-0.5">
-        <Avatar user={actor} size={28} />
-        <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-raised text-ink-muted">
-          <KindIcon size={10} />
+    <div className="group relative">
+      <button
+        type="button"
+        data-notification-id={id}
+        aria-current={isOpened ? 'true' : undefined}
+        onClick={onOpen}
+        className={`flex w-full items-start gap-3 rounded-lg py-2.5 pr-9 pl-3 text-left ${isOpened ? 'bg-active' : 'hover:bg-hover'}`}
+      >
+        <span className="relative mt-0.5">
+          <Avatar user={actor} size={28} />
+          <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-raised text-ink-muted">
+            <KindIcon size={10} />
+          </span>
         </span>
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          {!read && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Unread" />}
-          <span className={`truncate ${read ? 'text-ink-muted' : 'font-medium'}`}>{task?.title ?? title}</span>
-          <span className="flex-1" />
-          {task && <StatusIcon kind={task.statusKind} />}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            {!read && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Unread" />}
+            <span className={`truncate ${read ? 'text-ink-muted' : 'font-medium'}`}>{task?.title ?? title}</span>
+            <span className="flex-1" />
+            {task && <StatusIcon kind={task.statusKind} />}
+          </span>
+          <span className="mt-0.5 flex gap-2 text-ink-faint">
+            <span className="min-w-0 flex-1 truncate">{summary}</span>
+            <span className="shrink-0 text-mini">{timeAgo(createdAt)}</span>
+          </span>
         </span>
-        <span className="mt-0.5 flex gap-2 text-ink-faint">
-          <span className="min-w-0 flex-1 truncate">{summary}</span>
-          <span className="shrink-0 text-mini">{timeAgo(createdAt)}</span>
-        </span>
-      </span>
-    </button>
+      </button>
+      <OpenInProviderOnHover url={task?.url} className="absolute top-1/2 right-1.5 -translate-y-1/2" />
+    </div>
   );
 }

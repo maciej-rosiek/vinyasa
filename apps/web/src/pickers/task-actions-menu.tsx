@@ -58,7 +58,7 @@ export function TaskActionsMenu({ tasks, anchor }: { tasks: Task[] } & Pick<Menu
     { id: 'copyLink', label: 'Copy link', icon: <Link2 size={SIZE} />, separated: true },
     { id: 'copyTitle', label: 'Copy title', icon: <Copy size={SIZE} /> },
     ...(tasks.length === 1 && first?.url
-      ? [{ id: 'open', label: `Open in ${session.provider.name}`, icon: <ExternalLink size={SIZE} /> }]
+      ? [{ id: 'open', label: `Open in ${session.provider.name}`, icon: <ExternalLink size={SIZE} />, hint: 'O' }]
       : []),
     { id: 'delete', label: 'Delete', icon: <Trash2 size={SIZE} />, hint: 'Del', separated: true },
   ];

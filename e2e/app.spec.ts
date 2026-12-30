@@ -207,6 +207,30 @@ test('the title of the browser tab names the page', async ({ app, stack }) => {
   await expect(app).toHaveTitle('My issues · Vinyasa');
 });
 
+test('an issue opens in Asana from its row, its page and the keyboard', async ({ app, stack, context }) => {
+  // given
+  const task = stack.taskIn('In Progress');
+  const address = `https://app.asana.com/0/0/${task.gid}`;
+  await context.route('https://app.asana.com/**', (route) => route.fulfill({ body: 'Asana' }));
+  const openedBy = async (act: () => Promise<void>) => {
+    const [page] = await Promise.all([context.waitForEvent('page'), act()]);
+    await page.waitForURL(address);
+    await page.close();
+  };
+  const row = rowOf(app, task);
+
+  // when
+  await row.hover();
+  await openedBy(() => row.getByRole('link', { name: 'Open in Asana' }).click());
+  await openedBy(() => app.keyboard.press('o'));
+  await row.locator('[data-title]').click();
+  const header = app.locator('main header');
+  await openedBy(() => header.getByRole('link', { name: 'Open in Asana' }).click());
+
+  // then
+  await expect(app).toHaveURL(new RegExp(`/issue/${task.gid}$`));
+});
+
 test('changes made offline stay visible and arrive when the connection is back', async ({ app, stack, context }) => {
   // given
   const task = stack.taskIn('In Progress');
