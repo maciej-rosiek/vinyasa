@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, Ellipsis, MoveHorizontal, Plus } from 'lucide-r
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useLocation } from 'wouter';
-import { useFocus } from '../lists/pages.tsx';
+import { useFocus } from '../lists/use-focus.ts';
 import { SelectionBar } from '../lists/selection-bar.tsx';
 import { Notice } from '../lists/task-screen.tsx';
 import { ProjectMark } from '../pickers/options.tsx';

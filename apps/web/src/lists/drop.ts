@@ -60,6 +60,11 @@ export function dropTasks(
         actions.setProject(dragged.taskIds, value.projectId, true);
       }
       break;
+    case 'property':
+      if (value.property.type === 'select') {
+        actions.update(dragged.taskIds, { properties: { [value.property.id]: value.option?.id ?? null } });
+      }
+      break;
     default:
       break;
   }

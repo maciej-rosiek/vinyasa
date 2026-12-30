@@ -1,20 +1,20 @@
-import type { View } from '@vinyasa/core';
-import { Settings2, Star, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Settings2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { ProjectMark } from '../pickers/options.tsx';
 import { FavoriteButton } from '../projects/favorite-button.tsx';
 import { ProjectSettings } from '../projects/project-settings.tsx';
-import { useRecord, useReplica } from '../replica/index.ts';
+import { useRecord } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
 import { Button, IconButton } from '../ui/button.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
-import { parseDisplay } from './display.ts';
-import type { Display } from './display.ts';
-import { defaultDisplayOf, sourceFrom, sourceKey } from './source.ts';
+import { isDefaultDisplay } from './display.ts';
+import { defaultDisplayOf, sourceKey } from './source.ts';
 import type { PersonalTab, TaskSource } from './source.ts';
 import { Notice, TaskScreen } from './task-screen.tsx';
 import { useDisplay } from './use-display.ts';
+import { useFocus } from './use-focus.ts';
+import { SaveAsView, ViewTabs } from './views.tsx';
 
 const TABS: [PersonalTab, string][] = [
   ['assigned', 'Assigned'],
@@ -99,105 +99,16 @@ function SourceScreen({ source, title, extra }: { source: TaskSource; title: Rea
       key={sourceKey(source)}
       source={source}
       title={title}
+      tabs={source.kind === 'project' && <ViewTabs projectId={source.projectId} openedId={null} />}
       display={display}
       defaultDisplay={fallback}
       onDisplay={setDisplay}
       extra={
         <>
-          {display.filters.length > 0 && <SaveAsView source={source} display={display} />}
+          {!isDefaultDisplay(display, fallback) && <SaveAsView source={source} display={display} />}
           {extra}
         </>
       }
     />
   );
-}
-
-function SaveAsView({ source, display }: { source: TaskSource; display: Display }) {
-  const actions = useActions();
-  const [, navigate] = useLocation();
-  const [name, setName] = useState<string | null>(null);
-  if (name === null) {
-    return (
-      <Button variant="ghost" onClick={() => setName('')}>
-        <Star size={14} /> Save as view
-      </Button>
-    );
-  }
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (name.trim() !== '') {
-          const id = crypto.randomUUID();
-          actions.saveView({
-            id,
-            name: name.trim(),
-            source: sourceKey(source),
-            display: JSON.stringify(display),
-            createdAt: new Date().toISOString(),
-          });
-          navigate(`/view/${id}`);
-        }
-      }}
-    >
-      <input
-        autoFocus
-        aria-label="Name of the view"
-        placeholder="Name of the view, then Enter"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        onBlur={() => setName(null)}
-        onKeyDown={(event) => event.key === 'Escape' && setName(null)}
-        className="h-7 w-52 rounded-md border border-line-strong bg-raised px-2"
-      />
-    </form>
-  );
-}
-
-export function ViewPage({ viewId }: { viewId: string }) {
-  const view = useRecord('view', viewId);
-  return view ? <SavedView key={view.id} view={view} /> : <Notice message="This view does not exist." />;
-}
-
-function SavedView({ view }: { view: View }) {
-  const actions = useActions();
-  const [, navigate] = useLocation();
-  const source = useMemo(() => sourceFrom(view.source), [view.source]);
-  const saved = useMemo(() => parseDisplay(view.display, defaultDisplayOf(source)), [view.display, source]);
-  const [display, setDisplay] = useState(saved);
-  const isChanged = JSON.stringify(display) !== JSON.stringify(saved);
-  useFocus(source.kind === 'project' ? source.projectId : null);
-  return (
-    <TaskScreen
-      source={source}
-      title={view.name}
-      display={display}
-      defaultDisplay={saved}
-      onDisplay={(change) => setDisplay((current) => ({ ...current, ...change }))}
-      extra={
-        <>
-          {isChanged && <Button onClick={() => actions.saveView({ ...view, display: JSON.stringify(display) })}>Save view</Button>}
-          <IconButton
-            label="Delete view"
-            onClick={() => {
-              actions.deleteView(view);
-              navigate('/my-issues');
-            }}
-          >
-            <Trash2 size={14} />
-          </IconButton>
-        </>
-      }
-    />
-  );
-}
-
-export function useFocus(projectId: string | null): void {
-  const replica = useReplica();
-  useEffect(() => {
-    if (projectId !== null) {
-      replica.focus([projectId]);
-      return () => replica.focus([]);
-    }
-  }, [replica, projectId]);
 }

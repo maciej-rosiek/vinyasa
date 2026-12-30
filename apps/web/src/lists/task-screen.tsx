@@ -12,6 +12,7 @@ import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button } from '../ui/button.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
 import { useLatest } from '../ui/use-latest.ts';
+import { columnsOf } from './columns.ts';
 import { DisplayMenu } from './display-menu.tsx';
 import type { Display } from './display.ts';
 import { isDefaultDisplay } from './display.ts';
@@ -20,6 +21,8 @@ import { FilterButton, FilterChips } from './filter-bar.tsx';
 import { visibleTasks } from './filtering.ts';
 import { groupTasks } from './grouping.ts';
 import type { TaskGroup } from './grouping.ts';
+import { propertiesIn } from './properties.ts';
+import type { ListContext } from './properties.ts';
 import { SelectionBar } from './selection-bar.tsx';
 import { tasksFrom } from './source.ts';
 import type { TaskSource } from './source.ts';
@@ -32,28 +35,35 @@ const TASK_KINDS = ['task', 'project', 'user', 'label'] as const;
 export interface TaskScreenProps {
   source: TaskSource;
   title: ReactNode;
+  tabs?: ReactNode;
   extra?: ReactNode;
   display: Display;
   defaultDisplay: Display;
   onDisplay(change: Partial<Display>): void;
 }
 
-export function TaskScreen({ source, title, extra, display, defaultDisplay, onDisplay }: TaskScreenProps) {
+export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay, onDisplay }: TaskScreenProps) {
   const { session } = useReplica();
   const actions = useActions();
   const [, navigate] = useLocation();
   const [isFiltering, setFiltering] = useState(false);
   const projectId = source.kind === 'project' ? source.projectId : null;
   const project = useRecord('project', projectId);
+  const context = useQuery(
+    ['project'],
+    (store): ListContext => ({ projectId, userId: session.userId, properties: propertiesIn(store, projectId) }),
+    [projectId, session.userId],
+  );
   const { groups, total } = useQuery(
     TASK_KINDS,
     (store) => {
       const all = tasksFrom(store, source, session.userId);
-      return { groups: groupTasks(visibleTasks(all, display, projectId), display, projectId, store), total: all.length };
+      return { groups: groupTasks(visibleTasks(all, display, context), display, context, store), total: all.length };
     },
-    [source, display, projectId, session.userId],
+    [source, display, context],
   );
   const hasPriority = project === undefined || project.priorities.length > 0;
+  const columns = useMemo(() => columnsOf(display, projectId, hasPriority), [display.columns, projectId, hasPriority]);
 
   useShortcuts({
     f: () => setFiltering(true),
@@ -93,22 +103,17 @@ export function TaskScreen({ source, title, extra, display, defaultDisplay, onDi
     <>
       <ScreenHeader title={title} url={project?.url}>
         {extra}
-        <FilterButton
-          filters={display.filters}
-          projectId={projectId}
-          onChange={onDisplay}
-          isOpen={isFiltering}
-          onOpenChange={setFiltering}
-        />
+        <FilterButton filters={display.filters} context={context} onChange={onDisplay} isOpen={isFiltering} onOpenChange={setFiltering} />
         <DisplayMenu
           display={display}
-          isProject={projectId !== null}
+          context={context}
           isChanged={!isDefaultDisplay(display, defaultDisplay)}
           onChange={onDisplay}
           onReset={() => onDisplay(defaultDisplay)}
         />
       </ScreenHeader>
-      <FilterChips filters={display.filters} projectId={projectId} onChange={onDisplay} />
+      {tabs}
+      <FilterChips filters={display.filters} context={context} onChange={onDisplay} />
       <div className="relative min-h-0 flex-1">
         {isEmpty && !showsColumns ? (
           <Empty
@@ -120,7 +125,11 @@ export function TaskScreen({ source, title, extra, display, defaultDisplay, onDi
         ) : display.layout === 'board' ? (
           <TaskBoard {...collection} />
         ) : (
-          <TaskList {...collection} />
+          <TaskList
+            key={display.layout}
+            {...collection}
+            table={display.layout === 'table' ? { columns, display, context, onDisplay } : null}
+          />
         )}
         <SelectionBar />
       </div>

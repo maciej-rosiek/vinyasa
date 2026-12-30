@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Redirect, Route, Switch, useLocation } from 'wouter';
 import { InboxPage } from '../inbox/inbox-page.tsx';
-import { AllIssuesPage, MyIssuesPage, ProjectPage, ViewPage } from '../lists/pages.tsx';
+import { AllIssuesPage, MyIssuesPage, ProjectPage } from '../lists/pages.tsx';
+import { ViewPage } from '../lists/views.tsx';
 import { Notice } from '../lists/task-screen.tsx';
 import { anchorOfTask, openPicker } from '../pickers/picker-state.ts';
 import type { PickerKind } from '../pickers/picker-state.ts';

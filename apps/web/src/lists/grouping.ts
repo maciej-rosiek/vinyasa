@@ -1,9 +1,12 @@
-import type { Priority, Status, StatusKind, Task } from '@vinyasa/core';
+import type { Priority, Property, PropertyOption, Status, StatusKind, Task } from '@vinyasa/core';
 import type { Store } from '../replica/index.ts';
 import { byName } from '../tasks/actions.ts';
-import { KIND_ORDER, positionIn, progressOf, statusOf } from '../tasks/statuses.ts';
+import { KIND_ORDER, progressOf, statusOf } from '../tasks/statuses.ts';
 import { PRIORITY_LABEL, STATUS_KIND_LABEL } from '../ui/icons.tsx';
 import type { Display } from './display.ts';
+import { comparisonOf } from './ordering.ts';
+import { optionIdsOf } from './properties.ts';
+import type { ListContext } from './properties.ts';
 
 export type GroupValue =
   | { field: 'status'; status: Status; progress: number }
@@ -12,6 +15,7 @@ export type GroupValue =
   | { field: 'priority'; priority: Priority }
   | { field: 'project'; projectId: string | null }
   | { field: 'label'; labelId: string | null }
+  | { field: 'property'; property: Property; option: PropertyOption | null }
   | { field: 'none' };
 
 export interface TaskGroup {
@@ -22,23 +26,22 @@ export interface TaskGroup {
 }
 
 const PRIORITIES: Priority[] = [1, 2, 3, 4, 0];
-const LAST = '￿';
 
-export function groupTasks(tasks: Task[], display: Display, projectId: string | null, store: Store): TaskGroup[] {
-  const groups = emptyGroups(display, projectId, store);
+export function groupTasks(tasks: Task[], display: Display, context: ListContext, store: Store): TaskGroup[] {
+  const groups = emptyGroups(display, context, store);
   const byId = new Map(groups.map((group) => [group.id, group]));
   for (const task of tasks) {
-    for (const id of groupIdsOf(task, display, projectId)) {
+    for (const id of groupIdsOf(task, display, context)) {
       byId.get(id)?.tasks.push(task);
     }
   }
-  const compare = comparisonOf(display, projectId);
+  const compare = comparisonOf(display, context, store);
   groups.forEach((group) => group.tasks.sort(compare));
   const showEmpty = display.emptyGroups || (display.layout === 'board' && (display.groupBy === 'status' || display.groupBy === 'priority'));
   return groups.filter((group) => group.tasks.length > 0 || showEmpty);
 }
 
-function emptyGroups({ groupBy, layout }: Display, projectId: string | null, store: Store): TaskGroup[] {
+function emptyGroups({ groupBy, layout }: Display, { projectId, properties }: ListContext, store: Store): TaskGroup[] {
   const group = (id: string, label: string, value: GroupValue): TaskGroup => ({ id, label, value, tasks: [] });
   switch (groupBy) {
     case 'status': {
@@ -78,10 +81,19 @@ function emptyGroups({ groupBy, layout }: Display, projectId: string | null, sto
       ];
     case 'none':
       return [group('all', 'All issues', { field: 'none' })];
+    default: {
+      const property = properties.get(groupBy);
+      return property
+        ? [
+            ...property.options.map((option) => group(option.id, option.name, { field: 'property', property, option })),
+            group('none', `No ${property.name}`, { field: 'property', property, option: null }),
+          ]
+        : [group('none', 'All issues', { field: 'none' })];
+    }
   }
 }
 
-function groupIdsOf(task: Task, { groupBy }: Display, projectId: string | null): string[] {
+function groupIdsOf(task: Task, { groupBy }: Display, { projectId, properties }: ListContext): string[] {
   switch (groupBy) {
     case 'status': {
       const status = statusOf(task, projectId);
@@ -97,32 +109,10 @@ function groupIdsOf(task: Task, { groupBy }: Display, projectId: string | null):
       return task.labelIds.length === 0 ? ['none'] : task.labelIds;
     case 'none':
       return ['all'];
+    default: {
+      const property = properties.get(groupBy);
+      const optionIds = property ? optionIdsOf(task, property) : [];
+      return optionIds.length === 0 ? ['none'] : optionIds;
+    }
   }
-}
-
-function comparisonOf({ orderBy }: Display, projectId: string | null): (left: Task, right: Task) => number {
-  const newestFirst = (left: Task, right: Task) => compareText(right.createdAt, left.createdAt);
-  switch (orderBy) {
-    case 'manual':
-      return (left, right) => positionIn(left, projectId) - positionIn(right, projectId) || newestFirst(left, right);
-    case 'priority':
-      return (left, right) =>
-        rankOf(left.priority) - rankOf(right.priority) || compareText(left.dueOn ?? LAST, right.dueOn ?? LAST) || newestFirst(left, right);
-    case 'updated':
-      return (left, right) => compareText(right.updatedAt, left.updatedAt);
-    case 'created':
-      return newestFirst;
-    case 'due':
-      return (left, right) => compareText(left.dueOn ?? LAST, right.dueOn ?? LAST) || newestFirst(left, right);
-    case 'title':
-      return (left, right) => left.title.localeCompare(right.title);
-  }
-}
-
-function rankOf(priority: Priority): number {
-  return priority === 0 ? 5 : priority;
-}
-
-function compareText(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
 }

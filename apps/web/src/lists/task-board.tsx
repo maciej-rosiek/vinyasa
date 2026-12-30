@@ -79,7 +79,14 @@ function Column({ group, onAdd, ...items }: { group: TaskGroup; onAdd(): void } 
   );
 }
 
-const TaskCard = memo(function TaskCard({ task, groupId, projectId, hasPriority, onOpen, onDrop }: TaskItemProps) {
+const TaskCard = memo(function TaskCard({
+  task,
+  groupId,
+  projectId,
+  hasPriority,
+  onOpen,
+  onDrop,
+}: TaskItemProps & { hasPriority: boolean }) {
   const { id } = task;
   const { isHighlighted, isSelected, isDragged, edge } = useTaskItem(id, groupId);
   const replica = useReplica();

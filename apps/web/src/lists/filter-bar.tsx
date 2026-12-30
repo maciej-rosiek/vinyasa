@@ -1,8 +1,8 @@
-import { CalendarDays, CircleDashed, Folder, ListFilter, SignalHigh, Tag, UserPen, UserRound, X } from 'lucide-react';
+import type { Property } from '@vinyasa/core';
+import { ListFilter, UserRound, X } from 'lucide-react';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
 import { useQuery } from '../replica/index.ts';
-import { NONE, priorityOptions, statusOptions, useLabelOptions, useProjectOptions, useUserOptions } from '../pickers/options.tsx';
+import { Dot, NONE, priorityOptions, statusOptions, useLabelOptions, useProjectOptions, useUserOptions } from '../pickers/options.tsx';
 import { KIND_ORDER } from '../tasks/statuses.ts';
 import { Button, IconButton } from '../ui/button.tsx';
 import { STATUS_KIND_LABEL, StatusIcon } from '../ui/icons.tsx';
@@ -10,43 +10,39 @@ import { Menu } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
 import { FILTER_FIELDS } from './display.ts';
 import type { Display, Filter, FilterField } from './display.ts';
+import { describeField } from './fields.tsx';
+import { ANY, ME } from './filtering.ts';
+import type { ListContext } from './properties.ts';
 
-const SIZE = 14;
+const ME_OPTION: MenuOption = { id: ME, label: 'Me', hint: 'whoever looks', icon: <UserRound size={14} /> };
 
-const FIELDS: Record<FilterField, { label: string; icon: ReactNode }> = {
-  status: { label: 'Status', icon: <CircleDashed size={SIZE} /> },
-  assignee: { label: 'Assignee', icon: <UserRound size={SIZE} /> },
-  priority: { label: 'Priority', icon: <SignalHigh size={SIZE} /> },
-  label: { label: 'Label', icon: <Tag size={SIZE} /> },
-  project: { label: 'Project', icon: <Folder size={SIZE} /> },
-  creator: { label: 'Creator', icon: <UserPen size={SIZE} /> },
-  due: { label: 'Due date', icon: <CalendarDays size={SIZE} /> },
-};
-
-const DUE_OPTIONS: MenuOption[] = [
+const DAY_OPTIONS: MenuOption[] = [
   { id: 'overdue', label: 'Overdue' },
   { id: 'today', label: 'Today' },
   { id: 'week', label: 'In the next 7 days' },
-  { id: 'any', label: 'Has a due date' },
-  { id: NONE, label: 'No due date' },
+  { id: ANY, label: 'Has a date' },
+  { id: NONE, label: 'No date' },
 ];
 
 interface FilterProps {
   filters: Filter[];
-  projectId: string | null;
+  context: ListContext;
   onChange(change: Partial<Display>): void;
 }
 
 export function FilterButton({
   filters,
-  projectId,
+  context,
   onChange,
   isOpen,
   onOpenChange,
 }: FilterProps & { isOpen: boolean; onOpenChange(isOpen: boolean): void }) {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const [field, setField] = useState<FilterField | null>(null);
-  const available = FILTER_FIELDS.filter((candidate) => candidate !== 'project' || projectId === null);
+  const available: FilterField[] = [
+    ...FILTER_FIELDS.filter((candidate) => candidate !== 'project' || context.projectId === null),
+    ...context.properties.keys(),
+  ];
   const close = () => {
     setField(null);
     onOpenChange(false);
@@ -69,8 +65,8 @@ export function FilterButton({
           placement="bottom-end"
           placeholder="Filter by..."
           shortcut="F"
-          options={available.map((id) => ({ id, ...FIELDS[id] }))}
-          onChoose={(id) => setField(FILTER_FIELDS.find((candidate) => candidate === id) ?? null)}
+          options={available.map((id) => ({ id, ...describeField(id, context.properties) }))}
+          onChoose={(id) => setField(available.find((candidate) => candidate === id) ?? null)}
           keepOpen
           onClose={close}
         />
@@ -80,7 +76,7 @@ export function FilterButton({
           key={field}
           anchor={button}
           filter={filterOn(filters, field)}
-          projectId={projectId}
+          context={context}
           onClose={close}
           onChange={(filter) => onChange({ filters: withFilter(filters, filter) })}
         />
@@ -89,7 +85,7 @@ export function FilterButton({
   );
 }
 
-export function FilterChips({ filters, projectId, onChange }: FilterProps) {
+export function FilterChips({ filters, context, onChange }: FilterProps) {
   if (filters.length === 0) {
     return null;
   }
@@ -99,7 +95,7 @@ export function FilterChips({ filters, projectId, onChange }: FilterProps) {
         <FilterChip
           key={filter.field}
           filter={filter}
-          projectId={projectId}
+          context={context}
           onChange={(next) => onChange({ filters: withFilter(filters, next) })}
         />
       ))}
@@ -110,16 +106,17 @@ export function FilterChips({ filters, projectId, onChange }: FilterProps) {
   );
 }
 
-function FilterChip({ filter, projectId, onChange }: { filter: Filter; projectId: string | null; onChange(filter: Filter): void }) {
+function FilterChip({ filter, context, onChange }: { filter: Filter; context: ListContext; onChange(filter: Filter): void }) {
   const [anchor, setAnchor] = useState<Element | null>(null);
-  const options = useValueOptions(filter, projectId);
+  const options = useValueOptions(filter, context);
+  const { label, icon } = describeField(filter.field, context.properties);
   const chosen = options.filter(({ id }) => filter.values.includes(id));
   const part = 'flex h-6 items-center gap-1.5 px-2 hover:bg-active';
   return (
     <div className="flex items-center divide-x divide-line-strong overflow-hidden rounded-md border border-line-strong text-mini text-ink-muted">
       <span className="flex h-6 items-center gap-1.5 px-2">
-        {FIELDS[filter.field].icon}
-        {FIELDS[filter.field].label}
+        {icon}
+        {label}
       </span>
       <button type="button" className={part} onClick={() => onChange({ ...filter, isNegated: !filter.isNegated })}>
         {filter.isNegated ? 'is not' : 'is'}
@@ -131,7 +128,7 @@ function FilterChip({ filter, projectId, onChange }: { filter: Filter; projectId
       <button type="button" aria-label="Remove filter" className={part} onClick={() => onChange({ ...filter, values: [] })}>
         <X size={12} />
       </button>
-      {anchor && <ValueMenu anchor={anchor} filter={filter} projectId={projectId} onClose={() => setAnchor(null)} onChange={onChange} />}
+      {anchor && <ValueMenu anchor={anchor} filter={filter} context={context} onClose={() => setAnchor(null)} onChange={onChange} />}
     </div>
   );
 }
@@ -139,12 +136,12 @@ function FilterChip({ filter, projectId, onChange }: { filter: Filter; projectId
 function ValueMenu(props: {
   anchor: Element | null;
   filter: Filter;
-  projectId: string | null;
+  context: ListContext;
   onChange(filter: Filter): void;
   onClose(): void;
 }) {
-  const { anchor, filter, projectId, onChange, onClose } = props;
-  const options = useValueOptions(filter, projectId);
+  const { anchor, filter, context, onChange, onClose } = props;
+  const options = useValueOptions(filter, context);
   const toggle = (id: string) =>
     onChange({ ...filter, values: filter.values.includes(id) ? filter.values.filter((value) => value !== id) : [...filter.values, id] });
   return (
@@ -152,15 +149,19 @@ function ValueMenu(props: {
       isMultiple
       anchor={anchor}
       placement="bottom-end"
-      placeholder={`${FIELDS[filter.field].label}...`}
-      options={options.map((option) => ({ ...option, hint: undefined, checked: filter.values.includes(option.id) }))}
+      placeholder={`${describeField(filter.field, context.properties).label}...`}
+      options={options.map((option) => ({
+        ...option,
+        hint: option.id === ME ? option.hint : undefined,
+        checked: filter.values.includes(option.id),
+      }))}
       onChoose={toggle}
       onClose={onClose}
     />
   );
 }
 
-function useValueOptions({ field, values }: Filter, projectId: string | null): MenuOption[] {
+function useValueOptions({ field, values }: Filter, { projectId, properties }: ListContext): MenuOption[] {
   const statuses = useQuery(['project'], (store) => (projectId === null ? null : (store.get('project', projectId)?.statuses ?? [])), [
     projectId,
   ]);
@@ -173,9 +174,9 @@ function useValueOptions({ field, values }: Filter, projectId: string | null): M
         ? KIND_ORDER.map((kind) => ({ id: kind, label: STATUS_KIND_LABEL[kind], icon: <StatusIcon kind={kind} /> }))
         : statusOptions(statuses, null);
     case 'assignee':
-      return users;
+      return [ME_OPTION, ...users];
     case 'creator':
-      return users.filter(({ id }) => id !== NONE);
+      return [ME_OPTION, ...users.filter(({ id }) => id !== NONE)];
     case 'priority':
       return priorityOptions(null);
     case 'label':
@@ -183,7 +184,27 @@ function useValueOptions({ field, values }: Filter, projectId: string | null): M
     case 'project':
       return projects;
     case 'due':
-      return DUE_OPTIONS;
+      return DAY_OPTIONS;
+    default:
+      return propertyValueOptions(properties.get(field), users);
+  }
+}
+
+function propertyValueOptions(property: Property | undefined, users: MenuOption[]): MenuOption[] {
+  const presence = [
+    { id: ANY, label: 'Has a value' },
+    { id: NONE, label: 'Empty' },
+  ];
+  switch (property?.type) {
+    case 'select':
+    case 'multiSelect':
+      return [...property.options.map(({ id, name, color }) => ({ id, label: name, icon: <Dot color={color} /> })), ...presence];
+    case 'people':
+      return [ME_OPTION, ...users.filter(({ id }) => id !== NONE), ...presence];
+    case 'date':
+      return DAY_OPTIONS;
+    default:
+      return presence;
   }
 }
 

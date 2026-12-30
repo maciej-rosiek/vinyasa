@@ -155,12 +155,26 @@ export interface Notification {
   read: boolean;
 }
 
+export type ViewSharing = 'readable' | 'editable';
+
 export interface View {
   id: string;
   name: string;
   source: string;
   display: string;
   createdAt: string;
+  ownerId?: string | undefined;
+  sharing?: ViewSharing | undefined;
+}
+
+const PROJECT_SOURCE = 'project:';
+
+export function projectSource(projectId: string): string {
+  return `${PROJECT_SOURCE}${projectId}`;
+}
+
+export function projectIdOfSource(source: string): string | null {
+  return source.startsWith(PROJECT_SOURCE) ? source.slice(PROJECT_SOURCE.length) : null;
 }
 
 export interface Favorite {

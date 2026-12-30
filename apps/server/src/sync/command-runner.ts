@@ -1,5 +1,5 @@
 import { isTemporaryId, positionAmongSiblings, positionBetween } from '@vinyasa/core';
-import type { Command, CommandEnvelope, CommandOf, CommandOutcome, RecordLine, RecordTypes, Task, TaskCommand } from '@vinyasa/core';
+import type { Command, CommandEnvelope, CommandOf, CommandOutcome, Favorite, RecordLine, Task, TaskCommand } from '@vinyasa/core';
 import { z } from 'zod';
 import { ProviderError } from '../providers/port.ts';
 import { readRow, write } from '../storage/index.ts';
@@ -9,6 +9,7 @@ import type { Member } from './member.ts';
 import type { RecordKey } from './records.ts';
 import type { Replica } from './replica.ts';
 import { userScope } from './scopes.ts';
+import { deleteView, saveView } from './shared-views.ts';
 import { removeTasks, taskRecords, writeTasks } from './task-writer.ts';
 import { refreshTask, refreshTaskDetails } from './workspace-sync.ts';
 
@@ -71,13 +72,13 @@ export class CommandRunner {
     const { replica, connection, workspaceId } = member;
     switch (command.type) {
       case 'saveView':
-        return savePersonal(member, 'view', command.view);
+        return touching('view', await saveView(member, command.view));
       case 'deleteView':
-        return deletePersonal(member, 'view', command.viewId);
+        return touching('view', await deleteView(member, command.viewId));
       case 'addFavorite':
-        return savePersonal(member, 'favorite', command.favorite);
+        return touching('favorite', await saveFavorite(member, command.favorite));
       case 'removeFavorite':
-        return deletePersonal(member, 'favorite', command.favoriteId);
+        return touching('favorite', await removeFavorite(member, command.favoriteId));
       case 'markNotifications':
         await connection.markNotifications(workspaceId, command.notificationIds, command.read);
         return { createdId: null, touched: await markRead(replica, command) };
@@ -173,21 +174,21 @@ function temporaryIdOf(command: Command): string | null {
   return command.type === 'addComment' ? command.commentId : null;
 }
 
-async function savePersonal<Kind extends 'view' | 'favorite'>(
-  { replica, userId }: Member,
-  kind: Kind,
-  record: RecordTypes[Kind],
-): Promise<Effect> {
-  await replica.change(async (draft) => {
-    await draft.setScopes(kind, record.id, new Set([userScope(userId)]));
-    await draft.put(kind, record);
-  });
-  return { createdId: null, touched: [{ kind, id: record.id }] };
+function touching(kind: 'view' | 'favorite', id: string): Effect {
+  return { createdId: null, touched: [{ kind, id }] };
 }
 
-async function deletePersonal({ replica, userId }: Member, kind: 'view' | 'favorite', id: string): Promise<Effect> {
-  await replica.change((draft) => draft.setScopes(kind, id, new Set(), new Set([userScope(userId)])));
-  return { createdId: null, touched: [{ kind, id }] };
+async function saveFavorite({ replica, userId }: Member, favorite: Favorite): Promise<string> {
+  await replica.change(async (draft) => {
+    await draft.setScopes('favorite', favorite.id, new Set([userScope(userId)]));
+    await draft.put('favorite', favorite);
+  });
+  return favorite.id;
+}
+
+async function removeFavorite({ replica, userId }: Member, id: string): Promise<string> {
+  await replica.change((draft) => draft.setScopes('favorite', id, new Set(), new Set([userScope(userId)])));
+  return id;
 }
 
 async function executeTaskCommand(member: Member, command: TaskCommand): Promise<Effect> {

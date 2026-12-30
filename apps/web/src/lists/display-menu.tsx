@@ -1,9 +1,13 @@
-import { Columns3, List, SlidersHorizontal } from 'lucide-react';
+import { Columns3, List, SlidersHorizontal, Table2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, IconButton } from '../ui/button.tsx';
 import { Popover } from '../ui/popover.tsx';
 import type { Display } from './display.ts';
+import { isGroupable } from './properties.ts';
+import type { ListContext } from './properties.ts';
+
+type Choices<Value> = [value: Value, label: string];
 
 const GROUPINGS: [Display['groupBy'], string][] = [
   ['status', 'Status'],
@@ -20,6 +24,10 @@ const ORDERINGS: [Display['orderBy'], string][] = [
   ['created', 'Created'],
   ['due', 'Due date'],
   ['title', 'Title'],
+  ['status', 'Status'],
+  ['assignee', 'Assignee'],
+  ['start', 'Start date'],
+  ['estimate', 'Estimate'],
 ];
 const CLOSED: [Display['closed'], string][] = [
   ['all', 'All'],
@@ -29,15 +37,17 @@ const CLOSED: [Display['closed'], string][] = [
 
 export interface DisplayMenuProps {
   display: Display;
-  isProject: boolean;
+  context: ListContext;
   isChanged: boolean;
   onChange(change: Partial<Display>): void;
   onReset(): void;
 }
 
-export function DisplayMenu({ display, isProject, isChanged, onChange, onReset }: DisplayMenuProps) {
+export function DisplayMenu({ display, context, isChanged, onChange, onReset }: DisplayMenuProps) {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const [isOpen, setOpen] = useState(false);
+  const isProject = context.projectId !== null;
+  const properties = [...context.properties];
   return (
     <>
       <IconButton
@@ -51,9 +61,12 @@ export function DisplayMenu({ display, isProject, isChanged, onChange, onReset }
       </IconButton>
       {isOpen && (
         <Popover anchor={button} placement="bottom-end" onClose={() => setOpen(false)} className="w-72 p-3">
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-active p-0.5">
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-active p-0.5">
             <LayoutButton isActive={display.layout === 'list'} onClick={() => onChange({ layout: 'list' })}>
               <List size={15} /> List
+            </LayoutButton>
+            <LayoutButton isActive={display.layout === 'table'} onClick={() => onChange({ layout: 'table' })}>
+              <Table2 size={15} /> Table
             </LayoutButton>
             <LayoutButton isActive={display.layout === 'board'} onClick={() => onChange({ layout: 'board' })}>
               <Columns3 size={15} /> Board
@@ -63,15 +76,26 @@ export function DisplayMenu({ display, isProject, isChanged, onChange, onReset }
             <Choice
               label="Grouping"
               value={display.groupBy}
-              choices={GROUPINGS.filter(([value]) => !isProject || value !== 'project')}
+              choices={[
+                ...GROUPINGS.filter(([value]) => !isProject || value !== 'project'),
+                ...properties
+                  .filter(([, property]) => isGroupable(property))
+                  .map(([field, { name }]): Choices<Display['groupBy']> => [field, name]),
+              ]}
               onChange={(groupBy) => onChange({ groupBy })}
             />
             <Choice
               label="Ordering"
               value={display.orderBy}
-              choices={ORDERINGS.filter(([value]) => isProject || value !== 'manual')}
-              onChange={(orderBy) => onChange({ orderBy })}
+              choices={[
+                ...ORDERINGS.filter(([value]) => isProject || value !== 'manual'),
+                ...properties.map(([field, { name }]): Choices<Display['orderBy']> => [field, name]),
+              ]}
+              onChange={(orderBy) => onChange({ orderBy, isReversed: false })}
             />
+            {display.orderBy !== 'manual' && (
+              <Toggle label="Reverse the order" isOn={display.isReversed} onChange={(isReversed) => onChange({ isReversed })} />
+            )}
             <Choice label="Completed issues" value={display.closed} choices={CLOSED} onChange={(closed) => onChange({ closed })} />
             <Toggle label="Show sub-issues" isOn={display.subIssues} onChange={(subIssues) => onChange({ subIssues })} />
             <Toggle label="Show empty groups" isOn={display.emptyGroups} onChange={(emptyGroups) => onChange({ emptyGroups })} />

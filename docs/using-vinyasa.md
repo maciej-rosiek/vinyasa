@@ -8,9 +8,23 @@
 
 **My issues**, **All issues** and every project show their issues as a list or as a board. `Ctrl Shift B` switches between them.
 
-- **Display options** choose how issues are grouped and sorted, and which completed issues you see.
-- **Filter** (`F`) narrows the list by status, assignee, priority, label, project, creator or due date.
-- **Save as view** appears once a filter is set. It keeps the filters and the display under a name in the sidebar. Views are yours, others do not see them.
+- **Display options** choose the layout (list, table or board), how issues are grouped and sorted, and which completed issues you see. The fields of your projects are there too.
+- **Filter** (`F`) narrows the list by status, assignee, priority, label, project, creator, due date or any field. The value "Me" means whoever looks at the list.
+- **Save as view** appears once you change a filter or the display. It keeps both under a name in the sidebar.
+
+### Tables
+
+In the table layout, the `+` at the end of the header adds and removes columns. Click the name of a column to sort or group by it, to move it or to hide it, and drag its edge to change the width. Click a cell to change its value.
+
+### Shared views
+
+A view is yours alone until you share it. **Share** has three choices: only you, everyone who sees the project (or everyone in the workspace, for a view that is not of a project), or everyone, and they can change it too. The views of a project are tabs at its top.
+
+You can always filter and sort a shared view for yourself. Nobody else sees that until you press **Save for everyone**. **Save as my copy** keeps it as your own view.
+
+Views live only in Vinyasa, the task tracker does not get them.
+
+### Moving issues
 
 Drag an issue to another group to change it. On a board grouped by status, that changes the status.
 

@@ -10,6 +10,8 @@ import { Avatar } from '../ui/avatar.tsx';
 import { dayLabel, dueState } from '../ui/dates.ts';
 import { PRIORITY_LABEL, PriorityIcon, StatusIcon } from '../ui/icons.tsx';
 
+export const CELL_BUTTON = 'h-full w-full min-w-0 shrink! justify-start! gap-1.5 px-2 text-left hover:bg-active';
+
 const DUE_COLOR = { overdue: 'text-danger', soon: 'text-[#d9822b]', later: 'text-ink-faint' };
 
 export function PickerButton(props: {
@@ -41,30 +43,49 @@ export function PickerButton(props: {
   );
 }
 
-export function TaskStatus({ task, projectId }: { task: Task; projectId: string | null }) {
+export function TaskStatus({ task, projectId, isCell = false }: { task: Task; projectId: string | null; isCell?: boolean }) {
   const shownIn = projectId ?? primaryProjectId(task);
   const project = useRecord('project', shownIn);
   const status = statusOf(task, shownIn);
   return (
-    <PickerButton kind="status" taskId={task.id} projectId={shownIn} label={`Status: ${status.name}`} className="size-5">
+    <PickerButton
+      kind="status"
+      taskId={task.id}
+      projectId={shownIn}
+      label={`Status: ${status.name}`}
+      className={isCell ? CELL_BUTTON : 'size-5'}
+    >
       <StatusIcon kind={status.kind} progress={progressOf(status, project?.statuses ?? [])} />
+      {isCell && <span className="truncate">{status.name}</span>}
     </PickerButton>
   );
 }
 
-export function TaskPriority({ task }: { task: Task }) {
+export function TaskPriority({ task, isCell = false }: { task: Task; isCell?: boolean }) {
   return (
-    <PickerButton kind="priority" taskId={task.id} label={`Priority: ${PRIORITY_LABEL[task.priority]}`} className="size-5">
+    <PickerButton
+      kind="priority"
+      taskId={task.id}
+      label={`Priority: ${PRIORITY_LABEL[task.priority]}`}
+      className={isCell ? CELL_BUTTON : 'size-5'}
+    >
       <PriorityIcon priority={task.priority} />
+      {isCell && task.priority !== 0 && <span className="truncate">{PRIORITY_LABEL[task.priority]}</span>}
     </PickerButton>
   );
 }
 
-export function TaskAssignee({ task }: { task: Task }) {
+export function TaskAssignee({ task, isCell = false }: { task: Task; isCell?: boolean }) {
   const assignee = useRecord('user', task.assigneeId);
   return (
-    <PickerButton kind="assignee" taskId={task.id} label={assignee ? `Assigned to ${assignee.name}` : 'No assignee'} className="size-5">
+    <PickerButton
+      kind="assignee"
+      taskId={task.id}
+      label={assignee ? `Assigned to ${assignee.name}` : 'No assignee'}
+      className={isCell ? CELL_BUTTON : 'size-5'}
+    >
       <Avatar user={assignee} />
+      {isCell && assignee && <span className="truncate">{assignee.name}</span>}
     </PickerButton>
   );
 }

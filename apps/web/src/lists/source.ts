@@ -1,3 +1,4 @@
+import { projectIdOfSource, projectSource } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
 import type { Store } from '../replica/index.ts';
 import { PERSONAL_DISPLAY, PROJECT_DISPLAY } from './display.ts';
@@ -10,7 +11,7 @@ export type TaskSource = { kind: 'project'; projectId: string } | { kind: 'mine'
 export function sourceKey(source: TaskSource): string {
   switch (source.kind) {
     case 'project':
-      return `project:${source.projectId}`;
+      return projectSource(source.projectId);
     case 'mine':
       return `mine:${source.tab}`;
     case 'all':
@@ -19,10 +20,11 @@ export function sourceKey(source: TaskSource): string {
 }
 
 export function sourceFrom(key: string): TaskSource {
-  const [kind, value = ''] = key.split(':');
-  if (kind === 'project') {
-    return { kind: 'project', projectId: value };
+  const projectId = projectIdOfSource(key);
+  if (projectId !== null) {
+    return { kind: 'project', projectId };
   }
+  const [kind, value] = key.split(':');
   if (kind === 'mine') {
     return { kind: 'mine', tab: value === 'created' || value === 'subscribed' ? value : 'assigned' };
   }

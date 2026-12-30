@@ -65,6 +65,8 @@ export const commandSchema = z.discriminatedUnion('type', [
       source: z.string(),
       display: z.string().max(10_000),
       createdAt: z.string(),
+      ownerId: id.optional(),
+      sharing: z.enum(['readable', 'editable']).optional(),
     }),
   }),
   z.object({ type: z.literal('deleteView'), viewId: id }),

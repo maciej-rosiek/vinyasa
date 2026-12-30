@@ -1,4 +1,4 @@
-import { plainDocument, textOf } from '@vinyasa/core';
+import { plainDocument, projectSource, textOf } from '@vinyasa/core';
 import { afterEach, describe, expect, test } from 'vite-plus/test';
 import { startHarness } from './testing/harness.ts';
 import type { Harness } from './testing/harness.ts';
@@ -172,6 +172,41 @@ describe('visibility', () => {
 
     // then
     await client.until(() => !client.read('task', task.gid) && !client.read('project', secret.gid), 'the project is gone');
+  });
+});
+
+describe('views', () => {
+  test('a shared view reaches the people of its project, and only the owner decides who may change it', async () => {
+    // given
+    const { world, ada, grace, roadmap, secret } = smallWorld();
+    harness = await startHarness(world);
+    const owner = await harness.signIn(ada.token);
+    const colleague = await harness.signIn(grace.token);
+    for (const client of [owner, colleague]) {
+      await client.join();
+      await client.until(() => client.read('project', roadmap.gid), 'the project is there');
+    }
+    const view = { id: 'view-1', name: 'Urgent', source: projectSource(roadmap.gid), display: '{}', createdAt: '2027-01-01' };
+    const hidden = { ...view, id: 'view-2', source: projectSource(secret.gid), sharing: 'editable' as const };
+
+    // when
+    await owner.run({ type: 'saveView', view: { ...view, sharing: 'readable' } });
+    await owner.run({ type: 'saveView', view: hidden });
+    const received = await colleague.until(() => colleague.read('view', view.id), 'the shared view is there');
+    const refused = await colleague.run({ type: 'saveView', view: { ...received, name: 'Mine now' } });
+    await owner.run({ type: 'saveView', view: { ...view, sharing: 'editable' } });
+    const accepted = await colleague.run({ type: 'saveView', view: { ...received, name: 'Very urgent', sharing: undefined } });
+    const notDeleted = await colleague.run({ type: 'deleteView', viewId: view.id });
+
+    // then
+    expect(refused).toMatchObject({ ok: false, retry: false });
+    expect(notDeleted).toMatchObject({ ok: false });
+    expect(accepted.ok).toBe(true);
+    await owner.pull();
+    expect(owner.read('view', view.id)).toMatchObject({ name: 'Very urgent', ownerId: ada.gid, sharing: 'editable' });
+    expect(colleague.read('view', hidden.id)).toBeUndefined();
+    await owner.run({ type: 'saveView', view });
+    await colleague.until(() => !colleague.read('view', view.id), 'the view is private again');
   });
 });
 

@@ -22,7 +22,7 @@ Your organization keeps its task tracker as the place where the work lives. Viny
 ## What you get
 
 - **No waiting.** Lists, filters and search answer at once, and so does every change that you make.
-- **Lists and boards.** Group, sort and filter them, drag issues around, change many at once, and save the views that you use often.
+- **Lists, tables and boards.** Group, sort and filter them by any field, choose the columns, change many issues at once, and share the views that your team needs.
 - **The keyboard for everything.** `Ctrl K` finds any issue or command, `Ctrl Z` takes a change back, `?` shows all shortcuts.
 - **Only your projects.** The sidebar has the projects that you work in and your favorites. The others are one search away.
 - **An inbox** for what happened on your issues.

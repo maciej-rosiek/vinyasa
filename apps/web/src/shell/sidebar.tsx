@@ -1,8 +1,10 @@
+import { projectIdOfSource } from '@vinyasa/core';
 import type { Project } from '@vinyasa/core';
 import { ChevronDown, CircleUserRound, Folder, Inbox, Layers, ListTodo, PanelLeft, Search, SquarePen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
+import { isOwnView } from '../lists/views.tsx';
 import { ProjectMark } from '../pickers/options.tsx';
 import { useSidebarProjects } from '../projects/own-projects.ts';
 import { useConnection, useQuery, useReplica } from '../replica/index.ts';
@@ -30,7 +32,15 @@ export function Sidebar({ onSessionChanged }: { onSessionChanged(): Promise<void
   const { session } = useReplica();
   const [menuAnchor, setMenuAnchor] = useState<Element | null>(null);
   const unread = useQuery(['notification'], (store) => store.all('notification').filter(({ read }) => !read).length, []);
-  const views = useQuery(['view'], (store) => store.all('view').toSorted(byName), []);
+  const views = useQuery(
+    ['view'],
+    (store) =>
+      store
+        .all('view')
+        .filter((view) => isOwnView(view, session.userId) || projectIdOfSource(view.source) === null)
+        .toSorted(byName),
+    [session.userId],
+  );
   const { favorites, own } = useSidebarProjects();
   if (!isOpen) {
     return null;

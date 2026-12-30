@@ -1,0 +1,101 @@
+import type { Property, Task } from '@vinyasa/core';
+import type { ReactNode } from 'react';
+import type { PickerKind } from '../pickers/picker-state.ts';
+import { useQuery, useRecord } from '../replica/index.ts';
+import { PropertyEditor } from '../tasks/property-editor.tsx';
+import { dayLabel, shortDate } from '../ui/dates.ts';
+import type { ColumnField } from './display.ts';
+import type { PropertyField } from './properties.ts';
+import { CELL_BUTTON, PickerButton, TaskAssignee, TaskDueDate, TaskLabels, TaskPriority, TaskProject, TaskStatus } from './task-parts.tsx';
+
+export interface TaskCellProps {
+  task: Task;
+  field: ColumnField;
+  projectId: string | null;
+  properties: ReadonlyMap<PropertyField, Property>;
+}
+
+export function TaskCell({ task, field, projectId, properties }: TaskCellProps) {
+  switch (field) {
+    case 'status':
+      return <TaskStatus task={task} projectId={projectId} isCell />;
+    case 'assignee':
+      return <TaskAssignee task={task} isCell />;
+    case 'priority':
+      return <TaskPriority task={task} isCell />;
+    case 'due':
+      return (
+        <PickerCell kind="dueOn" task={task} label="Due date">
+          <TaskDueDate task={task} />
+        </PickerCell>
+      );
+    case 'start':
+      return (
+        <PickerCell kind="startOn" task={task} label="Start date">
+          {task.startOn !== null && dayLabel(task.startOn)}
+        </PickerCell>
+      );
+    case 'label':
+      return (
+        <PickerCell kind="labels" task={task} label="Labels">
+          <TaskLabels task={task} />
+        </PickerCell>
+      );
+    case 'project':
+      return (
+        <PickerCell kind="project" task={task} label="Projects">
+          <TaskProject task={task} />
+        </PickerCell>
+      );
+    case 'estimate':
+      return (
+        <PickerCell kind="estimate" task={task} label="Estimate">
+          {task.estimate}
+        </PickerCell>
+      );
+    case 'creator':
+      return <CreatorCell userId={task.creatorId} />;
+    case 'created':
+      return <TextCell>{shortDate(new Date(task.createdAt))}</TextCell>;
+    case 'updated':
+      return <TextCell>{shortDate(new Date(task.updatedAt))}</TextCell>;
+    default: {
+      const property = properties.get(field);
+      return property ? <PropertyCell task={task} property={property} /> : null;
+    }
+  }
+}
+
+function PickerCell({ kind, task, label, children }: { kind: PickerKind; task: Task; label: string; children: ReactNode }) {
+  return (
+    <PickerButton kind={kind} taskId={task.id} label={label} className={`overflow-hidden ${CELL_BUTTON}`}>
+      {children}
+    </PickerButton>
+  );
+}
+
+function TextCell({ children }: { children: ReactNode }) {
+  return <span className="truncate px-2 text-ink-muted">{children}</span>;
+}
+
+function CreatorCell({ userId }: { userId: string | null }) {
+  return <TextCell>{useRecord('user', userId)?.name}</TextCell>;
+}
+
+function PropertyCell({ task, property }: { task: Task; property: Property }) {
+  const isAvailable = useQuery(
+    ['project'],
+    (store) =>
+      task.placements.some(({ projectId }) => store.get('project', projectId)?.properties.some(({ id }) => id === property.id) === true),
+    [task.placements, property.id],
+  );
+  return isAvailable ? (
+    <div
+      className="flex h-full w-full min-w-0 items-center px-2"
+      onClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <PropertyEditor task={task} property={property} value={task.properties[property.id] ?? null} emptyLabel="" />
+    </div>
+  ) : null;
+}

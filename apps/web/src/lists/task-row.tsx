@@ -1,7 +1,7 @@
 import type { Task } from '@vinyasa/core';
 import { Check, ChevronRight } from 'lucide-react';
 import { memo } from 'react';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, PointerEvent } from 'react';
 import { useRecord, useReplica } from '../replica/index.ts';
 import { openPicker } from '../pickers/picker-state.ts';
 import { highlighted, idsWithSelection, selectRange, selection, toggleSelected } from '../tasks/targets.ts';
@@ -18,32 +18,20 @@ export interface TaskItemProps {
   task: Task;
   groupId: string;
   projectId: string | null;
-  hasPriority: boolean;
   onOpen(taskId: string): void;
   onDrop: DragStart['onDrop'];
 }
 
-export const TaskRow = memo(function TaskRow({ task, groupId, projectId, hasPriority, onOpen, onDrop }: TaskItemProps) {
+export const TaskRow = memo(function TaskRow({ hasPriority, ...item }: TaskItemProps & { hasPriority: boolean }) {
+  const { task, groupId, projectId } = item;
   const { id } = task;
   const { isHighlighted, isSelected, isDragged, edge } = useTaskItem(id, groupId);
   const parent = useRecord('task', task.parentId);
-  const replica = useReplica();
+  const row = useTaskRow(item);
 
   return (
     <div
-      {...taskItemHandlers(id, onOpen)}
-      onPointerDown={(event) => startDrag(event, { taskId: id, groupId, onDrop })}
-      onPointerEnter={() => {
-        if (drag.value === null) {
-          highlighted.set(id);
-          void replica.prepareTask(id);
-        }
-      }}
-      data-task-id={id}
-      data-group-id={groupId}
-      data-highlighted={isHighlighted ? '' : undefined}
-      role="row"
-      aria-selected={isSelected}
+      {...row}
       style={{ height: ROW_HEIGHT }}
       className={`group relative flex items-center gap-2 border-b border-line/60 pr-8 pl-2 select-none ${isSelected ? 'bg-selected' : isHighlighted ? 'bg-hover' : ''} ${isDragged ? 'opacity-40' : ''}`}
     >
@@ -88,6 +76,25 @@ export function useTaskItem(id: string, groupId: string) {
     isSelected: useShared(selection, (current) => current.has(id)),
     isDragged: useShared(drag, (current) => current?.taskIds.includes(id) === true),
     edge: useShared(dropTarget, (current) => (current?.taskId === id && current.groupId === groupId ? current.edge : null)),
+  };
+}
+
+export function useTaskRow({ task: { id }, groupId, onOpen, onDrop }: TaskItemProps) {
+  const replica = useReplica();
+  return {
+    ...taskItemHandlers(id, onOpen),
+    onPointerDown: (event: PointerEvent) => startDrag(event, { taskId: id, groupId, onDrop }),
+    onPointerEnter() {
+      if (drag.value === null) {
+        highlighted.set(id);
+        void replica.prepareTask(id);
+      }
+    },
+    'data-task-id': id,
+    'data-group-id': groupId,
+    'data-highlighted': useShared(highlighted, (current) => current === id) ? '' : undefined,
+    'aria-selected': useShared(selection, (current) => current.has(id)),
+    role: 'row',
   };
 }
 

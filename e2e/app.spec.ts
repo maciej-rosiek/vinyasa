@@ -324,6 +324,49 @@ test('a filter can be saved as a view', async ({ app }) => {
   await expect(app.getByRole('row').first()).toContainText('Bug');
 });
 
+test('a table with a field as a column is sorted, edited, saved as a view and shared', async ({ app, stack }) => {
+  // given
+  const task = stack.taskIn('In Progress');
+  const platform = [...stack.world.fields.values()].find(({ name }) => name === 'Platform');
+  const [first, second] = platform?.options ?? [];
+  const other = [...stack.world.tasks.values()].find(
+    ({ gid }) => gid === stack.project.sections.find(({ name }) => name === 'Todo')?.taskIds[0],
+  );
+  stack.world.updateTask(task.createdById, task.gid, { fieldValues: { [platform?.gid ?? '']: [second?.gid ?? ''] } });
+  stack.world.updateTask(task.createdById, other?.gid ?? '', { fieldValues: { [platform?.gid ?? '']: [first?.gid ?? ''] } });
+  const cellOf = (gid: string) => app.locator(`[role=row][data-task-id="${gid}"]`).getByRole('button', { name: 'Platform' });
+
+  // when
+  await app.getByRole('button', { name: 'Display options' }).click();
+  await app.getByRole('button', { name: 'Table' }).click();
+  await app.getByLabel('Grouping').selectOption('No grouping');
+  await app.keyboard.press('Escape');
+  await app.getByRole('button', { name: 'Add or remove columns' }).click();
+  await app.getByRole('option', { name: 'Platform' }).click();
+  await app.keyboard.press('Escape');
+  await expect(cellOf(task.gid)).toContainText(second?.name ?? '');
+  await app.getByRole('button', { name: 'Column Platform' }).click();
+  await app.getByRole('option', { name: 'Sort ascending' }).click();
+  await expect(app.locator('[role=row][data-task-id]').first()).toHaveAttribute('data-task-id', other?.gid ?? '');
+  await cellOf(task.gid).click();
+  await app.getByRole('option', { name: first?.name ?? '' }).click();
+  await app.getByRole('button', { name: 'Save as view' }).click();
+  await app.getByRole('textbox', { name: 'Name of the view' }).fill('By platform');
+  await app.keyboard.press('Enter');
+  await app.getByRole('button', { name: 'Share view' }).click();
+  await app.getByRole('option', { name: 'Only I can change it' }).click();
+
+  // then
+  await expect.poll(() => stack.world.task(task.gid).fieldValues[platform?.gid ?? '']).toContain(first?.gid);
+  await expect(app.getByRole('button', { name: 'Share view' })).toHaveText('Shared');
+  await app.reload();
+  await expect(app.getByRole('navigation', { name: 'Views of the project' }).getByRole('link', { name: 'By platform' })).toBeVisible();
+  await expect(cellOf(task.gid)).toContainText(first?.name ?? '');
+  await app.getByRole('button', { name: 'Column Platform' }).click();
+  await app.getByRole('option', { name: 'Hide column' }).click();
+  await expect(app.getByRole('button', { name: 'Save for everyone' })).toBeVisible();
+});
+
 test('a notification opens its issue', async ({ app, stack }) => {
   // given
   const [me] = stack.world.users.keys();

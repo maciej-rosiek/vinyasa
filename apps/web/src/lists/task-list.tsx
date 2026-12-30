@@ -1,7 +1,7 @@
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import type { Range } from '@tanstack/react-virtual';
 import { ChevronRight, Plus } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { IconButton } from '../ui/button.tsx';
 import { useShared } from '../ui/keyed-state.ts';
 import { dropTarget } from './drag.ts';
@@ -9,6 +9,8 @@ import type { DragStart } from './drag.ts';
 import { GroupMark } from './group-mark.tsx';
 import type { TaskGroup } from './grouping.ts';
 import { ROW_HEIGHT, TaskRow } from './task-row.tsx';
+import { TABLE_HEADER_HEIGHT, TABLE_ROW_HEIGHT, TableHeader, TableRow, columnVariable } from './task-table.tsx';
+import type { TableSetup } from './task-table.tsx';
 import { useListKeys } from './use-list-keys.ts';
 
 const HEADER_HEIGHT = 36;
@@ -26,7 +28,18 @@ export interface TaskCollectionProps {
 
 type Entry = { kind: 'header'; group: TaskGroup } | { kind: 'task'; group: TaskGroup; index: number };
 
-export function TaskList({ groups, projectId, hasPriority, hasHeaders, onOpen, onDrop, onAdd }: TaskCollectionProps) {
+export function TaskList({
+  groups,
+  projectId,
+  hasPriority,
+  hasHeaders,
+  onOpen,
+  onDrop,
+  onAdd,
+  table = null,
+}: TaskCollectionProps & { table?: TableSetup | null }) {
+  const rowHeight = table === null ? ROW_HEIGHT : TABLE_ROW_HEIGHT;
+  const top = table === null ? 0 : TABLE_HEADER_HEIGHT;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
@@ -66,12 +79,13 @@ export function TaskList({ groups, projectId, hasPriority, hasHeaders, onOpen, o
   const virtualizer = useVirtualizer({
     count: entries.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (entries[index]?.kind === 'header' ? HEADER_HEIGHT : ROW_HEIGHT),
+    estimateSize: (index) => (entries[index]?.kind === 'header' ? HEADER_HEIGHT : rowHeight),
     getItemKey: (index) => {
       const entry = entries[index];
       return entry?.kind === 'task' ? `${entry.group.id}/${entry.group.tasks[entry.index]?.id}` : `header/${entry?.group.id}`;
     },
-    scrollPaddingStart: hasHeaders ? HEADER_HEIGHT : 0,
+    scrollMargin: top,
+    scrollPaddingStart: top + (hasHeaders ? HEADER_HEIGHT : 0),
     overscan: OVERSCAN,
     rangeExtractor,
   });
@@ -85,6 +99,11 @@ export function TaskList({ groups, projectId, hasPriority, hasHeaders, onOpen, o
       }
     },
   });
+
+  const columns = table?.columns;
+  useLayoutEffect(() => {
+    columns?.forEach(({ width }, index) => scrollRef.current?.style.setProperty(columnVariable(index), `${width}px`));
+  }, [columns]);
 
   const toggle = (groupId: string) =>
     setCollapsed((current) => {
@@ -100,47 +119,62 @@ export function TaskList({ groups, projectId, hasPriority, hasHeaders, onOpen, o
       ref={scrollRef}
       data-drag-scroll=""
       data-scroll=""
-      className="h-full overflow-y-auto overscroll-contain"
+      className={`h-full overscroll-contain ${table === null ? 'overflow-y-auto' : 'overflow-auto'}`}
       role="grid"
       aria-label="Issues"
     >
-      <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map(({ key, index, start }) => {
-          const entry = entries[index];
-          if (!entry) {
-            return null;
-          }
-          if (entry.kind === 'header') {
-            const isStuck = index === stickyRef.current;
-            return (
-              <div
-                key={key}
-                className={isStuck ? 'sticky top-0 z-20' : 'absolute top-0 left-0 w-full'}
-                style={isStuck ? undefined : { transform: `translateY(${start}px)` }}
-              >
-                <GroupHeader
-                  group={entry.group}
-                  isCollapsed={collapsed.has(entry.group.id)}
-                  onToggle={() => toggle(entry.group.id)}
-                  onAdd={() => onAdd(entry.group)}
-                />
+      <div className={table === null ? '' : 'w-max min-w-full'}>
+        {table && <TableHeader {...table} />}
+        <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map(({ key, index, start }) => {
+            const entry = entries[index];
+            if (!entry) {
+              return null;
+            }
+            if (entry.kind === 'header') {
+              const isStuck = index === stickyRef.current;
+              return (
+                <div
+                  key={key}
+                  className={isStuck ? 'sticky z-20' : 'absolute top-0 left-0 w-full'}
+                  style={isStuck ? { top } : { transform: `translateY(${start - top}px)` }}
+                >
+                  <GroupHeader
+                    group={entry.group}
+                    isCollapsed={collapsed.has(entry.group.id)}
+                    onToggle={() => toggle(entry.group.id)}
+                    onAdd={() => onAdd(entry.group)}
+                  />
+                </div>
+              );
+            }
+            const task = entry.group.tasks[entry.index];
+            return task ? (
+              <div key={key} className="absolute top-0 left-0 w-full" style={{ transform: `translateY(${start - top}px)` }}>
+                {table ? (
+                  <TableRow
+                    task={task}
+                    groupId={entry.group.id}
+                    projectId={projectId}
+                    columns={table.columns}
+                    context={table.context}
+                    onOpen={onOpen}
+                    onDrop={onDrop}
+                  />
+                ) : (
+                  <TaskRow
+                    task={task}
+                    groupId={entry.group.id}
+                    projectId={projectId}
+                    hasPriority={hasPriority}
+                    onOpen={onOpen}
+                    onDrop={onDrop}
+                  />
+                )}
               </div>
-            );
-          }
-          const task = entry.group.tasks[entry.index];
-          return task ? (
-            <div key={key} className="absolute top-0 left-0 w-full" style={{ transform: `translateY(${start}px)` }}>
-              <TaskRow
-                task={task}
-                groupId={entry.group.id}
-                projectId={projectId}
-                hasPriority={hasPriority}
-                onOpen={onOpen}
-                onDrop={onDrop}
-              />
-            </div>
-          ) : null;
-        })}
+            ) : null;
+          })}
+        </div>
       </div>
     </div>
   );
@@ -154,11 +188,16 @@ function GroupHeader({ group, isCollapsed, onToggle, onAdd }: { group: TaskGroup
       style={{ height: HEADER_HEIGHT }}
       className={`group flex items-center gap-2 bg-app pr-4 pl-3 dark:bg-[#18181b] ${isTarget ? 'shadow-[inset_0_0_0_1px_var(--accent)]' : ''}`}
     >
-      <button type="button" onClick={onToggle} aria-expanded={!isCollapsed} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        <ChevronRight size={12} className={`shrink-0 text-ink-faint transition-transform duration-100 ${isCollapsed ? '' : 'rotate-90'}`} />
-        <GroupMark value={group.value} />
-        <span className="truncate font-medium">{group.label}</span>
-        <span className="text-ink-faint tabular-nums">{group.tasks.length}</span>
+      <button type="button" onClick={onToggle} aria-expanded={!isCollapsed} className="flex min-w-0 flex-1 text-left">
+        <span className="sticky left-3 flex min-w-0 items-center gap-2">
+          <ChevronRight
+            size={12}
+            className={`shrink-0 text-ink-faint transition-transform duration-100 ${isCollapsed ? '' : 'rotate-90'}`}
+          />
+          <GroupMark value={group.value} />
+          <span className="truncate font-medium">{group.label}</span>
+          <span className="text-ink-faint tabular-nums">{group.tasks.length}</span>
+        </span>
       </button>
       <IconButton
         label={`New issue in ${group.label}`}

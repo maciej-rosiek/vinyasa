@@ -18,6 +18,8 @@ export function GroupMark({ value }: { value: GroupValue }) {
       return <ProjectGroupMark projectId={value.projectId} />;
     case 'label':
       return <LabelMark labelId={value.labelId} />;
+    case 'property':
+      return <Dot color={value.option?.color ?? 'var(--line-strong)'} />;
     case 'none':
       return null;
   }
