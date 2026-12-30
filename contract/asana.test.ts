@@ -18,6 +18,7 @@ test('every request to Asana, and every answer of the fake Asana, follows the Op
   const [todo, inProgress, done] = roadmap.sections.map(({ gid }) => gid);
   const first = world.createTask(ada.gid, { name: 'First', assigneeId: ada.gid }, { projectId: roadmap.gid });
   const second = world.createTask(ada.gid, { name: 'Second' }, { projectId: roadmap.gid });
+  const [firstChild, secondChild] = ['One', 'Two'].map((name) => world.createTask(ada.gid, { name }, { parentId: first.gid }).gid);
   const harness = await startHarness(world);
   const client = await harness.signIn(ada.token);
   await client.join([roadmap.gid]);
@@ -57,6 +58,8 @@ test('every request to Asana, and every answer of the fake Asana, follows the Op
     { type: 'describeTask', taskId: 'new-1', body: plainDocument('Better text') },
     { type: 'placeTask', taskId: 'new-1', projectId: roadmap.gid, statusId: todo ?? '', beforeId: second.gid, afterId: null },
     { type: 'placeTask', taskId: 'new-1', projectId: roadmap.gid, statusId: done ?? '', beforeId: null, afterId: null },
+    { type: 'placeSubIssue', taskId: secondChild ?? '', parentId: first.gid, beforeId: firstChild ?? '', afterId: null },
+    { type: 'placeSubIssue', taskId: secondChild ?? '', parentId: first.gid, beforeId: null, afterId: firstChild ?? '' },
     { type: 'addToProject', taskId: 'new-1', projectId: secret.gid, statusId: secret.sections[0]?.gid ?? '' },
     { type: 'removeFromProject', taskId: 'new-1', projectId: secret.gid },
     { type: 'setLabel', taskId: 'new-1', labelId: '301', on: false },

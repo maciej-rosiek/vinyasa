@@ -45,6 +45,7 @@ export const commandSchema = z.discriminatedUnion('type', [
     beforeId: id.nullable(),
     afterId: id.nullable(),
   }),
+  z.object({ type: z.literal('placeSubIssue'), taskId: id, parentId: id, beforeId: id.nullable(), afterId: id.nullable() }),
   z.object({ type: z.literal('addToProject'), taskId: id, projectId: id, statusId: id.nullable() }),
   z.object({ type: z.literal('removeFromProject'), taskId: id, projectId: id }),
   z.object({ type: z.literal('setLabel'), taskId: id, labelId: id, on: z.boolean() }),

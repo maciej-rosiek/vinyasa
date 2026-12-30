@@ -130,6 +130,7 @@ function taskLine(id: string, revision: number, changes: Partial<Task>): RecordL
     dueOn: null,
     parentId: null,
     childCount: 0,
+    childPosition: null,
     createdAt,
     updatedAt: createdAt,
     completedAt: null,

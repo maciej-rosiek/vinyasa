@@ -1,4 +1,4 @@
-import { EMPTY_DOCUMENT, PERSONAL_STATUSES, isClosed, positionBetween } from '@vinyasa/core';
+import { EMPTY_DOCUMENT, PERSONAL_STATUSES, isClosed, positionAmongSiblings, positionBetween } from '@vinyasa/core';
 import type { Command, CommandOf, Placement, RecordKind, RecordTypes, Status, Task, Thread } from '@vinyasa/core';
 
 export interface RecordKey {
@@ -141,6 +141,13 @@ function projectTask(command: Command, id: string, current: Task | undefined, co
     }
     case 'placeTask':
       return placedTask(current, command, context);
+    case 'placeSubIssue': {
+      const positionOf = (siblingId: string | null) => {
+        const sibling = siblingId === null ? undefined : context.read('task', siblingId);
+        return sibling ? positionAmongSiblings(sibling) : null;
+      };
+      return { ...current, childPosition: positionBetween(positionOf(command.afterId), positionOf(command.beforeId)) };
+    }
     case 'addToProject':
       return withPlacement(current, placementIn(command.projectId, command.statusId, null, context));
     case 'removeFromProject':
@@ -176,6 +183,7 @@ function createdTask(command: CommandOf<'createTask'>, context: OverlayContext):
     dueOn: command.dueOn,
     parentId: command.parentId,
     childCount: 0,
+    childPosition: null,
     createdAt,
     updatedAt: createdAt,
     completedAt: placement && isClosed(placement.statusKind) ? createdAt : null,

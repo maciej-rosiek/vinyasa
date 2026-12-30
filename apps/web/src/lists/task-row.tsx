@@ -4,11 +4,11 @@ import { memo } from 'react';
 import type { MouseEvent } from 'react';
 import { useRecord, useReplica } from '../replica/index.ts';
 import { openPicker } from '../pickers/picker-state.ts';
-import { highlighted, selectRange, selection, toggleSelected } from '../tasks/targets.ts';
+import { highlighted, idsWithSelection, selectRange, selection, toggleSelected } from '../tasks/targets.ts';
 import { shortDate } from '../ui/dates.ts';
 import { useShared } from '../ui/keyed-state.ts';
 import { drag, dropTarget, startDrag } from './drag.ts';
-import type { DragStart } from './drag.ts';
+import type { DragStart, DropTarget } from './drag.ts';
 import { TaskAssignee, TaskDueDate, TaskLabels, TaskPriority, TaskProject, TaskStatus } from './task-parts.tsx';
 
 export const ROW_HEIGHT = 44;
@@ -46,7 +46,7 @@ export const TaskRow = memo(function TaskRow({ task, groupId, projectId, hasPrio
       style={{ height: ROW_HEIGHT }}
       className={`group relative flex items-center gap-2 border-b border-line/60 pr-5 pl-2 select-none ${isSelected ? 'bg-selected' : isHighlighted ? 'bg-hover' : ''} ${isDragged ? 'opacity-40' : ''}`}
     >
-      {edge !== null && <span className={`absolute inset-x-0 z-10 h-0.5 bg-accent ${edge === 'above' ? '-top-px' : '-bottom-px'}`} />}
+      <DropLine edge={edge} />
       <SelectBox id={id} isSelected={isSelected} />
       {hasPriority && <TaskPriority task={task} />}
       {task.key !== null && <span className="min-w-17 shrink-0 max-md:hidden text-ink-faint tabular-nums">{task.key}</span>}
@@ -74,6 +74,12 @@ export const TaskRow = memo(function TaskRow({ task, groupId, projectId, hasPrio
   );
 });
 
+export function DropLine({ edge }: { edge: DropTarget['edge'] | null }) {
+  return edge === null ? null : (
+    <span className={`absolute inset-x-0 z-10 h-0.5 bg-accent ${edge === 'above' ? '-top-px' : '-bottom-px'}`} />
+  );
+}
+
 export function useTaskItem(id: string, groupId: string) {
   return {
     isHighlighted: useShared(highlighted, (current) => current === id),
@@ -97,13 +103,12 @@ export function taskItemHandlers(id: string, onOpen: (taskId: string) => void) {
     onContextMenu(event: MouseEvent) {
       event.preventDefault();
       const { clientX: x, clientY: y } = event;
-      const taskIds = selection.value.has(id) ? [...selection.value] : [id];
-      openPicker({ kind: 'actions', taskIds, anchor: { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) } });
+      openPicker({ kind: 'actions', taskIds: idsWithSelection(id), anchor: { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) } });
     },
   };
 }
 
-function SelectBox({ id, isSelected }: { id: string; isSelected: boolean }) {
+export function SelectBox({ id, isSelected }: { id: string; isSelected: boolean }) {
   return (
     <button
       type="button"

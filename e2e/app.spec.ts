@@ -122,6 +122,48 @@ test('code can be copied and wrapped, in the full width of the issue', async ({ 
   await expect(app.getByRole('button', { name: 'Use the full width' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('selected sub-issues are dragged together, and undo puts them back', async ({ app, stack }) => {
+  // given
+  const parent = stack.taskIn('In Progress');
+  const children = ['One', 'Two', 'Three', 'Four', 'Five'].map(
+    (name) => stack.world.createTask(parent.createdById, { name }, { parentId: parent.gid }).gid,
+  );
+  const initial = [...stack.world.task(parent.gid).childIds];
+  await rowOf(app, parent).locator('[data-title]').click();
+  const section = app.getByRole('region', { name: 'Sub-issues' });
+  const rows = section.locator('[data-task-id]');
+  const shownOrder = () => rows.evaluateAll((all) => all.map((row) => row.getAttribute('data-task-id')));
+  await expect.poll(shownOrder).toEqual(initial);
+  const [one = '', two = '', three = '', four = '', five = ''] = children;
+  const before = initial.slice(0, -children.length);
+  const row = (id: string) => section.locator(`[data-task-id="${id}"]`);
+
+  // when
+  await row(three).hover();
+  await row(three).getByRole('checkbox').click();
+  await row(five).hover();
+  await row(five)
+    .getByRole('checkbox')
+    .click({ modifiers: ['Shift'] });
+  await row(four).locator('[data-title]').hover();
+  await app.mouse.down();
+  await row(two).hover({ position: { x: 200, y: 6 } });
+  await app.mouse.up();
+
+  // then
+  const dragged = [...before, one, three, four, five, two];
+  expect(await shownOrder()).toEqual(dragged);
+  await expect.poll(() => stack.world.task(parent.gid).childIds).toEqual(dragged);
+  await app.keyboard.press('Control+z');
+  expect(await shownOrder()).toEqual(initial);
+  await expect.poll(() => stack.world.task(parent.gid).childIds).toEqual(initial);
+  await app.getByRole('button', { name: 'Move to top' }).click();
+  const atTop = [three, four, five, ...before, one, two];
+  await expect.poll(() => stack.world.task(parent.gid).childIds).toEqual(atTop);
+  await app.reload();
+  await expect.poll(shownOrder).toEqual(atTop);
+});
+
 test('changes made offline stay visible and arrive when the connection is back', async ({ app, stack, context }) => {
   // given
   const task = stack.taskIn('In Progress');

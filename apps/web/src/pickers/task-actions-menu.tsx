@@ -1,8 +1,22 @@
 import type { Task } from '@vinyasa/core';
-import { CalendarDays, CircleDashed, Copy, ExternalLink, Folder, Gauge, Link2, SignalHigh, Tag, Trash2, UserRound } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowUpToLine,
+  CalendarDays,
+  CircleDashed,
+  Copy,
+  ExternalLink,
+  Folder,
+  Gauge,
+  Link2,
+  SignalHigh,
+  Tag,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
 import { useReplica } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
-import { clearSelection } from '../tasks/targets.ts';
+import { arrangement, clearSelection } from '../tasks/targets.ts';
 import { copyText } from '../ui/copy.ts';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuOption, MenuProps } from '../ui/menu.tsx';
@@ -25,6 +39,8 @@ export function TaskActionsMenu({ tasks, anchor }: { tasks: Task[] } & Pick<Menu
   const actions = useActions();
   const { session } = useReplica();
   const [first] = tasks;
+  const arranged = arrangement.value;
+  const canMove = arranged !== null && tasks.every(({ id }) => arranged.taskIds.includes(id));
   const options: MenuOption[] = [
     { id: 'status', label: 'Status', icon: <CircleDashed size={SIZE} />, hint: 'S' },
     { id: 'assignee', label: 'Assignee', icon: <UserRound size={SIZE} />, hint: 'A' },
@@ -33,6 +49,12 @@ export function TaskActionsMenu({ tasks, anchor }: { tasks: Task[] } & Pick<Menu
     { id: 'project', label: 'Projects', icon: <Folder size={SIZE} />, hint: 'Shift P' },
     { id: 'dueOn', label: 'Due date', icon: <CalendarDays size={SIZE} />, hint: 'Shift D' },
     { id: 'estimate', label: 'Estimate', icon: <Gauge size={SIZE} />, hint: 'Shift E' },
+    ...(canMove
+      ? [
+          { id: 'top', label: 'Move to top', icon: <ArrowUpToLine size={SIZE} />, hint: 'Alt Shift ↑', separated: true },
+          { id: 'bottom', label: 'Move to bottom', icon: <ArrowDownToLine size={SIZE} />, hint: 'Alt Shift ↓' },
+        ]
+      : []),
     { id: 'copyLink', label: 'Copy link', icon: <Link2 size={SIZE} />, separated: true },
     { id: 'copyTitle', label: 'Copy title', icon: <Copy size={SIZE} /> },
     ...(tasks.length === 1 && first?.url
@@ -47,7 +69,12 @@ export function TaskActionsMenu({ tasks, anchor }: { tasks: Task[] } & Pick<Menu
       queueMicrotask(() => openedPicker.set({ kind: submenu, taskIds: tasks.map((task) => task.id), anchor }));
       return;
     }
-    if (id === 'copyLink') {
+    if (id === 'top' || id === 'bottom') {
+      arranged?.move(
+        tasks.map((task) => task.id),
+        id,
+      );
+    } else if (id === 'copyLink') {
       copyText(tasks.map((task) => `${location.origin}/issue/${task.id}`).join('\n'), 'Link copied');
     } else if (id === 'copyTitle') {
       copyText(tasks.map(({ title }) => title).join('\n'), 'Title copied');

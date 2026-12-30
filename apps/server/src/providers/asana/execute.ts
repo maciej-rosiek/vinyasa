@@ -37,6 +37,8 @@ async function changeTask(context: ExecutionContext, command: ChangeCommand): Pr
       return rest.put(path, { html_notes: writeAsanaHtml(command.body) });
     case 'placeTask':
       return placeTask(context, command);
+    case 'placeSubIssue':
+      return postIgnoringAnswer(rest, `${path}/setParent`, { parent: command.parentId, ...neighborOf(command) });
     case 'addToProject':
       return addToProject(context, command);
     case 'removeFromProject':
@@ -186,13 +188,17 @@ async function insertNextToNeighbor(
     return;
   }
   try {
-    await insert(beforeId === null ? { insert_after: afterId } : { insert_before: beforeId });
+    await insert(neighborOf({ beforeId, afterId }));
   } catch (error) {
     if (!(error instanceof ProviderError) || error.failure !== 'rejected') {
       throw error;
     }
     await insert({});
   }
+}
+
+function neighborOf({ beforeId, afterId }: Pick<CommandOf<'placeTask'>, 'beforeId' | 'afterId'>): Payload {
+  return beforeId === null ? { insert_after: afterId } : { insert_before: beforeId };
 }
 
 async function addToProject(context: ExecutionContext, { taskId, projectId, statusId }: CommandOf<'addToProject'>): Promise<void> {

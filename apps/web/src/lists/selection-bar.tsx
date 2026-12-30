@@ -1,25 +1,26 @@
-import { CircleDashed, Command, SignalHigh, Tag, UserRound, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, CircleDashed, Command, SignalHigh, Tag, UserRound, X } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { openPicker } from '../pickers/picker-state.ts';
 import type { PickerKind } from '../pickers/picker-state.ts';
-import { clearSelection, selection } from '../tasks/targets.ts';
+import { arrangement, clearSelection, selectedIds, selection } from '../tasks/targets.ts';
 import { Button, IconButton } from '../ui/button.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
 
 export function SelectionBar() {
   const selected = useSharedValue(selection);
+  const arranged = useSharedValue(arrangement);
   if (selected.size === 0) {
     return null;
   }
   const open = (kind: PickerKind) => (event: MouseEvent<HTMLButtonElement>) =>
-    openPicker({ kind, taskIds: [...selected], anchor: event.currentTarget });
+    openPicker({ kind, taskIds: selectedIds(), anchor: event.currentTarget });
   return (
     <div
       className="appear absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-xl bg-raised p-1.5 shadow-popover"
       role="toolbar"
       aria-label="Selected issues"
     >
-      <span className="px-2 font-medium tabular-nums">{selected.size} selected</span>
+      <span className="px-2 font-medium whitespace-nowrap tabular-nums">{selected.size} selected</span>
       <Button variant="ghost" onClick={open('status')}>
         <CircleDashed size={14} /> Status
       </Button>
@@ -32,6 +33,16 @@ export function SelectionBar() {
       <Button variant="ghost" onClick={open('labels')}>
         <Tag size={14} /> Labels
       </Button>
+      {arranged && (
+        <>
+          <IconButton label="Move to top" onClick={() => arranged.move(selectedIds(), 'top')}>
+            <ArrowUpToLine size={14} />
+          </IconButton>
+          <IconButton label="Move to bottom" onClick={() => arranged.move(selectedIds(), 'bottom')}>
+            <ArrowDownToLine size={14} />
+          </IconButton>
+        </>
+      )}
       <Button onClick={open('actions')}>
         <Command size={13} /> Actions
       </Button>

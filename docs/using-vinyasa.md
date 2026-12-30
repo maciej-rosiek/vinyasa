@@ -22,6 +22,12 @@ Select issues with `X`, `Shift J`, `Shift K` or `Ctrl A`. Every shortcut for an 
 
 The arrows button at the top of an issue lets the text use the full width. A block of code has buttons to copy it and to wrap its long lines. Drag the edge of a side panel to resize it, and double-click the edge to reset it. Vinyasa remembers all of this in your browser.
 
+## Arrange issues
+
+Drag an issue up or down to change its place, in a project or in the sub-issues of an issue. Select several first to move them together: the box next to an issue selects it, and `Shift` with a click selects everything in between. The bar at the bottom and the right-click menu move the selection to the top or the bottom.
+
+A project keeps your order when it is grouped by status and in manual order. The task tracker gets the same order.
+
 ## Undo
 
 `Ctrl Z` takes back your last change, also after a delete.
@@ -61,6 +67,8 @@ You can keep reading and changing issues. Your changes wait on your computer and
 | `Enter` | Open the issue |
 | `X` | Select the issue |
 | `Shift J`, `Shift K` | Select more |
+| `Alt ↑`, `Alt ↓` | Move up or down |
+| `Alt Shift ↑`, `Alt Shift ↓` | Move to the top or the bottom |
 | `Ctrl A` | Select all |
 | `Esc` | Clear the selection, or go back |
 | `F` | Filter |

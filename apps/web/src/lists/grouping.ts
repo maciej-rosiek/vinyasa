@@ -1,7 +1,7 @@
 import type { Priority, Status, StatusKind, Task } from '@vinyasa/core';
 import type { Store } from '../replica/index.ts';
 import { byName } from '../tasks/actions.ts';
-import { KIND_ORDER, progressOf, statusOf } from '../tasks/statuses.ts';
+import { KIND_ORDER, positionIn, progressOf, statusOf } from '../tasks/statuses.ts';
 import { PRIORITY_LABEL, STATUS_KIND_LABEL } from '../ui/icons.tsx';
 import type { Display } from './display.ts';
 
@@ -117,10 +117,6 @@ function comparisonOf({ orderBy }: Display, projectId: string | null): (left: Ta
     case 'title':
       return (left, right) => left.title.localeCompare(right.title);
   }
-}
-
-function positionIn(task: Task, projectId: string | null): number {
-  return task.placements.find((placement) => placement.projectId === projectId)?.position ?? 0;
 }
 
 function rankOf(priority: Priority): number {

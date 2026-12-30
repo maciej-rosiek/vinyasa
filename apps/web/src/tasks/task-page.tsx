@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Ellipsis, MoveHorizontal, Plus } from 'lucide-r
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useFocus } from '../lists/pages.tsx';
+import { SelectionBar } from '../lists/selection-bar.tsx';
 import { Notice } from '../lists/task-screen.tsx';
 import { ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
@@ -76,7 +77,7 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
   };
 
   return (
-    <div data-opened-task="" className="flex min-h-0 flex-1 flex-col">
+    <div data-opened-task="" className="relative flex min-h-0 flex-1 flex-col">
       <ScreenHeader
         title={
           <>
@@ -114,7 +115,7 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
         </IconButton>
       </ScreenHeader>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden" data-scroll="">
-        <div className="min-w-0 flex-1 md:overflow-y-auto">
+        <div className="min-w-0 flex-1 md:overflow-y-auto" data-drag-scroll="">
           <article className={`mx-auto px-6 py-8 lg:px-10 ${isWide ? '' : 'max-w-190'}`}>
             <TaskTitle task={task} />
             <TaskDescription task={task} onFiles={upload} />
@@ -130,6 +131,7 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
         </div>
         <TaskProperties task={task} />
       </div>
+      <SelectionBar />
     </div>
   );
 }

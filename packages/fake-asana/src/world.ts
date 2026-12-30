@@ -253,6 +253,26 @@ export class World {
     this.#touch(task);
   }
 
+  setParent(userId: string, taskId: string, parentId: string, neighbor: Neighbor): void {
+    const task = this.task(taskId);
+    const parent = this.task(parentId);
+    const target = neighbor.before ?? neighbor.after;
+    if (target !== undefined && !parent.childIds.includes(target)) {
+      throw new FakeAsanaError(400, 'insert_before: The task is not a subtask of the parent');
+    }
+    if (task.parentId !== parentId) {
+      const previous = task.parentId === null ? null : this.task(task.parentId);
+      if (previous) {
+        previous.childIds = previous.childIds.filter((childId) => childId !== taskId);
+      }
+      task.parentId = parentId;
+      this.#log(userId, 'added', 'task', taskId, { gid: parentId, resource_type: 'task' }, task);
+    }
+    const others = parent.childIds.filter((childId) => childId !== taskId);
+    const index = target === undefined ? others.length : others.indexOf(target) + (neighbor.before === undefined ? 1 : 0);
+    parent.childIds = others.toSpliced(index, 0, taskId);
+  }
+
   changeTask(userId: string, taskId: string, change: (task: TaskObject) => void): void {
     const task = this.task(taskId);
     change(task);

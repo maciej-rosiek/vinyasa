@@ -103,6 +103,7 @@ export interface Task {
   dueOn: string | null;
   parentId: string | null;
   childCount: number;
+  childPosition: number | null;
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
@@ -215,6 +216,10 @@ export function positionBetween(above: number | null, below: number | null): num
     return below - POSITION_STEP;
   }
   return above === null ? topPosition() : above + POSITION_STEP;
+}
+
+export function positionAmongSiblings({ childPosition, createdAt }: Task): number {
+  return childPosition ?? Date.parse(createdAt);
 }
 
 export function topPosition(): number {

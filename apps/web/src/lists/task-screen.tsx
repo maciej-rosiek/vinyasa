@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQuery, useRecord, useReplica } from '../replica/index.ts';
 import { openComposer } from '../tasks/composer-state.ts';
 import { useActions } from '../tasks/actions.ts';
 import type { NewTask } from '../tasks/actions.ts';
+import { neighborsToward } from '../tasks/arranging.ts';
+import type { Direction } from '../tasks/arranging.ts';
+import { useArrangement } from '../tasks/use-arrangement.ts';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button } from '../ui/button.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
@@ -12,7 +15,7 @@ import { useLatest } from '../ui/use-latest.ts';
 import { DisplayMenu } from './display-menu.tsx';
 import type { Display } from './display.ts';
 import { isDefaultDisplay } from './display.ts';
-import { dropTasks } from './drop.ts';
+import { dropTasks, isArrangeable } from './drop.ts';
 import { FilterButton, FilterChips } from './filter-bar.tsx';
 import { visibleTasks } from './filtering.ts';
 import { groupTasks } from './grouping.ts';
@@ -57,13 +60,30 @@ export function TaskScreen({ source, title, extra, display, defaultDisplay, onDi
     'mod+shift+b': () => onDisplay({ layout: display.layout === 'list' ? 'board' : 'list' }),
   });
 
+  const canArrange = isArrangeable(display, projectId);
+  const arrangedIds = useMemo(() => (canArrange ? groups.flatMap(({ tasks }) => tasks.map(({ id }) => id)) : null), [canArrange, groups]);
+  useArrangement(arrangedIds, (moved, direction) => moveWithinGroups(moved, direction));
+
+  function moveWithinGroups(moved: string[], direction: Direction): void {
+    for (const { value, tasks } of groups) {
+      const ids = tasks.map(({ id }) => id);
+      const own = moved.filter((id) => ids.includes(id));
+      const neighbors = own.length === 0 ? null : neighborsToward(ids, own, direction);
+      if (neighbors && projectId !== null && value.field === 'status') {
+        actions.move(own, { projectId, statusId: value.status.id, ...neighbors });
+      }
+    }
+  }
+
   const collection: TaskCollectionProps = {
     groups,
     projectId,
     hasPriority,
     hasHeaders: display.groupBy !== 'none',
     onOpen: useLatest((id) => navigate(`/issue/${id}`)),
-    onDrop: useLatest((dragged, target) => dropTasks(actions, groups, display, projectId, dragged, target)),
+    onDrop: useLatest((dragged, target) =>
+      dropTasks(actions, groups, display, projectId, dragged, target, () => onDisplay({ groupBy: 'status', orderBy: 'manual' })),
+    ),
     onAdd: (group) => openComposer({ ...(projectId === null ? {} : { projectId }), ...defaultsOf(group) }),
   };
   const isEmpty = groups.every(({ tasks }) => tasks.length === 0);

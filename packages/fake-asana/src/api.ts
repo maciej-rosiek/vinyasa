@@ -278,6 +278,13 @@ export function asanaApi({ world, publicUrl, subscribe, userOfToken, onExchange,
         visibleTask(context, context.req.param('id')).childIds.map((gid) => taskOf(context, world.task(gid))),
       ),
     )
+    .post('/tasks/:id/setParent', async (context) => {
+      const body = await bodyOf(context, neighborBody.extend({ parent: z.string() }));
+      const task = visibleTask(context, context.req.param('id'));
+      const parent = visibleTask(context, body.parent);
+      world.setParent(context.get('user').gid, task.gid, parent.gid, { before: body.insert_before, after: body.insert_after });
+      return one(context, taskOf(context, task));
+    })
     .get('/tasks/:id/stories', (context) =>
       many(
         context,

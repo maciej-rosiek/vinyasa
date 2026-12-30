@@ -21,6 +21,10 @@ export function statusOf(task: Task, projectId: string | null = primaryProjectId
   return { id: isDone ? 'done' : 'open', name: isDone ? 'Done' : 'To do', kind: task.statusKind };
 }
 
+export function positionIn(task: Task, projectId: string | null): number {
+  return task.placements.find((placement) => placement.projectId === projectId)?.position ?? 0;
+}
+
 export function progressOf(status: Status, statuses: Status[]): number {
   const started = statuses.filter(({ kind }) => kind === 'started');
   const index = started.findIndex(({ id }) => id === status.id);

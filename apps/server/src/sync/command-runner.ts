@@ -1,4 +1,4 @@
-import { isTemporaryId, positionBetween } from '@vinyasa/core';
+import { isTemporaryId, positionAmongSiblings, positionBetween } from '@vinyasa/core';
 import type { Command, CommandEnvelope, CommandOf, CommandOutcome, RecordLine, RecordTypes, Task, TaskCommand } from '@vinyasa/core';
 import { z } from 'zod';
 import { ProviderError } from '../providers/port.ts';
@@ -36,16 +36,14 @@ export class CommandRunner {
   }
 
   async #inOrder(member: Member, envelope: CommandEnvelope): Promise<CommandOutcome> {
-    const subject = `${member.replica.id}/${subjectOf(envelope.command)}`;
-    const previous = this.#lastCommandOf.get(subject) ?? Promise.resolve();
-    const run = previous.catch(() => undefined).then(() => this.#run(member, envelope));
-    this.#lastCommandOf.set(subject, run);
+    const subjects = subjectsOf(envelope.command).map((subject) => `${member.replica.id}/${subject}`);
+    const previous = Promise.allSettled(subjects.map((subject) => this.#lastCommandOf.get(subject)));
+    const run = previous.then(() => this.#run(member, envelope));
+    subjects.forEach((subject) => this.#lastCommandOf.set(subject, run));
     try {
       return await run;
     } finally {
-      if (this.#lastCommandOf.get(subject) === run) {
-        this.#lastCommandOf.delete(subject);
-      }
+      subjects.filter((subject) => this.#lastCommandOf.get(subject) === run).forEach((subject) => this.#lastCommandOf.delete(subject));
     }
   }
 
@@ -104,6 +102,14 @@ export class CommandRunner {
           beforeId: command.beforeId === null ? null : await real(command.beforeId),
           afterId: command.afterId === null ? null : await real(command.afterId),
         };
+      case 'placeSubIssue':
+        return {
+          ...command,
+          taskId: await real(command.taskId),
+          parentId: await real(command.parentId),
+          beforeId: command.beforeId === null ? null : await real(command.beforeId),
+          afterId: command.afterId === null ? null : await real(command.afterId),
+        };
       case 'setBlockedBy':
         return { ...command, taskId: await real(command.taskId), blockerId: await real(command.blockerId) };
       case 'editComment':
@@ -150,11 +156,14 @@ export class CommandRunner {
   }
 }
 
-function subjectOf(command: Command): string {
-  if ('taskId' in command) {
-    return command.taskId;
+function subjectsOf(command: Command): string[] {
+  if (command.type === 'placeSubIssue') {
+    return [command.taskId, `order/${command.parentId}`];
   }
-  return command.type;
+  if (command.type === 'placeTask' && (command.beforeId !== null || command.afterId !== null)) {
+    return [command.taskId, `order/${command.projectId}`];
+  }
+  return ['taskId' in command ? command.taskId : command.type];
 }
 
 function temporaryIdOf(command: Command): string | null {
@@ -213,6 +222,9 @@ async function executeTaskCommand(member: Member, command: TaskCommand): Promise
       );
       return { createdId, touched: taskRecords(command.taskId) };
     }
+    case 'placeSubIssue':
+      await placeAmongSiblings(replica, command);
+      return { createdId, touched: taskRecords(command.taskId) };
     case 'addComment':
     case 'editComment':
     case 'deleteComment':
@@ -237,6 +249,19 @@ async function positionFor(
     return current.position;
   }
   return positionBetween(await positionIn(afterId), await positionIn(beforeId));
+}
+
+async function placeAmongSiblings(replica: Replica, { taskId, beforeId, afterId }: CommandOf<'placeSubIssue'>): Promise<void> {
+  await replica.change(async (draft) => {
+    const positionOf = async (id: string | null) => {
+      const sibling = id === null ? null : await draft.read('task', id);
+      return sibling ? positionAmongSiblings(sibling) : null;
+    };
+    const task = await draft.read('task', taskId);
+    if (task) {
+      await draft.put('task', { ...task, childPosition: positionBetween(await positionOf(afterId), await positionOf(beforeId)) });
+    }
+  });
 }
 
 function placementIn(task: Task | null, projectId: string | null) {

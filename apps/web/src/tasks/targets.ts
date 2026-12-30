@@ -1,4 +1,5 @@
 import { SharedValue } from '../ui/keyed-state.ts';
+import type { Direction } from './arranging.ts';
 
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -7,9 +8,29 @@ export const highlighted = new SharedValue<string | null>(null);
 export const openedTask = new SharedValue<string | null>(null);
 export const visibleTaskIds = new SharedValue<readonly string[]>([]);
 
+export interface Arrangement {
+  taskIds: readonly string[];
+  move(ids: string[], direction: Direction): void;
+}
+
+export const arrangement = new SharedValue<Arrangement | null>(null);
+
+function listedIds(): readonly string[] {
+  return openedTask.value === null ? visibleTaskIds.value : (arrangement.value?.taskIds ?? []);
+}
+
+export function selectedIds(): string[] {
+  const listed = listedIds().filter((id) => selection.value.has(id));
+  return [...new Set([...listed, ...selection.value])];
+}
+
+export function idsWithSelection(id: string): string[] {
+  return selection.value.has(id) ? selectedIds() : [id];
+}
+
 export function targetIds(): string[] {
   if (selection.value.size > 0) {
-    return [...selection.value];
+    return selectedIds();
   }
   const id = openedTask.value ?? highlighted.value;
   return id === null ? [] : [id];
@@ -28,7 +49,7 @@ export function toggleSelected(id: string): void {
 }
 
 export function selectRange(toId: string): void {
-  const ids = visibleTaskIds.value;
+  const ids = listedIds();
   const last = [...selection.value].at(-1) ?? highlighted.value ?? toId;
   const [from, to] = [ids.indexOf(last), ids.indexOf(toId)].toSorted((left, right) => left - right);
   if (from === undefined || to === undefined || from < 0) {

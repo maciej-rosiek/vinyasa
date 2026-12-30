@@ -28,6 +28,7 @@ export function snapshotOf(task: AsanaTask, layouts: ReadonlyMap<string, Project
       dueOn: task.due_on,
       parentId: task.parent,
       childCount: task.num_subtasks,
+      childPosition: null,
       createdAt: task.created_at,
       updatedAt: task.modified_at,
       completedAt: task.completed_at,

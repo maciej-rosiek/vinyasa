@@ -1,5 +1,5 @@
 import { SharedValue } from '../ui/keyed-state.ts';
-import { selection } from '../tasks/targets.ts';
+import { idsWithSelection } from '../tasks/targets.ts';
 
 const THRESHOLD_PX = 5;
 const SCROLL_ZONE_PX = 60;
@@ -45,7 +45,7 @@ export function startDrag(event: React.PointerEvent, { taskId, groupId, onDrop }
   const onMove = (move: PointerEvent) => {
     point = { x: move.clientX, y: move.clientY };
     if (!ghost && Math.hypot(point.x - origin.x, point.y - origin.y) > THRESHOLD_PX) {
-      const taskIds = selection.value.has(taskId) ? [...selection.value] : [taskId];
+      const taskIds = idsWithSelection(taskId);
       drag.set({ taskIds, fromGroupId: groupId });
       ghost = createGhost(taskId, taskIds.length);
       frame = requestAnimationFrame(step);

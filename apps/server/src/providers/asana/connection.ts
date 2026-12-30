@@ -1,4 +1,4 @@
-import { richDocument } from '@vinyasa/core';
+import { POSITION_STEP, richDocument } from '@vinyasa/core';
 import type { Activity, Attachment, Notification, NotificationKind, Task, TaskCommand, User } from '@vinyasa/core';
 import type {
   Account,
@@ -208,7 +208,10 @@ export function asanaConnection(options: ConnectionOptions): ProviderConnection 
           blockedByIds: blockedBy.map(({ gid }) => gid),
           blockingIds: blocking.map(({ gid }) => gid),
         },
-        children: await snapshotsOf(subtasks),
+        children: (await snapshotsOf(subtasks)).map(({ task, description }, index) => ({
+          task: { ...task, childPosition: (index + 1) * POSITION_STEP },
+          description,
+        })),
       };
     },
 

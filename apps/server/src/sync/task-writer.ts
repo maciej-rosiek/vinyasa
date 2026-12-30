@@ -61,7 +61,9 @@ async function writeTask(
   const hidden = (previous?.placements ?? []).filter(
     ({ projectId }) => !authority.has(projectScope(projectId)) && placements.every((placement) => placement.projectId !== projectId),
   );
-  const task: Task = { ...incoming, placements: [...placements, ...hidden] };
+  const knownChildPosition = previous?.parentId === incoming.parentId ? previous.childPosition : null;
+  const childPosition = incoming.childPosition ?? knownChildPosition ?? null;
+  const task: Task = { ...incoming, childPosition, placements: [...placements, ...hidden] };
   await setTaskScopes(draft, task.id, await scopesFor(draft, task, userId), authority);
   await draft.put('task', task);
   await draft.put('description', description);

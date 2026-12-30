@@ -1,4 +1,6 @@
 import type { Actions } from '../tasks/actions.ts';
+import { neighborsAtDrop } from '../tasks/arranging.ts';
+import { showToast } from '../ui/toasts.tsx';
 import type { Display } from './display.ts';
 import type { Drag, DropTarget } from './drag.ts';
 import type { TaskGroup } from './grouping.ts';
@@ -10,6 +12,7 @@ export function dropTasks(
   projectId: string | null,
   dragged: Drag,
   target: DropTarget,
+  onArrangeable: () => void,
 ): void {
   const group = groups.find(({ id }) => id === target.groupId);
   if (!group || (target.taskId !== null && dragged.taskIds.includes(target.taskId))) {
@@ -17,20 +20,21 @@ export function dropTasks(
   }
   const { value } = group;
   const isSameGroup = dragged.fromGroupId === group.id;
+  if (isSameGroup && target.taskId !== null && !isArrangeable(display, projectId)) {
+    explainOrder(projectId, onArrangeable);
+    return;
+  }
   if (value.field === 'status' && projectId !== null) {
-    const keepsOrder = display.orderBy !== 'manual' || target.taskId === null;
-    if (keepsOrder) {
+    if (display.orderBy !== 'manual' || target.taskId === null) {
       actions.setStatus(dragged.taskIds, projectId, value.status.id);
       return;
     }
-    const others = group.tasks.filter(({ id }) => !dragged.taskIds.includes(id));
-    const index = others.findIndex(({ id }) => id === target.taskId) + (target.edge === 'below' ? 1 : 0);
-    actions.move(dragged.taskIds, {
-      projectId,
-      statusId: value.status.id,
-      afterId: others[index - 1]?.id ?? null,
-      beforeId: others[index]?.id ?? null,
-    });
+    const { taskId, edge } = target;
+    const ids = group.tasks.map(({ id }) => id);
+    const neighbors = neighborsAtDrop(ids, dragged.taskIds, { taskId, edge });
+    if (neighbors) {
+      actions.move(dragged.taskIds, { projectId, statusId: value.status.id, ...neighbors });
+    }
     return;
   }
   if (isSameGroup) {
@@ -59,4 +63,20 @@ export function dropTasks(
     default:
       break;
   }
+}
+
+export function isArrangeable({ groupBy, orderBy }: Display, projectId: string | null): boolean {
+  return projectId !== null && groupBy === 'status' && orderBy === 'manual';
+}
+
+function explainOrder(projectId: string | null, onArrangeable: () => void): void {
+  if (projectId === null) {
+    showToast({ title: 'This list has its own order', detail: 'Open a project or an issue to arrange its issues by hand.' });
+    return;
+  }
+  showToast({
+    title: 'The display options sort this list',
+    detail: 'You can arrange issues by hand when they are grouped by status, in manual order.',
+    action: { label: 'Use the manual order', run: onArrangeable },
+  });
 }

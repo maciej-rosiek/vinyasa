@@ -26,6 +26,8 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['X', 'Select the issue'],
       ['Shift J / K', 'Select more'],
       ['Ctrl A', 'Select all'],
+      ['Alt ↑ / ↓', 'Move up or down'],
+      ['Alt Shift ↑ / ↓', 'Move to the top or the bottom'],
       ['Esc', 'Clear the selection, or go back'],
       ['F', 'Filter'],
       ['Shift F', 'Add the project to the favorites'],

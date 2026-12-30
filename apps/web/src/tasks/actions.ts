@@ -1,9 +1,11 @@
-import { EMPTY_DOCUMENT, TEMPORARY_ID_PREFIX, isClosed } from '@vinyasa/core';
+import { EMPTY_DOCUMENT, TEMPORARY_ID_PREFIX, isClosed, positionAmongSiblings } from '@vinyasa/core';
 import type { Command, CommandOf, Priority, RichNode, Status, StatusKind, Task, View } from '@vinyasa/core';
 import { createContext, useContext } from 'react';
 import type { Replica, Store } from '../replica/index.ts';
 import { showToast } from '../ui/toasts.tsx';
-import { primaryProjectId, statusOf, statusesOf } from './statuses.ts';
+import { insertionsOf, returnsOf } from './arranging.ts';
+import type { Insertion, Neighbors } from './arranging.ts';
+import { positionIn, primaryProjectId, statusOf, statusesOf } from './statuses.ts';
 
 const DELETE_DELAY_MS = 5_000;
 const UNDO_DEPTH = 50;
@@ -23,11 +25,15 @@ export interface NewTask {
   labelIds: string[];
 }
 
-export interface Destination {
+export interface Destination extends Neighbors {
   projectId: string;
   statusId: string;
-  beforeId: string | null;
-  afterId: string | null;
+}
+
+interface Placing extends Neighbors {
+  task: Task;
+  projectId: string | null;
+  statusId: string;
 }
 
 interface Step {
@@ -50,35 +56,47 @@ export class Actions {
   }
 
   setStatus(ids: readonly string[], projectId: string | null, statusId: string): void {
-    this.#run(
+    this.#place(
       this.#tasks(ids)
         .filter((task) => statusOf(task, projectId).id !== statusId)
-        .map((task) => this.#placing(task, { projectId, statusId, beforeId: null, afterId: null })),
+        .map((task) => ({ task, projectId, statusId, beforeId: null, afterId: null })),
     );
   }
 
   setStatusKind(ids: readonly string[], kind: StatusKind): void {
     const tasks = this.#tasks(ids).filter((task) => task.statusKind !== kind);
-    const steps = tasks.flatMap((task) => {
+    const placings = tasks.flatMap((task): Placing[] => {
       const projectId = primaryProjectId(task);
       const status = statusOfKind(statusesOf(this.#store, projectId), kind);
-      return status ? [this.#placing(task, { projectId, statusId: status.id, beforeId: null, afterId: null })] : [];
+      return status ? [{ task, projectId, statusId: status.id, beforeId: null, afterId: null }] : [];
     });
-    this.#run(steps);
-    if (steps.length < tasks.length) {
-      showToast({ title: `${countOf(tasks.length - steps.length)} not changed`, detail: 'The project has no status of this kind.' });
+    this.#place(placings);
+    if (placings.length < tasks.length) {
+      showToast({ title: `${countOf(tasks.length - placings.length)} not changed`, detail: 'The project has no status of this kind.' });
     }
   }
 
-  move(ids: readonly string[], { projectId, statusId, beforeId, afterId }: Destination): void {
-    let above = afterId;
-    this.#run(
-      this.#tasks(ids).map((task) => {
-        const step = this.#placing(task, { projectId, statusId, beforeId, afterId: above });
-        above = task.id;
-        return step;
-      }),
+  move(ids: readonly string[], { projectId, statusId, ...neighbors }: Destination): void {
+    this.#place(
+      insertionsOf(ids, neighbors).flatMap(({ id, beforeId, afterId }) =>
+        this.#tasks([id]).map((task) => ({ task, projectId, statusId, beforeId, afterId })),
+      ),
     );
+  }
+
+  arrangeSubIssues(parentId: string, ids: readonly string[], neighbors: Neighbors): void {
+    const placing = ({ id: taskId, beforeId, afterId }: Insertion): Command => ({
+      type: 'placeSubIssue',
+      taskId,
+      parentId,
+      beforeId,
+      afterId,
+    });
+    const siblings = this.#store
+      .childrenOf(parentId)
+      .toSorted((left, right) => positionAmongSiblings(left) - positionAmongSiblings(right))
+      .map(({ id }) => id);
+    this.#runWithUndo(insertionsOf(ids, neighbors).map(placing), returnsOf(siblings, new Set(ids)).map(placing));
   }
 
   setLabel(ids: readonly string[], labelId: string, on: boolean): void {
@@ -202,42 +220,49 @@ export class Actions {
     return ids.flatMap((id) => this.#store.get('task', id) ?? []);
   }
 
-  #placing(task: Task, { projectId, statusId, beforeId, afterId }: Omit<Destination, 'projectId'> & { projectId: string | null }): Step {
-    const taskId = task.id;
-    const previous = statusOf(task, projectId);
-    return {
-      command: { type: 'placeTask', taskId, projectId, statusId, beforeId, afterId },
-      inverse: { type: 'placeTask', taskId, projectId, statusId: previous.id, ...this.#neighborsOf(task, projectId) },
-    };
+  #place(placings: Placing[]): void {
+    const inverses = [...Map.groupBy(placings, ({ projectId }) => projectId)].flatMap(([projectId, own]) =>
+      this.#currentPlaces(
+        own.map(({ task }) => task),
+        projectId,
+      ),
+    );
+    this.#runWithUndo(placings.map(placingTask), inverses);
   }
 
-  #neighborsOf(task: Task, projectId: string | null): { beforeId: string | null; afterId: string | null } {
-    const own = task.placements.find((placement) => placement.projectId === projectId);
-    if (projectId === null || !own) {
-      return { beforeId: null, afterId: null };
-    }
-    let above: { id: string; position: number } | null = null;
-    let below: { id: string; position: number } | null = null;
-    for (const { id, placements } of this.#store.tasksIn(projectId)) {
-      const other = placements.find((placement) => placement.projectId === projectId);
-      if (id === task.id || other?.statusId !== own.statusId) {
-        continue;
+  #currentPlaces(tasks: Task[], projectId: string | null): Command[] {
+    const statusIn = (task: Task) => statusOf(task, projectId).id;
+    return [...Map.groupBy(tasks, statusIn)].flatMap(([statusId, moved]) => {
+      if (projectId === null) {
+        return moved.map((task) => placingTask({ task, projectId, statusId, beforeId: null, afterId: null }));
       }
-      if (other.position <= own.position && (above === null || other.position > above.position)) {
-        above = { id, position: other.position };
-      } else if (other.position > own.position && (below === null || other.position < below.position)) {
-        below = { id, position: other.position };
-      }
-    }
-    return { beforeId: below?.id ?? null, afterId: above?.id ?? null };
+      const siblings = this.#store
+        .tasksIn(projectId)
+        .filter((task) => statusIn(task) === statusId)
+        .toSorted((left, right) => positionIn(left, projectId) - positionIn(right, projectId));
+      const byId = new Map(moved.map((task) => [task.id, task]));
+      return returnsOf(
+        siblings.map(({ id }) => id),
+        new Set(byId.keys()),
+      ).flatMap(({ id, beforeId, afterId }) => {
+        const task = byId.get(id);
+        return task ? [placingTask({ task, projectId, statusId, beforeId, afterId })] : [];
+      });
+    });
   }
 
   #run(steps: Step[]): void {
-    if (steps.length === 0) {
+    this.#runWithUndo(
+      steps.map(({ command }) => command),
+      steps.flatMap(({ inverse }) => inverse ?? []).toReversed(),
+    );
+  }
+
+  #runWithUndo(commands: Command[], inverses: Command[]): void {
+    if (commands.length === 0) {
       return;
     }
-    this.#replica.run(steps.map(({ command }) => command));
-    const inverses = steps.flatMap(({ inverse }) => inverse ?? []).toReversed();
+    this.#replica.run(commands);
     this.#remember(() => this.#replica.run(inverses));
   }
 
@@ -289,6 +314,10 @@ export function byName(left: { name: string }, right: { name: string }): number 
 function statusOfKind(statuses: Status[], kind: StatusKind): Status | undefined {
   const isKind = (status: Status) => status.kind === kind;
   return statuses.find(isKind) ?? (kind === 'unstarted' ? statuses.find((status) => !isClosed(status.kind)) : undefined);
+}
+
+function placingTask({ task, projectId, statusId, beforeId, afterId }: Placing): Command {
+  return { type: 'placeTask', taskId: task.id, projectId, statusId, beforeId, afterId };
 }
 
 function updating(taskId: string, changes: Changes): Command {
