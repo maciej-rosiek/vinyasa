@@ -1,0 +1,258 @@
+import { isTemporaryId, positionBetween } from '@vinyasa/core';
+import type { Command, CommandEnvelope, CommandOf, CommandOutcome, RecordLine, RecordTypes, Task, TaskCommand } from '@vinyasa/core';
+import { z } from 'zod';
+import { ProviderError } from '../providers/port.ts';
+import { readRow, write } from '../storage/index.ts';
+import type { Database } from '../storage/index.ts';
+import type { Accounts } from './accounts.ts';
+import type { Member } from './member.ts';
+import type { RecordKey } from './records.ts';
+import type { Replica } from './replica.ts';
+import { userScope } from './scopes.ts';
+import { removeTasks, taskRecords, writeTasks } from './task-writer.ts';
+import { refreshTask, refreshTaskDetails } from './workspace-sync.ts';
+
+const outcomeRow = z.object({ created_id: z.string().nullable() });
+
+interface Effect {
+  createdId: string | null;
+  touched: RecordKey[];
+}
+
+export class CommandRunner {
+  readonly #database: Database;
+  readonly #accounts: Accounts;
+  readonly #reloadProject: (member: Member, projectId: string) => Promise<void>;
+  readonly #lastCommandOf = new Map<string, Promise<unknown>>();
+
+  constructor(database: Database, accounts: Accounts, reloadProject: (member: Member, projectId: string) => Promise<void>) {
+    this.#database = database;
+    this.#accounts = accounts;
+    this.#reloadProject = reloadProject;
+  }
+
+  async runAll(member: Member, envelopes: CommandEnvelope[]): Promise<CommandOutcome[]> {
+    return Promise.all(envelopes.map((envelope) => this.#inOrder(member, envelope)));
+  }
+
+  async #inOrder(member: Member, envelope: CommandEnvelope): Promise<CommandOutcome> {
+    const subject = `${member.replica.id}/${subjectOf(envelope.command)}`;
+    const previous = this.#lastCommandOf.get(subject) ?? Promise.resolve();
+    const run = previous.catch(() => undefined).then(() => this.#run(member, envelope));
+    this.#lastCommandOf.set(subject, run);
+    try {
+      return await run;
+    } finally {
+      if (this.#lastCommandOf.get(subject) === run) {
+        this.#lastCommandOf.delete(subject);
+      }
+    }
+  }
+
+  async #run(member: Member, { id, command }: CommandEnvelope): Promise<CommandOutcome> {
+    const finished = await this.#finishedCommand(member, id);
+    const actual = await this.#withRealIds(member, command);
+    if (finished) {
+      return { id, ok: true, createdId: finished.created_id, lines: await this.#linesOf(member, actual) };
+    }
+    try {
+      const { createdId, touched } = await this.#execute(member, actual);
+      await this.#remember(member, id, command, createdId);
+      return { id, ok: true, createdId, lines: await member.replica.linesFor(member.userId, touched) };
+    } catch (error) {
+      if (error instanceof ProviderError) {
+        const retry = error.failure === 'unavailable' || error.failure === 'unauthorized';
+        return { id, ok: false, message: error.message, retry };
+      }
+      console.error(error);
+      return { id, ok: false, message: 'The change could not be saved', retry: false };
+    }
+  }
+
+  async #execute(member: Member, command: Command): Promise<Effect> {
+    const { replica, connection, workspaceId } = member;
+    switch (command.type) {
+      case 'saveView':
+        return savePersonal(member, 'view', command.view);
+      case 'deleteView':
+        return deletePersonal(member, 'view', command.viewId);
+      case 'addFavorite':
+        return savePersonal(member, 'favorite', command.favorite);
+      case 'removeFavorite':
+        return deletePersonal(member, 'favorite', command.favoriteId);
+      case 'markNotifications':
+        await connection.markNotifications(workspaceId, command.notificationIds, command.read);
+        return { createdId: null, touched: await markRead(replica, command) };
+      case 'changeProjectSetting':
+        await this.#accounts.saveSetting(replica.id, command.projectId, command.key, command.value);
+        await this.#reloadProject(member, command.projectId);
+        return { createdId: null, touched: [{ kind: 'project', id: command.projectId }] };
+      default:
+        return executeTaskCommand(member, command);
+    }
+  }
+
+  async #withRealIds(member: Member, command: Command): Promise<Command> {
+    const real = async (id: string) => (isTemporaryId(id) ? ((await this.#createdFrom(member, id)) ?? id) : id);
+    switch (command.type) {
+      case 'createTask':
+        return command.parentId === null ? command : { ...command, parentId: await real(command.parentId) };
+      case 'placeTask':
+        return {
+          ...command,
+          taskId: await real(command.taskId),
+          beforeId: command.beforeId === null ? null : await real(command.beforeId),
+          afterId: command.afterId === null ? null : await real(command.afterId),
+        };
+      case 'setBlockedBy':
+        return { ...command, taskId: await real(command.taskId), blockerId: await real(command.blockerId) };
+      case 'editComment':
+      case 'deleteComment':
+        return { ...command, taskId: await real(command.taskId), commentId: await real(command.commentId) };
+      case 'saveView':
+      case 'deleteView':
+      case 'addFavorite':
+      case 'removeFavorite':
+      case 'markNotifications':
+      case 'changeProjectSetting':
+        return command;
+      default:
+        return { ...command, taskId: await real(command.taskId) };
+    }
+  }
+
+  #finishedCommand({ replica, userId }: Member, commandId: string): Promise<z.infer<typeof outcomeRow> | undefined> {
+    const sql = 'SELECT created_id FROM command_outcomes WHERE replica = ? AND user_id = ? AND command_id = ?';
+    return readRow(this.#database, outcomeRow, sql, replica.id, userId, commandId);
+  }
+
+  async #createdFrom({ replica, userId }: Member, temporaryId: string): Promise<string | null> {
+    const sql = 'SELECT created_id FROM command_outcomes WHERE replica = ? AND user_id = ? AND temporary_id = ?';
+    return (await readRow(this.#database, outcomeRow, sql, replica.id, userId, temporaryId))?.created_id ?? null;
+  }
+
+  async #remember({ replica, userId }: Member, commandId: string, command: Command, createdId: string | null): Promise<void> {
+    await write(
+      this.#database,
+      `INSERT INTO command_outcomes (replica, user_id, command_id, created_id, temporary_id, created_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (replica, user_id, command_id) DO UPDATE SET created_id = excluded.created_id`,
+      replica.id,
+      userId,
+      commandId,
+      createdId,
+      temporaryIdOf(command),
+      Date.now(),
+    );
+  }
+
+  #linesOf(member: Member, command: Command): Promise<RecordLine[]> {
+    return member.replica.linesFor(member.userId, 'taskId' in command ? taskRecords(command.taskId) : []);
+  }
+}
+
+function subjectOf(command: Command): string {
+  if ('taskId' in command) {
+    return command.taskId;
+  }
+  return command.type;
+}
+
+function temporaryIdOf(command: Command): string | null {
+  if (command.type === 'createTask') {
+    return command.taskId;
+  }
+  return command.type === 'addComment' ? command.commentId : null;
+}
+
+async function savePersonal<Kind extends 'view' | 'favorite'>(
+  { replica, userId }: Member,
+  kind: Kind,
+  record: RecordTypes[Kind],
+): Promise<Effect> {
+  await replica.change(async (draft) => {
+    await draft.setScopes(kind, record.id, new Set([userScope(userId)]));
+    await draft.put(kind, record);
+  });
+  return { createdId: null, touched: [{ kind, id: record.id }] };
+}
+
+async function deletePersonal({ replica, userId }: Member, kind: 'view' | 'favorite', id: string): Promise<Effect> {
+  await replica.change((draft) => draft.setScopes(kind, id, new Set(), new Set([userScope(userId)])));
+  return { createdId: null, touched: [{ kind, id }] };
+}
+
+async function executeTaskCommand(member: Member, command: TaskCommand): Promise<Effect> {
+  const { replica, connection, workspaceId, userId } = member;
+  const task = command.type === 'createTask' ? null : await replica.read('task', command.taskId);
+  const { createdId } = await connection.execute(workspaceId, command, task);
+  switch (command.type) {
+    case 'createTask': {
+      const taskId = createdId ?? command.taskId;
+      await refreshTask(member, taskId, false);
+      if (command.parentId !== null) {
+        await refreshTask(member, command.parentId, false);
+      }
+      return { createdId, touched: [...taskRecords(taskId), ...(command.parentId === null ? [] : taskRecords(command.parentId))] };
+    }
+    case 'deleteTask': {
+      await replica.change((draft) => removeTasks(draft, [command.taskId]));
+      if (task?.parentId) {
+        await refreshTask(member, task.parentId, false);
+      }
+      return { createdId, touched: [...taskRecords(command.taskId), ...(task?.parentId ? taskRecords(task.parentId) : [])] };
+    }
+    case 'placeTask': {
+      const position = await positionFor(replica, command);
+      const snapshot = await connection.task(command.taskId);
+      await replica.change((draft) =>
+        writeTasks(draft, [snapshot], {
+          userId,
+          position: (_taskId, placement) =>
+            placement.projectId === command.projectId && placement.statusId === command.statusId ? position : null,
+        }),
+      );
+      return { createdId, touched: taskRecords(command.taskId) };
+    }
+    case 'addComment':
+    case 'editComment':
+    case 'deleteComment':
+    case 'setBlockedBy':
+      await refreshTaskDetails(member, command.taskId, false);
+      return { createdId, touched: taskRecords(command.taskId) };
+    default:
+      await refreshTask(member, command.taskId, false);
+      return { createdId, touched: taskRecords(command.taskId) };
+  }
+}
+
+async function positionFor(
+  replica: Replica,
+  { taskId, projectId, statusId, beforeId, afterId }: CommandOf<'placeTask'>,
+): Promise<number | null> {
+  const positionIn = async (id: string | null) =>
+    id === null ? null : (placementIn(await replica.read('task', id), projectId)?.position ?? null);
+  const isReordering = beforeId !== null || afterId !== null;
+  const current = placementIn(await replica.read('task', taskId), projectId);
+  if (!isReordering && current?.statusId === statusId) {
+    return current.position;
+  }
+  return positionBetween(await positionIn(afterId), await positionIn(beforeId));
+}
+
+function placementIn(task: Task | null, projectId: string | null) {
+  return task?.placements.find((placement) => placement.projectId === projectId);
+}
+
+async function markRead(replica: Replica, { notificationIds, read }: CommandOf<'markNotifications'>): Promise<RecordKey[]> {
+  const keys = notificationIds.map((id): RecordKey => ({ kind: 'notification', id }));
+  await replica.change(async (draft) => {
+    await draft.prefetch(keys);
+    for (const id of notificationIds) {
+      const notification = await draft.read('notification', id);
+      if (notification) {
+        await draft.put('notification', { ...notification, read });
+      }
+    }
+  });
+  return keys;
+}

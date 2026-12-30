@@ -1,0 +1,52 @@
+import type { Task } from '@vinyasa/core';
+import type { Store } from '../replica/index.ts';
+import { PERSONAL_DISPLAY, PROJECT_DISPLAY } from './display.ts';
+import type { Display } from './display.ts';
+
+export type PersonalTab = 'assigned' | 'created' | 'subscribed';
+
+export type TaskSource = { kind: 'project'; projectId: string } | { kind: 'mine'; tab: PersonalTab } | { kind: 'all' };
+
+export function sourceKey(source: TaskSource): string {
+  switch (source.kind) {
+    case 'project':
+      return `project:${source.projectId}`;
+    case 'mine':
+      return `mine:${source.tab}`;
+    case 'all':
+      return 'all';
+  }
+}
+
+export function sourceFrom(key: string): TaskSource {
+  const [kind, value = ''] = key.split(':');
+  if (kind === 'project') {
+    return { kind: 'project', projectId: value };
+  }
+  if (kind === 'mine') {
+    return { kind: 'mine', tab: value === 'created' || value === 'subscribed' ? value : 'assigned' };
+  }
+  return { kind: 'all' };
+}
+
+export function tasksFrom(store: Store, source: TaskSource, userId: string): Task[] {
+  if (source.kind === 'project') {
+    return store.tasksIn(source.projectId);
+  }
+  const tasks = store.all('task');
+  if (source.kind === 'all') {
+    return tasks;
+  }
+  switch (source.tab) {
+    case 'assigned':
+      return tasks.filter(({ assigneeId }) => assigneeId === userId);
+    case 'created':
+      return tasks.filter(({ creatorId }) => creatorId === userId);
+    case 'subscribed':
+      return tasks.filter(({ subscriberIds }) => subscriberIds.includes(userId));
+  }
+}
+
+export function defaultDisplayOf(source: TaskSource): Display {
+  return source.kind === 'project' ? PROJECT_DISPLAY : PERSONAL_DISPLAY;
+}

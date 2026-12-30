@@ -1,0 +1,182 @@
+import { expect, rowOf, test } from './stack.ts';
+
+test('the keyboard moves an issue, and undo brings it back', async ({ app, stack }) => {
+  // given
+  const task = stack.taskIn('In Progress');
+  await rowOf(app, task).hover();
+
+  // when
+  await app.keyboard.press('s');
+  await app.keyboard.type('review');
+  await app.keyboard.press('Enter');
+
+  // then
+  await expect(rowOf(app, task).getByRole('button', { name: 'Status: In Review' })).toBeVisible();
+  await expect.poll(() => stack.sectionOf(task)).toBe('In Review');
+  await app.keyboard.press('Control+z');
+  await expect(rowOf(app, task).getByRole('button', { name: 'Status: In Progress' })).toBeVisible();
+  await expect.poll(() => stack.sectionOf(task)).toBe('In Progress');
+});
+
+test('a new issue opens at once and arrives in Asana', async ({ app, stack }) => {
+  // given
+  await app.keyboard.press('c');
+  const dialog = app.getByRole('dialog', { name: 'New issue' });
+
+  // when
+  await dialog.getByLabel('Title').fill('Teach the map to fold');
+  await dialog.getByRole('textbox', { name: 'Description' }).click();
+  await app.keyboard.type('It must fit in a pocket');
+  await dialog.getByRole('button', { name: 'Create issue' }).click();
+  await app.getByRole('button', { name: 'Open issue' }).click();
+
+  // then
+  await expect(app.getByRole('textbox', { name: 'Title' })).toHaveValue('Teach the map to fold');
+  const created = () => [...stack.world.tasks.values()].find(({ name }) => name === 'Teach the map to fold');
+  await expect.poll(created).toMatchObject({ htmlNotes: '<body>It must fit in a pocket</body>', projectIds: [stack.project.gid] });
+  await expect(app).toHaveURL(`${stack.url}/issue/${created()?.gid}`);
+});
+
+test('a change of a colleague in Asana appears without a reload', async ({ app, stack }) => {
+  // given
+  const task = stack.taskIn('Todo');
+  const [, colleague] = [...stack.world.users.keys()];
+  await rowOf(app, task).scrollIntoViewIfNeeded();
+
+  // when
+  stack.world.updateTask(colleague ?? '', task.gid, { name: 'Renamed by a colleague' });
+
+  // then
+  await expect(rowOf(app, task)).toContainText('Renamed by a colleague');
+});
+
+test('a card dragged to another column changes the section in Asana', async ({ app, stack }) => {
+  // given
+  const task = stack.taskIn('In Progress');
+  await app.keyboard.press('Control+Shift+B');
+  const card = app.locator(`article[data-task-id="${task.gid}"]`);
+
+  // when
+  await card.hover();
+  await app.mouse.down();
+  await app.getByRole('region', { name: 'Todo' }).hover({ position: { x: 160, y: 200 } });
+  await app.mouse.up();
+
+  // then
+  await expect(app.getByRole('region', { name: 'Todo' }).locator(`article[data-task-id="${task.gid}"]`)).toBeVisible();
+  await expect.poll(() => stack.sectionOf(task)).toBe('Todo');
+});
+
+test('a description and a comment with a mention arrive in Asana', async ({ app, stack }) => {
+  // given
+  const task = stack.taskIn('In Progress');
+  stack.world.updateTask(task.createdById, task.gid, { htmlNotes: '<body>First line</body>' });
+  await rowOf(app, task).locator('[data-title]').click();
+  const description = app.getByRole('textbox', { name: 'Description' });
+  await expect(description).toContainText('First line');
+
+  // when
+  await description.click();
+  await app.keyboard.press('Control+End');
+  await app.keyboard.type(' and **more**');
+  await app.getByRole('textbox', { name: 'Leave a comment' }).click();
+  await app.keyboard.type('Look at this, @priya');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Control+Enter');
+
+  // then
+  await expect.poll(() => stack.world.task(task.gid).htmlNotes).toBe('<body>First line and <strong>more</strong></body>');
+  const priya = [...stack.world.users.values()].find(({ name }) => name === 'Priya Natarajan');
+  const comments = () =>
+    [...stack.world.stories.values()]
+      .filter(({ taskId, type }) => taskId === task.gid && type === 'comment')
+      .map(({ htmlText }) => htmlText);
+  await expect.poll(comments).toContainEqual(expect.stringMatching(new RegExp(`Look at this, <a [^>]*data-asana-gid="${priya?.gid}"`)));
+});
+
+test('changes made offline stay visible and arrive when the connection is back', async ({ app, stack, context }) => {
+  // given
+  const task = stack.taskIn('In Progress');
+  await context.setOffline(true);
+  await rowOf(app, task).hover();
+
+  // when
+  await app.keyboard.press('p');
+  await app.keyboard.type('low');
+  await app.keyboard.press('Enter');
+
+  // then
+  await expect(rowOf(app, task).getByRole('button', { name: 'Priority: Low' })).toBeVisible();
+  await context.setOffline(false);
+  const lowOption = [...stack.world.fields.values()].find(({ name }) => name === 'Priority')?.options.find(({ name }) => name === 'Low');
+  await expect.poll(() => Object.values(stack.world.task(task.gid).fieldValues)).toContain(lowOption?.gid);
+});
+
+test('a filter can be saved as a view', async ({ app }) => {
+  // given
+  await app.keyboard.press('f');
+  await app.keyboard.type('label');
+  await app.keyboard.press('Enter');
+  await app.keyboard.type('bug');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+
+  // when
+  await app.getByRole('button', { name: 'Save as view' }).click();
+  await app.getByRole('textbox', { name: 'Name of the view' }).fill('Bugs of the web app');
+  await app.keyboard.press('Enter');
+
+  // then
+  await app.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Bugs of the web app' }).click();
+  await expect(app.getByRole('heading', { name: 'Bugs of the web app' })).toBeVisible();
+  await expect(app.getByRole('row').first()).toContainText('Bug');
+});
+
+test('a project found in the browser can be kept in the sidebar', async ({ app, stack }) => {
+  // given
+  const sidebar = app.getByRole('navigation', { name: 'Main' });
+  const [me = ''] = stack.world.users.keys();
+  const foreign = [...stack.world.projects.values()].find(({ ownerId, memberIds }) => ownerId !== me && !memberIds.includes(me));
+  const name = foreign?.name ?? '';
+  await expect(sidebar.getByRole('link', { name })).toBeHidden();
+  await sidebar.getByRole('link', { name: 'Projects' }).click();
+
+  // when
+  await app.getByRole('textbox', { name: 'Search projects' }).fill(name);
+  await app.keyboard.press('Enter');
+  await app.getByRole('button', { name: 'Add to favorites' }).click();
+
+  // then
+  await expect(sidebar.getByRole('region', { name: 'Favorites' }).getByRole('link', { name })).toBeVisible();
+  await app.reload();
+  await expect(sidebar.getByRole('region', { name: 'Favorites' }).getByRole('link', { name })).toBeVisible();
+});
+
+test.describe('with a slow Asana', () => {
+  test.use({ asanaLatencyMs: 800 });
+
+  test('the screen does not wait for Asana', async ({ app, stack }) => {
+    // given
+    const task = stack.taskIn('In Progress');
+    await rowOf(app, task).hover();
+    await app.keyboard.press('s');
+    const option = app.getByRole('option', { name: 'In Review' });
+    await option.waitFor();
+
+    // when
+    const painted = await option.evaluate((element, taskId) => {
+      const start = performance.now();
+      const status = `[data-task-id="${taskId}"] [aria-label="Status: In Review"]`;
+      return new Promise<number>((resolve) => {
+        const check = () => (document.querySelector(status) ? resolve(performance.now() - start) : requestAnimationFrame(check));
+        element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        check();
+      });
+    }, task.gid);
+
+    // then
+    expect(painted).toBeLessThan(150);
+    expect(stack.sectionOf(task)).toBe('In Progress');
+    await expect.poll(() => stack.sectionOf(task)).toBe('In Review');
+  });
+});

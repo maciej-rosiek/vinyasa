@@ -1,0 +1,83 @@
+import { serve } from '@hono/node-server';
+import { Server } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { createApp, memberFor } from './api/app.ts';
+import { serveLive } from './api/live.ts';
+import { createAuth } from './auth/index.ts';
+import type { Config } from './config/index.ts';
+import { asanaProvider } from './providers/asana/index.ts';
+import type { Provider } from './providers/port.ts';
+import { encryptionKeyIn, openDatabase, secretBox } from './storage/index.ts';
+import { Accounts, DEFAULT_PACE, SyncEngine } from './sync/index.ts';
+import type { SyncPace } from './sync/index.ts';
+
+export { readConfig } from './config/index.ts';
+export type { Config } from './config/index.ts';
+export type { SyncPace } from './sync/index.ts';
+
+const WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
+
+export interface RunningServer {
+  port: number;
+  close(): Promise<void>;
+}
+
+export async function startServer(config: Config, pace: Partial<SyncPace> = {}): Promise<RunningServer> {
+  const database = await openDatabase(config.databaseUrl);
+  const secrets = secretBox(config.secret ?? encryptionKeyIn(config.dataDirectory));
+  const accounts = new Accounts(database, secrets, providersOf(config));
+  const auth = createAuth(config, database);
+  const engine = new SyncEngine({
+    database,
+    accounts,
+    webhookBaseUrl: config.webhooks ? `${config.origin}/api/hooks` : null,
+    pace: { ...DEFAULT_PACE, ...pace },
+  });
+  const app = createApp({ config, auth, accounts, engine, webRoot: WEB_ROOT });
+
+  const { server, port } = await listen(app.fetch, config);
+  const live = serveLive(server, {
+    engine,
+    ownOrigin: config.origin,
+    memberFor: (token) => memberFor({ auth, accounts, engine }, token),
+  });
+  engine.start();
+
+  return {
+    port,
+    async close() {
+      live.close();
+      server.closeAllConnections();
+      await new Promise<void>((closed) => server.close(() => closed()));
+      await engine.stop();
+      await database.close();
+    },
+  };
+}
+
+function providersOf(config: Config): ReadonlyMap<string, Provider> {
+  const providers = [
+    asanaProvider({
+      url: config.asana.url,
+      client: config.asana.client,
+      acceptsTokens: config.asana.tokens,
+      completedHistoryDays: config.asana.completedHistoryDays,
+    }),
+  ];
+  return new Map(providers.map((provider) => [provider.id, provider]));
+}
+
+function listen(
+  fetch: (request: Request) => Response | Promise<Response>,
+  { address: hostname, port }: Config,
+): Promise<{ server: Server; port: number }> {
+  return new Promise((resolve, reject) => {
+    const server = serve({ fetch, hostname, port }, (address) => {
+      if (server instanceof Server) {
+        resolve({ server, port: address.port });
+      } else {
+        reject(new Error('the server does not speak HTTP/1.1'));
+      }
+    });
+  });
+}

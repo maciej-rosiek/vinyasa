@@ -1,0 +1,94 @@
+import { useEffect } from 'react';
+import { Redirect, Route, Switch, useLocation } from 'wouter';
+import { InboxPage } from '../inbox/inbox-page.tsx';
+import { AllIssuesPage, MyIssuesPage, ProjectPage, ViewPage } from '../lists/pages.tsx';
+import { Notice } from '../lists/task-screen.tsx';
+import { anchorOfTask, openPicker } from '../pickers/picker-state.ts';
+import type { PickerKind } from '../pickers/picker-state.ts';
+import { TaskPickerHost } from '../pickers/task-picker.tsx';
+import { ProjectsPage } from '../projects/projects-page.tsx';
+import { useReplica } from '../replica/index.ts';
+import { preloadEditor } from '../rich-text/index.tsx';
+import { useActions } from '../tasks/actions.ts';
+import { openComposer } from '../tasks/composer-state.ts';
+import { ComposerHost } from '../tasks/composer.tsx';
+import { clearSelection, openedTask, targetIds } from '../tasks/targets.ts';
+import { TaskPage } from '../tasks/task-page.tsx';
+import { useShortcuts } from '../ui/shortcuts.ts';
+import { CommandMenuHost, commandMenuIsOpen } from './command-menu.tsx';
+import { HelpHost, helpIsOpen } from './help.tsx';
+import { sidebarIsOpen } from './screen-header.tsx';
+import { Sidebar } from './sidebar.tsx';
+
+export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> }) {
+  useGlobalShortcuts();
+  useEffect(preloadEditor, []);
+  return (
+    <div className="flex h-full">
+      <Sidebar onSessionChanged={onSessionChanged} />
+      <main className="m-2 ml-0 flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-panel max-md:ml-2">
+        <Switch>
+          <Route path="/inbox/:id?">{({ id }) => <InboxPage notificationId={id ?? null} />}</Route>
+          <Route path="/my-issues/:tab?">
+            {({ tab }) => <MyIssuesPage tab={tab === 'created' || tab === 'subscribed' ? tab : 'assigned'} />}
+          </Route>
+          <Route path="/all">{() => <AllIssuesPage />}</Route>
+          <Route path="/projects/:tab?">{({ tab }) => <ProjectsPage tab={tab === 'mine' || tab === 'favorites' ? tab : 'all'} />}</Route>
+          <Route path="/project/:id">{({ id }) => <ProjectPage key={id} projectId={id} />}</Route>
+          <Route path="/view/:id">{({ id }) => <ViewPage viewId={id} />}</Route>
+          <Route path="/issue/:id">{({ id }) => <TaskPage taskId={id} />}</Route>
+          <Route path="/">{() => <Redirect to="/my-issues" replace />}</Route>
+          <Route>{() => <Notice message="There is nothing here." />}</Route>
+        </Switch>
+      </main>
+      <TaskPickerHost />
+      <ComposerHost />
+      <CommandMenuHost />
+      <HelpHost />
+    </div>
+  );
+}
+
+function useGlobalShortcuts(): void {
+  const actions = useActions();
+  const { session } = useReplica();
+  const [path, navigate] = useLocation();
+  const pick = (kind: PickerKind) => () => {
+    const taskIds = targetIds();
+    openPicker({ kind, taskIds, anchor: anchorOfTask(taskIds.length > 1 ? undefined : taskIds[0], kind) });
+  };
+  useShortcuts({
+    c: () => openComposer(path.startsWith('/project/') ? { projectId: path.split('/')[2] ?? null } : {}),
+    s: pick('status'),
+    p: pick('priority'),
+    a: pick('assignee'),
+    l: pick('labels'),
+    'shift+p': pick('project'),
+    'shift+d': pick('dueOn'),
+    'shift+e': pick('estimate'),
+    i: () => actions.update(targetIds(), { assigneeId: session.userId }),
+    delete: () => remove(),
+    'mod+backspace': () => remove(),
+    'mod+k': () => {
+      commandMenuIsOpen.set(true);
+    },
+    '/': () => commandMenuIsOpen.set(true),
+    '?': () => helpIsOpen.set(true),
+    'mod+b': () => sidebarIsOpen.set(!sidebarIsOpen.value),
+    '[': () => sidebarIsOpen.set(!sidebarIsOpen.value),
+    'mod+z': () => actions.undo(),
+    'g i': () => navigate('/inbox'),
+    'g m': () => navigate('/my-issues'),
+    'g p': () => navigate('/projects'),
+    'g a': () => navigate('/all'),
+  });
+
+  function remove(): void {
+    const ids = targetIds();
+    actions.delete(ids);
+    clearSelection();
+    if (openedTask.value !== null && ids.includes(openedTask.value)) {
+      history.back();
+    }
+  }
+}

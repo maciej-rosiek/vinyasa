@@ -1,0 +1,51 @@
+import { useEffect } from 'react';
+import { useShortcuts } from '../ui/shortcuts.ts';
+import { clearSelection, highlighted, selection, toggleSelected, visibleTaskIds } from '../tasks/targets.ts';
+
+export function useListKeys(taskIds: readonly string[], { onOpen, reveal }: { onOpen(id: string): void; reveal(id: string): void }): void {
+  useEffect(() => {
+    visibleTaskIds.set(taskIds);
+  }, [taskIds]);
+
+  useEffect(() => {
+    if (highlighted.value !== null) {
+      reveal(highlighted.value);
+    }
+    return clearSelection;
+  }, []);
+
+  function move(step: number, isExtending: boolean): void {
+    const current = highlighted.value === null ? -1 : taskIds.indexOf(highlighted.value);
+    const next = taskIds[current < 0 ? 0 : Math.min(taskIds.length - 1, Math.max(0, current + step))];
+    if (next === undefined) {
+      return;
+    }
+    if (isExtending) {
+      const ids = [highlighted.value, next].filter((id) => id !== null);
+      selection.set(new Set([...selection.value, ...ids]));
+    }
+    highlighted.set(next);
+    reveal(next);
+  }
+
+  const onHighlighted = (act: (id: string) => void) => () => {
+    if (highlighted.value !== null) {
+      act(highlighted.value);
+    }
+  };
+
+  useShortcuts({
+    arrowdown: () => move(1, false),
+    arrowup: () => move(-1, false),
+    j: () => move(1, false),
+    k: () => move(-1, false),
+    'shift+arrowdown': () => move(1, true),
+    'shift+arrowup': () => move(-1, true),
+    'shift+j': () => move(1, true),
+    'shift+k': () => move(-1, true),
+    x: onHighlighted(toggleSelected),
+    enter: onHighlighted(onOpen),
+    'mod+a': () => selection.set(new Set(taskIds)),
+    ...(taskIds.length > 0 ? { escape: clearSelection } : {}),
+  });
+}

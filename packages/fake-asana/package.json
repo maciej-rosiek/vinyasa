@@ -1,0 +1,16 @@
+{
+  "name": "@vinyasa/fake-asana",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An in-memory server that speaks the part of the Asana API that Vinyasa uses, for the demo and the tests",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.2.0",
+    "hono": "5.0.7",
+    "zod": "4.6.7"
+  }
+}

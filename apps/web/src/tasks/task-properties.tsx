@@ -1,0 +1,146 @@
+import type { Task } from '@vinyasa/core';
+import { CalendarDays, CalendarRange, Gauge, Plus } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { LabelChip } from '../lists/task-parts.tsx';
+import { ProjectMark } from '../pickers/options.tsx';
+import { openPicker } from '../pickers/picker-state.ts';
+import type { PickerKind } from '../pickers/picker-state.ts';
+import { useQuery, useRecord } from '../replica/index.ts';
+import { Avatar } from '../ui/avatar.tsx';
+import { dayLabel, dueState } from '../ui/dates.ts';
+import { PRIORITY_LABEL, PriorityIcon, StatusIcon } from '../ui/icons.tsx';
+import { CustomProperties } from './custom-properties.tsx';
+import { Relations } from './relations.tsx';
+import { primaryProjectId, progressOf, statusOf } from './statuses.ts';
+
+export function TaskProperties({ task }: { task: Task }) {
+  const projectId = primaryProjectId(task);
+  const project = useRecord('project', projectId);
+  const assignee = useRecord('user', task.assigneeId);
+  const labels = useQuery(['label'], (store) => task.labelIds.flatMap((id) => store.get('label', id) ?? []), [task.labelIds]);
+  const projects = useQuery(
+    ['project'],
+    (store) => task.placements.flatMap((placement) => store.get('project', placement.projectId) ?? []),
+    [task.placements],
+  );
+  const status = statusOf(task, projectId);
+  const isLate = task.dueOn !== null && task.completedAt === null && dueState(task.dueOn) === 'overdue';
+  return (
+    <aside
+      aria-label="Properties"
+      className="flex w-full shrink-0 flex-col gap-5 border-line px-4 py-6 max-md:order-first max-md:border-b md:w-68 md:overflow-y-auto md:border-l"
+    >
+      <Group title="Properties">
+        <PropertyButton
+          kind="status"
+          task={task}
+          projectId={projectId}
+          label="Status"
+          icon={<StatusIcon kind={status.kind} progress={progressOf(status, project?.statuses ?? [])} />}
+        >
+          {status.name}
+        </PropertyButton>
+        {(project === undefined || project.priorities.length > 0) && (
+          <PropertyButton
+            kind="priority"
+            task={task}
+            label="Priority"
+            icon={<PriorityIcon priority={task.priority} />}
+            isEmpty={task.priority === 0}
+          >
+            {task.priority === 0 ? 'Set priority' : PRIORITY_LABEL[task.priority]}
+          </PropertyButton>
+        )}
+        <PropertyButton kind="assignee" task={task} label="Assignee" icon={<Avatar user={assignee} />} isEmpty={!assignee}>
+          {assignee?.name ?? 'Assign'}
+        </PropertyButton>
+        {project?.hasEstimate === true && (
+          <PropertyButton kind="estimate" task={task} label="Estimate" icon={<Gauge size={15} />} isEmpty={task.estimate === null}>
+            {task.estimate === null ? 'Set estimate' : `${task.estimate} points`}
+          </PropertyButton>
+        )}
+        <PropertyButton
+          kind="dueOn"
+          task={task}
+          label="Due date"
+          icon={<CalendarDays size={15} className={isLate ? 'text-danger' : ''} />}
+          isEmpty={task.dueOn === null}
+        >
+          {task.dueOn === null ? 'Set due date' : `Due ${dayLabel(task.dueOn)}`}
+        </PropertyButton>
+        {task.dueOn !== null && (
+          <PropertyButton kind="startOn" task={task} label="Start date" icon={<CalendarRange size={15} />} isEmpty={task.startOn === null}>
+            {task.startOn === null ? 'Set start date' : `Starts ${dayLabel(task.startOn)}`}
+          </PropertyButton>
+        )}
+      </Group>
+      <Group title="Labels">
+        <div className="flex flex-wrap items-center gap-1.5 px-2">
+          {labels.map((label) => (
+            <LabelChip key={label.id} label={label} />
+          ))}
+          <AddButton kind="labels" task={task} label="Add label" />
+        </div>
+      </Group>
+      <Group title="Projects">
+        {projects.map(({ id, name, color }) => (
+          <div key={id} className="flex h-7 items-center gap-2 px-2">
+            <ProjectMark color={color} />
+            <span className="truncate">{name}</span>
+          </div>
+        ))}
+        <div className="px-2">
+          <AddButton kind="project" task={task} label="Add to project" />
+        </div>
+      </Group>
+      <CustomProperties task={task} />
+      <Relations task={task} />
+    </aside>
+  );
+}
+
+export function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-0.5">
+      <h3 className="mb-1 px-2 text-mini font-medium text-ink-faint">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function PropertyButton(props: {
+  kind: PickerKind;
+  task: Task;
+  projectId?: string | null;
+  label: string;
+  icon: ReactNode;
+  isEmpty?: boolean;
+  children: ReactNode;
+}) {
+  const { kind, task, projectId, label, icon, isEmpty = false, children } = props;
+  return (
+    <button
+      type="button"
+      data-picker={kind}
+      aria-label={label}
+      onClick={(event) => openPicker({ kind, taskIds: [task.id], anchor: event.currentTarget, projectId })}
+      className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-active ${isEmpty ? 'text-ink-faint' : ''}`}
+    >
+      <span className="flex w-4.5 shrink-0 justify-center">{icon}</span>
+      <span className="truncate">{children}</span>
+    </button>
+  );
+}
+
+function AddButton({ kind, task, label }: { kind: PickerKind; task: Task; label: string }) {
+  return (
+    <button
+      type="button"
+      data-picker={kind}
+      onClick={(event) => openPicker({ kind, taskIds: [task.id], anchor: event.currentTarget })}
+      className="inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-mini text-ink-faint hover:bg-active hover:text-ink"
+    >
+      <Plus size={13} /> {label}
+    </button>
+  );
+}

@@ -1,0 +1,52 @@
+# Architecture
+
+```
+browser                          server                         provider
+memory + IndexedDB   <-- pull    database mirror  <-- sync      Asana
+optimistic outbox    commands -> command runner   writes ->
+                     <-- poke    WebSocket        <-- webhooks
+```
+
+## The web app
+
+- `apps/web/src/replica/` holds a copy of every record that the person may see. The screens read only this copy.
+- A change is a **command** (`packages/core/src/commands.ts`). The store shows its result at once, on top of the last known state, and keeps it in an outbox in IndexedDB.
+- The answer of the server replaces the guess. A refused command disappears, and the person gets the reason.
+- Several tabs share one database. One tab, chosen with Web Locks, writes to it.
+- Lists are virtual. A row subscribes only to its own record.
+
+## The server
+
+- `sync/` mirrors the provider into a database. Every record has a revision. A client asks for everything after its last revision and gets only the difference.
+- `storage/` is the port to the database, with SQLite and Postgres behind it. The SQL is the same for both.
+- Every change of the mirror goes through `Replica.change`. It takes the next revision first, which locks the replica, so changes happen one after the other and a client never misses one. The `Draft` collects the writes and saves them in batches at the end.
+- The WebSocket only says that something changed. The data always comes through the pull, so a lost message loses nothing.
+- Webhooks only make the server look earlier. The event cursor of each project decides what changed.
+- The project that somebody looks at is synced before all others.
+
+### Who sees what
+
+A record belongs to **scopes**: the workspace, a project or a person. A person has grants for scopes. A pull returns the records in the granted scopes, and hides placements in projects that the person cannot see. A sync with the account of one person can only remove a record from scopes that this person can see.
+
+Every read and write uses the token of the person. Tokens are encrypted in the database.
+
+### Who you are
+
+`auth/` answers who the person is (OpenID Connect, GitHub, a link by mail). The connection to a provider is separate, so the way to sign in and the task system can change independently.
+
+## Add a provider
+
+The rest of the server knows a task system only through `apps/server/src/providers/port.ts`.
+
+1. Create `apps/server/src/providers/<name>/` and implement `Provider`: how to connect an account, and a `ProviderConnection` that reads snapshots, reads changes since a cursor and executes commands.
+2. Translate its workflow to `Status`, its fields to `Property`, and its text format to `RichNode`. When a text cannot be translated without loss, mark the description as not editable.
+3. Throw `ProviderError` with the failure (`unauthorized`, `notFound`, `rejected`, `unavailable`). The engine retries, takes back or signs out.
+4. Add it to `providersOf` in `apps/server/src/index.ts`, and its settings to `config/`.
+
+The web app needs no change. It shows the name of the provider that the session reports.
+
+## The simulated Asana
+
+`packages/fake-asana` is a stateful Asana: tasks, sections, fields, events, webhooks with signatures, OAuth. The demo and all tests use it, so the real HTTP client and sync code run in them.
+
+`contract/` keeps it honest. It checks every request that Vinyasa makes and every answer of the simulation against the official OpenAPI description of Asana.

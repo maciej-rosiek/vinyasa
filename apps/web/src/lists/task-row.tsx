@@ -1,0 +1,158 @@
+import type { Task } from '@vinyasa/core';
+import { Check, ChevronRight } from 'lucide-react';
+import { memo } from 'react';
+import type { MouseEvent } from 'react';
+import { useRecord, useReplica } from '../replica/index.ts';
+import { openPicker } from '../pickers/picker-state.ts';
+import { highlighted, selectRange, selection, toggleSelected } from '../tasks/targets.ts';
+import { shortDate } from '../ui/dates.ts';
+import { useShared } from '../ui/keyed-state.ts';
+import { drag, dropTarget, startDrag } from './drag.ts';
+import type { DragStart } from './drag.ts';
+import { TaskAssignee, TaskDueDate, TaskLabels, TaskPriority, TaskProject, TaskStatus } from './task-parts.tsx';
+
+export const ROW_HEIGHT = 44;
+
+export interface TaskItemProps {
+  task: Task;
+  groupId: string;
+  projectId: string | null;
+  hasPriority: boolean;
+  onOpen(taskId: string): void;
+  onDrop: DragStart['onDrop'];
+}
+
+export const TaskRow = memo(function TaskRow({ task, groupId, projectId, hasPriority, onOpen, onDrop }: TaskItemProps) {
+  const { id } = task;
+  const { isHighlighted, isSelected, isDragged, edge } = useTaskItem(id, groupId);
+  const parent = useRecord('task', task.parentId);
+  const replica = useReplica();
+
+  return (
+    <div
+      {...taskItemHandlers(id, onOpen)}
+      onPointerDown={(event) => startDrag(event, { taskId: id, groupId, onDrop })}
+      onPointerEnter={() => {
+        if (drag.value === null) {
+          highlighted.set(id);
+          void replica.prepareTask(id);
+        }
+      }}
+      data-task-id={id}
+      data-group-id={groupId}
+      data-highlighted={isHighlighted ? '' : undefined}
+      role="row"
+      aria-selected={isSelected}
+      style={{ height: ROW_HEIGHT }}
+      className={`group relative flex items-center gap-2 border-b border-line/60 pr-5 pl-2 select-none ${isSelected ? 'bg-selected' : isHighlighted ? 'bg-hover' : ''} ${isDragged ? 'opacity-40' : ''}`}
+    >
+      {edge !== null && <span className={`absolute inset-x-0 z-10 h-0.5 bg-accent ${edge === 'above' ? '-top-px' : '-bottom-px'}`} />}
+      <SelectBox id={id} isSelected={isSelected} />
+      {hasPriority && <TaskPriority task={task} />}
+      {task.key !== null && <span className="min-w-17 shrink-0 max-md:hidden text-ink-faint tabular-nums">{task.key}</span>}
+      <TaskStatus task={task} projectId={projectId} />
+      <span data-title className="min-w-0 truncate font-medium">
+        {task.title}
+      </span>
+      {parent && (
+        <span className="flex min-w-0 shrink items-center gap-0.5 truncate text-ink-faint">
+          <ChevronRight size={12} className="shrink-0" />
+          <span className="truncate">{parent.title}</span>
+        </span>
+      )}
+      {task.childCount > 0 && <SubtaskCount count={task.childCount} />}
+      <span className="flex-1" />
+      <span className="hidden shrink-0 items-center gap-1.5 lg:flex">
+        <TaskLabels task={task} />
+        {projectId === null && <TaskProject task={task} />}
+        <TaskDueDate task={task} />
+        {task.estimate !== null && <Estimate points={task.estimate} />}
+      </span>
+      <TaskAssignee task={task} />
+      <span className="w-12 shrink-0 text-right max-md:hidden text-mini text-ink-faint">{shortDate(new Date(task.createdAt))}</span>
+    </div>
+  );
+});
+
+export function useTaskItem(id: string, groupId: string) {
+  return {
+    isHighlighted: useShared(highlighted, (current) => current === id),
+    isSelected: useShared(selection, (current) => current.has(id)),
+    isDragged: useShared(drag, (current) => current?.taskIds.includes(id) === true),
+    edge: useShared(dropTarget, (current) => (current?.taskId === id && current.groupId === groupId ? current.edge : null)),
+  };
+}
+
+export function taskItemHandlers(id: string, onOpen: (taskId: string) => void) {
+  return {
+    onClick(event: MouseEvent) {
+      if (event.metaKey || event.ctrlKey) {
+        window.open(`/issue/${id}`, '_blank');
+      } else if (event.shiftKey) {
+        selectRange(id);
+      } else {
+        onOpen(id);
+      }
+    },
+    onContextMenu(event: MouseEvent) {
+      event.preventDefault();
+      const { clientX: x, clientY: y } = event;
+      const taskIds = selection.value.has(id) ? [...selection.value] : [id];
+      openPicker({ kind: 'actions', taskIds, anchor: { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) } });
+    },
+  };
+}
+
+function SelectBox({ id, isSelected }: { id: string; isSelected: boolean }) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      role="checkbox"
+      aria-checked={isSelected}
+      aria-label="Select"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (event.shiftKey) {
+          selectRange(id);
+        } else {
+          toggleSelected(id);
+        }
+      }}
+      className={`flex size-6 shrink-0 items-center justify-center ${isSelected ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`}
+    >
+      <span
+        className={`flex size-3.5 items-center justify-center rounded-[4px] border ${isSelected ? 'border-accent bg-accent text-white' : 'border-ink-faint'}`}
+      >
+        {isSelected && <Check size={10} strokeWidth={3} />}
+      </span>
+    </button>
+  );
+}
+
+export function SubtaskCount({ count }: { count: number }) {
+  return (
+    <span
+      title={`${count} sub-issues`}
+      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-line-strong px-1.5 text-micro text-ink-muted"
+    >
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
+        <path d="M2 1v5.5A1.5 1.5 0 0 0 3.5 8H5" />
+        <circle cx="7.5" cy="8" r="1.5" />
+      </svg>
+      {count}
+    </span>
+  );
+}
+
+export function Estimate({ points }: { points: number }) {
+  return (
+    <span
+      title={`${points} points`}
+      className="inline-flex h-5.5 shrink-0 items-center rounded-full border border-line-strong px-2 text-mini text-ink-muted tabular-nums"
+    >
+      {points}
+    </span>
+  );
+}
