@@ -1,18 +1,20 @@
 # AGENTS.md
 
-Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Node 22.18+, a pnpm workspace: the server in `apps/server/` (Hono, SQLite or Postgres), the web app in `apps/web/` (React), the shared types in `packages/core/`, a simulated Asana in `packages/fake-asana/`. Node runs the `.ts` files directly.
+Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun 1.5+, a Bun workspace: the server in `apps/server/` (Hono, SQLite or Postgres), the web app in `apps/web/` (React), the shared types in `packages/core/`, a simulated Asana in `packages/fake-asana/`. Bun runs the `.ts` files directly.
 
 ## Commands
 
 | Command | Use |
 | --- | --- |
-| `pnpm demo` | The app against the simulated Asana, on port 4800 |
-| `pnpm dev` | The same with hot reload, on port 4810. With a `.env` it uses the real settings |
-| `pnpm verify` | Type check, lint, tests, build. It must pass |
-| `pnpm test:browser` | Browser tests. Once before: `pnpm exec playwright install --only-shell chromium` |
-| `TEST_POSTGRES=postgres://... pnpm test` | The server tests against Postgres. Each test makes its own database and drops it |
-| `pnpm test:contract` | Checks requests and the simulation against the OpenAPI description of Asana. Needs the network |
-| `npx vp fmt` | Format |
+| `bun run demo` | The app against the simulated Asana, on port 4800 |
+| `bun run dev` | The same with hot reload, on port 4810. With a `.env` it uses the real settings |
+| `bun run verify` | Type check, lint, tests, build. It must pass |
+| `bun run test:browser` | Browser tests. Once before: `bunx playwright install --only-shell chromium` |
+| `TEST_POSTGRES=postgres://... bun run test` | The server tests against Postgres. Each test makes its own database and drops it |
+| `bun run test:contract` | Checks requests and the simulation against the OpenAPI description of Asana. Needs the network |
+| `bunx vp fmt` | Format |
+
+`bun run test` runs the tests, with Vitest. `bun test` and `bun build` are other tools of Bun, do not use them here.
 
 ## Code rules
 
@@ -32,7 +34,7 @@ Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Nod
 
 ## Delivery
 
-Finished work that passes `pnpm verify` and `pnpm test:browser` goes straight to `main`.
+Finished work that passes `bun run verify` and `bun run test:browser` goes straight to `main`.
 
 ## Docs
 

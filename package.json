@@ -4,19 +4,23 @@
   "private": true,
   "description": "A fast, keyboard-first client for your task tracker with two-way sync",
   "license": "MIT",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "type": "module",
   "scripts": {
-    "demo": "pnpm build && node scripts/demo.ts",
-    "dev": "node scripts/dev.ts",
-    "start": "node apps/server/src/main.ts",
+    "demo": "bun run build && bun scripts/demo.ts",
+    "dev": "bun scripts/dev.ts",
+    "start": "bun apps/server/src/main.ts",
     "build": "vp build apps/web",
     "check": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/fake-asana && tsc --noEmit -p apps/server && tsc --noEmit -p apps/web && tsc --noEmit -p contract && tsc --noEmit -p e2e",
     "lint": "vp lint",
     "fmt": "vp fmt",
     "test": "vp test run",
-    "test:browser": "pnpm build && playwright test -c e2e",
+    "test:browser": "bun run build && playwright test -c e2e",
     "test:contract": "vp -C contract test run",
-    "verify": "pnpm check && pnpm lint && pnpm test && pnpm build",
+    "verify": "bun run check && bun run lint && bun run test && bun run build",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
@@ -31,6 +35,7 @@
     "yaml": "2.9.1"
   },
   "engines": {
-    "node": ">=22.18.0"
-  }
+    "bun": ">=1.5.0"
+  },
+  "packageManager": "bun@1.5.0"
 }

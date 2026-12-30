@@ -1,16 +1,15 @@
-FROM node:24-slim AS build
+FROM oven/bun:1.5.0-slim AS build
 WORKDIR /app
-RUN npm install --global pnpm@10.34.7
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm build && rm -rf node_modules apps/*/node_modules packages/*/node_modules
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter @vinyasa/server...
+RUN bun install --frozen-lockfile && bun run build && rm -rf node_modules apps/*/node_modules packages/*/node_modules
+RUN bun install --frozen-lockfile --production --ignore-scripts --filter @vinyasa/server
 
-FROM node:24-slim
+FROM oven/bun:1.5.0-slim
 WORKDIR /app
 ENV NODE_ENV=production ADDRESS=0.0.0.0 DATA=/data
-COPY --from=build --chown=node:node /app /app
-RUN mkdir /data && chown node:node /data
-USER node
+COPY --from=build --chown=bun:bun /app /app
+RUN mkdir /data && chown bun:bun /data
+USER bun
 VOLUME /data
 EXPOSE 4800
-CMD ["node", "apps/server/src/main.ts"]
+CMD ["bun", "apps/server/src/main.ts"]

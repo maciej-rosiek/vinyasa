@@ -31,13 +31,13 @@ Your organization keeps its task tracker as the place where the work lives. Viny
 
 ## Try it
 
-You need [Node](https://nodejs.org) 22.18 or newer and [pnpm](https://pnpm.io). You do not need an account.
+You need [Bun](https://bun.com) 1.5 or newer. You do not need an account.
 
 ```sh
 git clone https://github.com/vinyasa-org/vinyasa.git
 cd vinyasa
-pnpm install
-pnpm demo
+bun install
+bun run demo
 ```
 
 Open <http://localhost:4800> and choose "Open the demo workspace". It has 2,000 made-up issues, and made-up colleagues who change things while you watch.

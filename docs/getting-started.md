@@ -1,17 +1,17 @@
 # Getting started
 
-You need [Node](https://nodejs.org) 22.18 or newer and [pnpm](https://pnpm.io).
+You need [Bun](https://bun.com) 1.5 or newer.
 
 ```sh
 git clone https://github.com/vinyasa-org/vinyasa.git
 cd vinyasa
-pnpm install
+bun install
 ```
 
 ## The demo
 
 ```sh
-pnpm demo
+bun run demo
 ```
 
 Open <http://localhost:4800> and choose "Open the demo workspace".
@@ -33,8 +33,8 @@ Some things to try:
 3. Build the app and start the server:
 
 ```sh
-pnpm build
-pnpm start
+bun run build
+bun run start
 ```
 
 Open <http://localhost:4800> and sign in. The first load takes a while in a large workspace. After that, only changes are loaded.
