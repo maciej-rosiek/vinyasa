@@ -1,0 +1,76 @@
+# Using Vinyasa
+
+## Find something
+
+`Ctrl K` opens the command menu. Type a part of a title or a key such as `WEB-42` to open an issue, the name of a project to go there, or what you want to do.
+
+## Lists and boards
+
+**My issues**, **All issues** and every project show their issues as a list or as a board. `Ctrl Shift B` switches between them.
+
+- **Display options** choose how issues are grouped and sorted, and which completed issues you see.
+- **Filter** (`F`) narrows the list by status, assignee, priority, label, project, creator or due date.
+- **Save as view** appears once a filter is set. It keeps the filters and the display under a name in the sidebar. Views are yours, others do not see them.
+
+Drag an issue to another group to change it. On a board grouped by status, that changes the status.
+
+## Change many issues at once
+
+Select issues with `X`, `Shift J`, `Shift K` or `Ctrl A`. Every shortcut for an issue then changes all of them. A right click shows the same actions as a menu.
+
+## Undo
+
+`Ctrl Z` takes back your last change, also after a delete.
+
+## Projects
+
+The sidebar has the projects that you own or are a member of, and your favorites. The **Projects** page has all the others. Find them by name, team or lead, and star one to keep it in the sidebar.
+
+The settings of a project choose which of its fields hold the status, the priority and the estimate. They apply to everybody.
+
+## Inbox
+
+The inbox tells you what happened on your issues. Open a notification to see the issue next to it.
+
+## Without a connection
+
+You can keep reading and changing issues. Your changes wait on your computer and are sent when you are back. If the task tracker refuses one, Vinyasa takes it back and tells you why.
+
+## Shortcuts
+
+`?` shows them in the app. On a Mac, use `Cmd` in place of `Ctrl`.
+
+| Anywhere | |
+| --- | --- |
+| `Ctrl K` | Search and commands |
+| `C` | New issue |
+| `G` then `I` | Inbox |
+| `G` then `M` | My issues |
+| `G` then `P` | Projects |
+| `G` then `A` | All issues |
+| `[` | Show or hide the sidebar |
+| `Ctrl Z` | Undo |
+
+| In a list | |
+| --- | --- |
+| `J`, `K` | Move down and up |
+| `Enter` | Open the issue |
+| `X` | Select the issue |
+| `Shift J`, `Shift K` | Select more |
+| `Ctrl A` | Select all |
+| `Esc` | Clear the selection, or go back |
+| `F` | Filter |
+| `Shift F` | Add the project to the favorites |
+| `Ctrl Shift B` | Switch between list and board |
+
+| On an issue | |
+| --- | --- |
+| `S` | Status |
+| `P` | Priority |
+| `A` | Assignee |
+| `I` | Assign to me |
+| `L` | Labels |
+| `Shift P` | Projects |
+| `Shift D` | Due date |
+| `Shift E` | Estimate |
+| `Delete` | Delete |

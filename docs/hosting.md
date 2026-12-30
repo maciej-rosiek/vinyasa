@@ -1,0 +1,55 @@
+# Run it for your organization
+
+Vinyasa is one server with one database. You need a machine with Docker, and an address with HTTPS.
+
+## 1. Settings
+
+Copy `.env.example` to `.env` and set `ORIGIN` to the address that people open, for example `https://vinyasa.example.com`.
+
+## 2. Task tracker
+
+Connect it as its page describes: [Asana](providers/asana.md).
+
+## 3. Sign-in
+
+Choose how people sign in. Several ways can be on at once.
+
+- [Okta, Auth0 and other OpenID Connect issuers](configuration.md#okta-auth0-and-other-openid-connect-issuers)
+- [Google and GitHub](configuration.md#google-and-github)
+- [A link by mail](configuration.md#a-link-by-mail)
+- The task tracker itself
+
+`SIGNUP_ALLOW` limits [who may sign in](configuration.md#who-may-sign-in), for example to the addresses of your company. Everybody then connects their own account in the task tracker, and sees only what that account may see.
+
+## 4. Start
+
+```sh
+docker build -t vinyasa .
+docker run -d --name vinyasa --restart unless-stopped --env-file .env -p 4800:4800 -v vinyasa:/data vinyasa
+```
+
+Put a reverse proxy with HTTPS in front of port 4800. It must pass WebSockets, or people see the changes of others late.
+
+## Database
+
+The data is in one SQLite file in the volume `vinyasa`. That is right for most teams. To use Postgres, set `DATABASE_URL` and `SECRET`, see [Database](configuration.md#database).
+
+## Backup
+
+The issues live in your task tracker. Only Vinyasa has the saved views, the favorites, the project settings and the connections of the people. Stop the server and copy the whole volume, or back up the Postgres database together with `SECRET`. Without the key, everybody has to connect their account again.
+
+## Update
+
+```sh
+git pull
+docker build -t vinyasa .
+docker rm -f vinyasa
+```
+
+Then start it again as above. The data stays in the volume.
+
+## Limits
+
+- Run one server. Two may overlap for a moment during an update with Postgres, but not for longer: the people on one do not see the changes of the other at once.
+- Completed issues older than 90 days are not loaded. The search still finds them. `COMPLETED_HISTORY_DAYS` changes the number.
+- Each task tracker has limits of its own: [Asana](providers/asana.md#limits).

@@ -1,67 +1,68 @@
-# Vinyasa
+<p align="center">
+  <img src="apps/web/public/icon.svg" width="72" height="72" alt="" />
+</p>
 
-A fast, keyboard-first client for the task tracker that you already have. Your organization keeps its tracker as the place where the work lives, and gets a calm, dense issue tracker on top of it. Every change goes both ways.
+<h1 align="center">Vinyasa</h1>
+
+<p align="center">
+  A fast, keyboard-first client for the task tracker that you already have.
+</p>
+
+<p align="center">
+  <a href="https://vinyasa-org.github.io">Homepage</a> ·
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="docs/getting-started.md">Try the demo</a>
+</p>
+
+Your organization keeps its task tracker as the place where the work lives. Vinyasa puts a calm, quick app on top of it. What you change here shows up there, and the other way around, so nobody has to switch.
 
 > [!NOTE]
-> Early version. Most of its tests run against a simulated tracker. Try it on a test workspace first.
+> This is an early version. Try it on a test workspace first.
 
-## Try it in a minute
+## What you get
 
-You need Node 22.18 or newer and pnpm. No account anywhere.
+- **No waiting.** Lists, filters and search answer at once, and so does every change that you make.
+- **Lists and boards.** Group, sort and filter them, drag issues around, change many at once, and save the views that you use often.
+- **The keyboard for everything.** `Ctrl K` finds any issue or command, `Ctrl Z` takes a change back, `?` shows all shortcuts.
+- **Only your projects.** The sidebar has the projects that you work in and your favorites. The others are one search away.
+- **An inbox** for what happened on your issues.
+- **Your own account.** Everybody acts as themselves, so names, permissions and private projects stay as they are.
+- **Bad connections are fine.** Keep working offline. Your changes are sent when you are back.
+
+## Try it
+
+You need [Node](https://nodejs.org) 22.18 or newer and [pnpm](https://pnpm.io). You do not need an account.
 
 ```sh
+git clone https://github.com/vinyasa-org/vinyasa.git
+cd vinyasa
 pnpm install
 pnpm demo
 ```
 
-Open <http://localhost:4800> and choose "Open the demo workspace". It has 2,000 issues and simulated colleagues who change things while you watch.
+Open <http://localhost:4800> and choose "Open the demo workspace". It has 2,000 made-up issues, and made-up colleagues who change things while you watch.
 
-## What it does
+## Which task trackers work
 
-- **Lists and boards** with grouping, ordering, filters, saved views, drag and drop and bulk changes
-- **Issues** with a rich text editor, mentions, sub-issues, relations, comments, files and custom fields
-- **Inbox, My issues** and a command menu that searches everything
-- **Your projects**: the sidebar has the projects that you own, are a member of or starred. The Projects page finds all the others by name, team or lead
-- **A shortcut for everything**: press `?` to see them, `Ctrl K` for commands, `Ctrl Z` to undo
-- **Works through bad connections**: changes show at once, wait while you are offline, and arrive later
-- **Your own identity**: everybody acts with their own account in the tracker, so authors, permissions and private projects stay right
-
-## Why it is fast
-
-The browser holds a copy of the issues, in memory and in IndexedDB. Every screen, filter and search reads that copy, so nothing waits for the network. A change shows at once and is sent in the background. If the tracker refuses it, it is taken back with a message. See [docs/architecture.md](docs/architecture.md).
-
-## Run it for your organization
-
-1. Copy `.env.example` to `.env` and set `ORIGIN` to the address that people open.
-2. Connect your task tracker, as described on the page of its [provider](#task-tracker-providers).
-3. Choose how people sign in: Okta, Auth0 or any OpenID Connect issuer, Google, GitHub, a link by mail, or the task tracker itself. Several can be on at once.
-4. Start it behind a reverse proxy with HTTPS that passes WebSockets:
-
-```sh
-docker build -t vinyasa .
-docker run -d --env-file .env -p 4800:4800 -v vinyasa:/data vinyasa
-```
-
-The data is in SQLite in the volume. To use Postgres, set `DATABASE_URL` and `SECRET`.
-
-Every setting: [docs/configuration.md](docs/configuration.md).
-
-## Task tracker providers
-
-The task tracker is a provider behind one interface. The sync engine, the API and the web app do not know which one it is.
-
-| Provider | State |
+| Task tracker | |
 | --- | --- |
-| [Asana](docs/providers/asana.md) | Works, with two-way sync, webhooks and OAuth |
-| Jira and others | Not there yet. [How to add a provider](docs/architecture.md#add-a-provider) |
+| Asana | Works. [Set it up](docs/providers/asana.md) |
+| Jira and others | Not there yet. [Add one](docs/architecture.md#add-a-provider) |
 
-## Known limits
+## Documentation
 
-- One server process. Two may overlap during a deployment with Postgres, but a second one does not tell the browsers of the first about changes.
-- Completed tasks older than 90 days are not loaded (`COMPLETED_HISTORY_DAYS`). The search still finds them.
+| Page | What is in it |
+| --- | --- |
+| [Getting started](docs/getting-started.md) | The demo, and your own workspace on your computer |
+| [Using Vinyasa](docs/using-vinyasa.md) | Lists, views, projects, the inbox and all shortcuts |
+| [Run it for your organization](docs/hosting.md) | A server for everybody, sign-in, updates, backups, limits |
+| [Settings](docs/configuration.md) | Every setting |
+| [How it works](docs/architecture.md) | For people who want to change the code |
 
-## Development
+## Contributing
 
-[AGENTS.md](AGENTS.md) has the commands and the rules, for people and for agents.
+[AGENTS.md](AGENTS.md) has the commands and the rules, for people and for coding agents.
 
-MIT license. Vinyasa is an independent project. It is not affiliated with the task trackers that it connects to.
+## License
+
+[MIT](LICENSE). Vinyasa is an independent project. It is not affiliated with the task trackers that it connects to.
