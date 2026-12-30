@@ -20,18 +20,24 @@ export interface FilterBarProps {
   filter: Filter;
   context: ListContext;
   hiddenClosed: number;
+  isSearching: boolean;
   onAdd(adding: AddingFilter): void;
   onChange(change: Partial<Display>): void;
 }
 
-export function FilterBar({ filter, context, hiddenClosed, onAdd, onChange }: FilterBarProps) {
+export function FilterBar({ filter, context, hiddenClosed, isSearching, onAdd, onChange }: FilterBarProps) {
   const { match, rules } = filter;
-  if (rules.length === 0) {
-    return null;
-  }
   const change = (filters: Filter) => onChange({ filters });
   const joined = (level: Match) => <Joiner match={level} onToggle={() => change({ match: otherMatch(match), rules })} />;
   const replace = (index: number, rule: Rule) => change(replacedRule(filter, index, rule));
+  const hidden = hiddenClosed > 0 && (
+    <Button variant="ghost" className="ml-auto h-6 px-2 font-normal" onClick={() => onChange({ closed: 'all' })}>
+      {hiddenClosed} completed hidden <span className="font-medium text-ink">Show</span>
+    </Button>
+  );
+  if (rules.length === 0) {
+    return isSearching && hidden ? <div className="flex shrink-0 border-b border-line px-4 py-1 text-mini">{hidden}</div> : null;
+  }
   return (
     <div
       role="group"
@@ -68,11 +74,7 @@ export function FilterBar({ filter, context, hiddenClosed, onAdd, onChange }: Fi
       <Button variant="ghost" className="h-6 px-2" onClick={() => change(NO_FILTER)}>
         Clear
       </Button>
-      {hiddenClosed > 0 && (
-        <Button variant="ghost" className="ml-auto h-6 px-2 font-normal" onClick={() => onChange({ closed: 'all' })}>
-          {hiddenClosed} completed hidden <span className="font-medium text-ink">Show</span>
-        </Button>
-      )}
+      {hidden}
     </div>
   );
 }

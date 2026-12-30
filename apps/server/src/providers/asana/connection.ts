@@ -77,6 +77,14 @@ export function asanaConnection(options: ConnectionOptions): ProviderConnection 
     return tasks.map((task) => snapshotOf(task, layouts));
   }
 
+  async function subIssuesOf(taskId: string): Promise<TaskSnapshot[]> {
+    const snapshots = await snapshotsOf(await rest.list(`/tasks/${taskId}/subtasks`, TASK_FIELDS, taskSchema));
+    return snapshots.map(({ task, description }, index) => ({
+      task: { ...task, childPosition: (index + 1) * POSITION_STEP },
+      description,
+    }));
+  }
+
   function completedSince(): string {
     return new Date(Date.now() - options.completedHistoryDays * DAY_MS).toISOString();
   }
@@ -180,9 +188,9 @@ export function asanaConnection(options: ConnectionOptions): ProviderConnection 
     },
 
     async taskDetails(taskId): Promise<TaskDetails> {
-      const [stories, subtasks, attachments, blockedBy, blocking] = await Promise.all([
+      const [stories, children, attachments, blockedBy, blocking] = await Promise.all([
         rest.list(`/tasks/${taskId}/stories`, STORY_FIELDS, storySchema),
-        rest.list(`/tasks/${taskId}/subtasks`, TASK_FIELDS, taskSchema),
+        subIssuesOf(taskId),
         rest.list('/attachments', ATTACHMENT_FIELDS, attachmentSchema, { parent: taskId }),
         rest.list(`/tasks/${taskId}/dependencies`, ['gid'], referenceSchema).catch(emptyWithoutPlan),
         rest.list(`/tasks/${taskId}/dependents`, ['gid'], referenceSchema).catch(emptyWithoutPlan),
@@ -208,12 +216,11 @@ export function asanaConnection(options: ConnectionOptions): ProviderConnection 
           blockedByIds: blockedBy.map(({ gid }) => gid),
           blockingIds: blocking.map(({ gid }) => gid),
         },
-        children: (await snapshotsOf(subtasks)).map(({ task, description }, index) => ({
-          task: { ...task, childPosition: (index + 1) * POSITION_STEP },
-          description,
-        })),
+        children,
       };
     },
+
+    subIssues: subIssuesOf,
 
     async assignedTasks(workspaceId) {
       const query = { assignee: 'me', workspace: workspaceId, completed_since: completedSince() };

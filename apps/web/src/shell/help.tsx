@@ -30,6 +30,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Alt ↑ / ↓', 'Move up or down'],
       ['Alt Shift ↑ / ↓', 'Move to the top or the bottom'],
       ['Esc', 'Clear the selection, or go back'],
+      ['Ctrl F', 'Search in the list'],
       ['F', 'Filter'],
       ['Shift V', 'Display options'],
       ['Shift F', 'Add the project to the favorites'],

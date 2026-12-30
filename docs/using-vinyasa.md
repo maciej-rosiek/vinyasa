@@ -14,11 +14,19 @@
 
 `Ctrl Z` also takes back a change of the filters or the display.
 
+When you come back from an issue or reload the page, a list is as you left it: the same place, the same open sub-issues and closed groups, and the same search.
+
 ### Sub-issues
 
 An issue with sub-issues has an arrow in front of it, in lists and tables. Click it, or press `→` and `←`, to show and hide them right there. A sub-issue works like every other row: open it, change it, select it, or drag it to another place among its siblings.
 
 The display options have **Expand all sub-issues**, and a choice between sub-issues under their parent, as separate issues, or hidden. A sub-issue whose parent is not in the same group keeps its own row. When you filter, an open sub-issue that does not match is pale.
+
+### Search in a list
+
+`Ctrl F` searches the list that is open. It looks at everything a row can show: the title, the ID, the status, the priority, the person, the labels, the project, the due date and the fields of the project. With several words, all of them must match: `high alex`. It does not look at descriptions and comments.
+
+Sub-issues are found too, below their parent, which is pale when it does not match itself. The first search in a list loads the sub-issues that nobody opened yet, which can take a few seconds. `Enter` goes to the first result, and `Esc` ends the search.
 
 ### Filters
 
@@ -119,6 +127,7 @@ You can keep reading and changing issues. Your changes wait on your computer and
 | `Alt Shift ↑`, `Alt Shift ↓` | Move to the top or the bottom |
 | `Ctrl A` | Select all |
 | `Esc` | Clear the selection, or go back |
+| `Ctrl F` | Search in the list |
 | `F` | Filter |
 | `Shift V` | Display options |
 | `Shift F` | Add the project to the favorites |

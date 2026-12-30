@@ -12,6 +12,8 @@ export type PullLine = RecordLine | CursorLine;
 
 export const pullRequestSchema = z.object({ cursor: z.number().int().min(0) });
 
+export const subIssuesRequestSchema = z.object({ taskIds: z.array(z.string().min(1).max(100)).min(1).max(50) });
+
 export const commandRequestSchema = z.object({
   commands: z
     .array(z.object({ id: z.string().min(1).max(100), command: commandSchema }))

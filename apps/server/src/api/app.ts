@@ -1,5 +1,5 @@
 import { serveStatic } from '@hono/node-server/serve-static';
-import { commandRequestSchema, pullRequestSchema } from '@vinyasa/core';
+import { commandRequestSchema, pullRequestSchema, subIssuesRequestSchema } from '@vinyasa/core';
 import { Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { getCookie } from 'hono/cookie';
@@ -78,6 +78,10 @@ export function createApp(options: AppOptions): Hono {
     .post('/commands', async (context) => {
       const { commands } = commandRequestSchema.parse(await context.req.json());
       return context.json(await engine.run(context.get('member'), commands));
+    })
+    .post('/tasks/sub-issues', async (context) => {
+      const { taskIds } = subIssuesRequestSchema.parse(await context.req.json());
+      return context.json(await engine.loadSubIssues(context.get('member'), taskIds));
     })
     .post('/tasks/:id/open', async (context) => {
       return context.json(await engine.openTask(context.get('member'), context.req.param('id')));

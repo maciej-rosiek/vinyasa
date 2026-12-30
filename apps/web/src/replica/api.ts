@@ -70,6 +70,10 @@ export const api = {
     return (await request(`/tasks/${taskId}/open`, { method: 'POST' })).json();
   },
 
+  async loadSubIssues(taskIds: string[]): Promise<RecordLine[]> {
+    return (await post('/tasks/sub-issues', { taskIds })).json();
+  },
+
   async upload(taskId: string, file: File): Promise<RecordLine[]> {
     const form = new FormData();
     form.set('file', file);

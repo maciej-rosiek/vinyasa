@@ -1,10 +1,9 @@
 import type { Task } from '@vinyasa/core';
 import { ChevronRight } from 'lucide-react';
 import { useEffect } from 'react';
-import type { MouseEvent } from 'react';
 import { useReplica } from '../replica/index.ts';
 import { SubtaskCount } from './task-parts.tsx';
-import { markLoaded, toggleTree } from './trees.ts';
+import { markLoaded } from './trees.ts';
 import type { Branch } from './trees.ts';
 
 const INDENT_PX = 22;
@@ -15,9 +14,10 @@ export interface TreePlace {
   isLoading: boolean;
   hasToggles: boolean;
   isDimmed: boolean;
+  onToggle(taskId: string): void;
 }
 
-export function TreeToggle({ task, depth, branch, isLoading, hasToggles }: Omit<TreePlace, 'isDimmed'> & { task: Task }) {
+export function TreeToggle({ task, depth, branch, isLoading, hasToggles, onToggle }: Omit<TreePlace, 'isDimmed'> & { task: Task }) {
   const replica = useReplica();
   useEffect(() => {
     if (isLoading) {
@@ -40,7 +40,10 @@ export function TreeToggle({ task, depth, branch, isLoading, hasToggles }: Omit<
           aria-label={branch === 'expanded' ? 'Hide the sub-issues' : 'Show the sub-issues'}
           title={branch === 'expanded' ? 'Hide the sub-issues' : 'Show the sub-issues'}
           onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => toggle(event, task.id)}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggle(task.id);
+          }}
           className="flex size-5 items-center justify-center rounded text-ink-faint hover:bg-active hover:text-ink"
         >
           <ChevronRight
@@ -53,7 +56,7 @@ export function TreeToggle({ task, depth, branch, isLoading, hasToggles }: Omit<
   );
 }
 
-export function TreeCount({ task, branch }: { task: Task; branch: Branch | null }) {
+export function TreeCount({ task, branch, onToggle }: { task: Task } & Pick<TreePlace, 'branch' | 'onToggle'>) {
   if (task.childCount === 0) {
     return null;
   }
@@ -65,15 +68,13 @@ export function TreeCount({ task, branch }: { task: Task; branch: Branch | null 
       tabIndex={-1}
       aria-label={`${task.childCount} sub-issues`}
       onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => toggle(event, task.id)}
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggle(task.id);
+      }}
       className="flex shrink-0 rounded-full hover:bg-active"
     >
       <SubtaskCount count={task.childCount} />
     </button>
   );
-}
-
-function toggle(event: MouseEvent, taskId: string): void {
-  event.stopPropagation();
-  toggleTree(taskId);
 }

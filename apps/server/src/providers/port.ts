@@ -77,6 +77,7 @@ export interface ProviderConnection {
   taskOrder(projectId: string, statusId: string): Promise<string[] | null>;
   task(taskId: string): Promise<TaskSnapshot>;
   taskDetails(taskId: string): Promise<TaskDetails>;
+  subIssues(taskId: string): Promise<TaskSnapshot[]>;
   assignedTasks(workspaceId: string): Promise<TaskSnapshot[]>;
   notifications(workspaceId: string): Promise<Notification[]>;
   markNotifications(workspaceId: string, notificationIds: string[], read: boolean): Promise<void>;

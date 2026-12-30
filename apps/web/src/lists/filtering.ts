@@ -16,7 +16,7 @@ const LATEST_DAY = '9999-12-31';
 
 export interface VisibleTasks {
   tasks: Task[];
-  hiddenClosed: number;
+  hiddenClosed: Task[];
 }
 
 export function visibleTasks(tasks: Task[], display: Display, context: ListContext): VisibleTasks {
@@ -31,8 +31,7 @@ export function visibleTasks(tasks: Task[], display: Display, context: ListConte
     return (display.closed === 'none' || !isRecent) && !isWanted(task);
   };
   const found = tasks.filter((task) => (display.subIssues !== 'hidden' || task.parentId === null) && passes(task));
-  const visible = found.filter((task) => !isHidden(task));
-  return { tasks: visible, hiddenClosed: found.length - visible.length };
+  return { tasks: found.filter((task) => !isHidden(task)), hiddenClosed: found.filter(isHidden) };
 }
 
 export function fieldKind(field: FilterField, { properties }: Pick<ListContext, 'properties'>): FieldKind {

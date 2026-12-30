@@ -240,6 +240,53 @@ test('the way back from an issue leads to the same place in the list and on the 
   await expect.poll(places).toEqual(cards);
 });
 
+test('the search of a list finds fields and sub-issues that nobody opened yet, and a reload keeps the list as it was', async ({
+  app,
+  stack,
+}) => {
+  // given
+  const [parentId = ''] = stack.project.sections
+    .flatMap(({ taskIds }) => taskIds)
+    .filter((id) => !stack.world.task(id).completed && stack.world.task(id).childIds.length > 1);
+  const parent = stack.world.task(parentId);
+  const [childId = '', otherId = ''] = parent.childIds;
+  stack.world.updateTask(parent.createdById, childId, { name: 'Polish the brass compass' });
+  const child = stack.world.task(childId);
+  const [colleague] = [...stack.world.users.values()].slice(-1);
+  const assigned = stack.taskIn('Todo');
+  stack.world.updateTask(parent.createdById, assigned.gid, { name: 'Paint the lighthouse', assigneeId: colleague?.gid ?? null });
+  await expect(rowOf(app, assigned)).toContainText('Paint the lighthouse');
+
+  // when
+  await app.keyboard.press('Control+f');
+  await app.keyboard.type('compass brass');
+
+  // then
+  await expect(rowOf(app, child)).toBeVisible();
+  await expect(rowOf(app, parent)).toBeVisible();
+  await expect(rowOf(app, stack.world.task(otherId))).toBeHidden();
+  await app.getByRole('textbox', { name: 'Search this list' }).fill(`lighthouse ${colleague?.name}`);
+  await expect(rowOf(app, assigned)).toBeVisible();
+  await expect(rowOf(app, child)).toBeHidden();
+
+  // when
+  await app.keyboard.press('Escape');
+  const list = app.getByRole('grid', { name: 'Issues' });
+  await expect(async () => {
+    await list.evaluate((area) => area.scrollBy({ top: 237 }));
+    await expect(rowOf(app, parent)).toBeVisible({ timeout: 100 });
+  }).toPass();
+  await rowOf(app, parent).getByRole('button', { name: 'Show the sub-issues' }).click();
+  await list.evaluate((area) => area.scrollBy({ top: 137 }));
+  await expect(rowOf(app, child)).toBeVisible();
+  const before = await rowOf(app, child).boundingBox();
+  await app.reload();
+
+  // then
+  await expect(rowOf(app, child)).toBeVisible();
+  await expect.poll(async () => (await rowOf(app, child).boundingBox())?.y).toBe(before?.y);
+});
+
 test('the project picker suggests the project of the parent issue, and finds the others by name', async ({ app, stack }) => {
   // given
   const parent = stack.taskIn('In Progress');

@@ -1,6 +1,7 @@
 import { ListFilter } from 'lucide-react';
+import type { Task } from '@vinyasa/core';
 import type { ReactNode } from 'react';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQuery, useRecord, useReplica } from '../replica/index.ts';
 import { openComposer } from '../tasks/composer-state.ts';
@@ -28,6 +29,8 @@ import { groupTasks } from './grouping.ts';
 import type { TaskGroup } from './grouping.ts';
 import { propertiesIn } from './properties.ts';
 import type { ListContext } from './properties.ts';
+import { searchTasks } from './list-search.ts';
+import { SearchField, useListQuery } from './search-field.tsx';
 import { SelectionBar } from './selection-bar.tsx';
 import { shownFieldsOf } from './shown-fields.ts';
 import { tasksFrom } from './source.ts';
@@ -35,6 +38,7 @@ import type { TaskSource } from './source.ts';
 import { TaskBoard } from './task-board.tsx';
 import { TaskList } from './task-list.tsx';
 import type { TaskCollectionProps } from './task-list.tsx';
+import { useSubIssues } from './use-sub-issues.ts';
 
 const TASK_KINDS = ['task', 'project', 'user', 'label'] as const;
 
@@ -63,20 +67,27 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
     (store): ListContext => ({ projectId, userId: session.userId, properties: propertiesIn(store, projectId) }),
     [projectId, session.userId],
   );
-  const { groups, total, hiddenClosed, hasKeys } = useQuery(
+  const [query, setQuery] = useListQuery();
+  const wanted = useDeferredValue(query.trim());
+  const { groups, listed, total, hiddenClosed, hasKeys, found } = useQuery(
     TASK_KINDS,
     (store) => {
       const all = tasksFrom(store, source, session.userId);
-      const { tasks, hiddenClosed: hidden } = visibleTasks(all, display, context);
+      const visible = visibleTasks(all, display, context);
+      const search = (tasks: Task[]) => (wanted === '' ? { tasks, found: null } : searchTasks(tasks, wanted, display, context, store));
+      const result = search(visible.tasks);
       return {
-        groups: groupTasks(tasks, display, context, store),
+        groups: groupTasks(result.tasks, display, context, store),
+        listed: visible.tasks,
         total: all.length,
-        hiddenClosed: hidden,
-        hasKeys: tasks.some(({ key }) => key !== null),
+        hiddenClosed: search(visible.hiddenClosed).tasks.length,
+        hasKeys: visible.tasks.some(({ key }) => key !== null),
+        found: result.found,
       };
     },
-    [source, display, context],
+    [source, display, context, wanted],
   );
+  const { isLoading: isLoadingSubIssues } = useSubIssues(listed, query !== '' && display.subIssues !== 'hidden');
   const hasPriority = project === undefined || project.priorities.length > 0;
   const columns = useMemo(() => columnsOf(display, projectId, hasPriority), [display.columns, projectId, hasPriority]);
 
@@ -126,6 +137,7 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
     projectId,
     fields,
     hasHeaders: display.groupBy !== 'none',
+    found,
     onOpen: useLatest((id) => navigate(`/issue/${id}`)),
     onDrop: useLatest((dragged, target) =>
       dropTasks(actions, groups, display, projectId, dragged, target, () =>
@@ -141,6 +153,7 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
     <>
       <ScreenHeader title={title} url={project?.url}>
         {extra}
+        <SearchField query={query} isLoading={isLoadingSubIssues} onChange={setQuery} />
         <IconButton
           ref={setFilterButton}
           label="Filter"
@@ -162,7 +175,14 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
         />
       </ScreenHeader>
       {tabs}
-      <FilterBar filter={display.filters} context={context} hiddenClosed={hiddenClosed} onAdd={setAdding} onChange={change} />
+      <FilterBar
+        filter={display.filters}
+        context={context}
+        hiddenClosed={hiddenClosed}
+        isSearching={wanted !== ''}
+        onAdd={setAdding}
+        onChange={change}
+      />
       {adding && (
         <AddFilterMenu
           adding={adding}
@@ -177,6 +197,7 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
           <Empty
             isLoading={project?.loaded === false}
             isFiltered={total > 0}
+            search={wanted === '' ? null : { query: wanted, isLoading: isLoadingSubIssues, onClear: () => setQuery('') }}
             onClear={() => change({ filters: NO_FILTER, closed: 'all' })}
             onCreate={() => openComposer(projectId === null ? {} : { projectId })}
           />
@@ -215,16 +236,25 @@ function defaultsOf({ value }: TaskGroup): Partial<NewTask> {
 function Empty({
   isLoading,
   isFiltered,
+  search,
   onClear,
   onCreate,
 }: {
   isLoading: boolean;
   isFiltered: boolean;
+  search: { query: string; isLoading: boolean; onClear(): void } | null;
   onClear(): void;
   onCreate(): void;
 }) {
   if (isLoading) {
     return <Notice message="Reading the issues of this project for the first time." />;
+  }
+  if (search) {
+    return (
+      <Notice message={search.isLoading ? 'Looking through the sub-issues...' : `Nothing in this list matches "${search.query}".`}>
+        <Button onClick={search.onClear}>Clear the search</Button>
+      </Notice>
+    );
   }
   return isFiltered ? (
     <Notice message="No issues match the filters and display options.">

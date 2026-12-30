@@ -133,6 +133,10 @@ export class Replica {
     }
   }
 
+  async loadSubIssues(taskIds: string[]): Promise<void> {
+    this.#receive(await api.loadSubIssues(taskIds), null, true);
+  }
+
   async upload(id: string, file: File): Promise<void> {
     this.#receive(await api.upload(this.store.realId(id), file), null, true);
   }

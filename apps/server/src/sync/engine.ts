@@ -9,7 +9,15 @@ import type { Member } from './member.ts';
 import { ProjectSyncs, loadProject, pollProject } from './project-sync.ts';
 import { Replica } from './replica.ts';
 import { projectScope } from './scopes.ts';
-import { refreshTask, refreshTaskDetails, syncAssignedTasks, syncDirectory, syncNotifications, syncProjectList } from './workspace-sync.ts';
+import {
+  loadSubIssues,
+  refreshTask,
+  refreshTaskDetails,
+  syncAssignedTasks,
+  syncDirectory,
+  syncNotifications,
+  syncProjectList,
+} from './workspace-sync.ts';
 
 const TICK_MS = 500;
 const MAX_CONCURRENT_JOBS = 4;
@@ -116,6 +124,16 @@ export class SyncEngine {
       { kind: 'description', id: taskId },
       { kind: 'thread', id: taskId },
     ]);
+  }
+
+  async loadSubIssues(member: Member, parentIds: string[]): Promise<RecordLine[]> {
+    const ids = await Promise.all(
+      parentIds.map(async (id) => ((await member.replica.isShared('task', id)) ? loadSubIssues(member, id) : [])),
+    );
+    return member.replica.linesFor(
+      member.userId,
+      ids.flat().map((id) => ({ kind: 'task', id })),
+    );
   }
 
   async receiveWebhook(key: string, header: (name: string) => string | undefined, body: string): Promise<WebhookAnswer | null> {

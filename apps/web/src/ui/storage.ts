@@ -1,3 +1,4 @@
+import type { z } from 'zod';
 import { SharedValue } from './keyed-state.ts';
 
 export function readStored(key: string): string | null {
@@ -13,6 +14,26 @@ export function writeStored(key: string, value: string): void {
     localStorage.setItem(`vinyasa.${key}`, value);
   } catch {
     return;
+  }
+}
+
+export function keptInTab<Schema extends z.ZodType>(
+  key: string,
+  schema: Schema,
+  read: () => z.input<Schema>,
+): z.output<Schema> | undefined {
+  const name = `vinyasa.${key}`;
+  window.addEventListener('pagehide', () => {
+    try {
+      sessionStorage.setItem(name, JSON.stringify(read()));
+    } catch {
+      return;
+    }
+  });
+  try {
+    return schema.safeParse(JSON.parse(sessionStorage.getItem(name) ?? 'null')).data;
+  } catch {
+    return undefined;
   }
 }
 

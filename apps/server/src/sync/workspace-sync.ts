@@ -97,6 +97,19 @@ export async function forgetTasks({ replica, userId }: Member, taskIds: string[]
   });
 }
 
+export async function loadSubIssues({ replica, connection, userId }: Member, parentId: string): Promise<string[]> {
+  try {
+    const children = await connection.background().subIssues(parentId);
+    await replica.change((draft) => writeTasks(draft, children, { userId, position: () => null }));
+    return children.map(({ task }) => task.id);
+  } catch (error) {
+    if (!isGone(error)) {
+      throw error;
+    }
+    return [];
+  }
+}
+
 export async function refreshTaskDetails({ replica, connection, userId }: Member, taskId: string, inBackground: boolean): Promise<void> {
   const details = await (inBackground ? connection.background() : connection).taskDetails(taskId);
   await replica.change(async (draft) => {

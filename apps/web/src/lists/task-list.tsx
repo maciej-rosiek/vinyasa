@@ -2,11 +2,13 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import type { Range } from '@tanstack/react-virtual';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { z } from 'zod';
 import { IconButton } from '../ui/button.tsx';
 import { useQuery } from '../replica/index.ts';
 import { highlighted } from '../tasks/targets.ts';
 import { useShared, useSharedValue } from '../ui/keyed-state.ts';
 import { usePageKey, useScrollMemory } from '../ui/scroll-memory.ts';
+import { keptInTab } from '../ui/storage.ts';
 import { useShortcuts } from '../ui/shortcuts.ts';
 import { dropTarget } from './drag.ts';
 import type { DragStart } from './drag.ts';
@@ -25,14 +27,17 @@ import {
   growVariable,
 } from './task-table.tsx';
 import type { TableSetup } from './task-table.tsx';
-import { hasTrees, loadedTrees, toggleTree, toggledTrees, treeRows } from './trees.ts';
+import type { SearchMatches } from './list-search.ts';
+import { hasTrees, loadedTrees, toggleFoundTree, toggleTree, toggledFoundTrees, toggledTrees, treeRows } from './trees.ts';
 import type { TreeRow } from './trees.ts';
 import { useListKeys } from './use-list-keys.ts';
 
 const HEADER_HEIGHT = 36;
 const OVERSCAN = 12;
 
-const collapsedOnPage = new Map<string, ReadonlySet<string>>();
+const collapsedOnPage: Map<string, string[]> = new Map(
+  keptInTab('collapsed', z.array(z.tuple([z.string(), z.array(z.string())])), () => [...collapsedOnPage]),
+);
 
 export interface TaskCollectionProps {
   groups: TaskGroup[];
@@ -40,6 +45,7 @@ export interface TaskCollectionProps {
   projectId: string | null;
   fields: ShownFields;
   hasHeaders: boolean;
+  found: SearchMatches | null;
   onOpen(taskId: string): void;
   onDrop: DragStart['onDrop'];
   onAdd(group: TaskGroup): void;
@@ -53,6 +59,7 @@ export function TaskList({
   projectId,
   fields,
   hasHeaders,
+  found,
   onOpen,
   onDrop,
   onAdd,
@@ -62,9 +69,10 @@ export function TaskList({
   const top = table === null ? 0 : TABLE_HEADER_HEIGHT;
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageKey = usePageKey();
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => collapsedOnPage.get(pageKey) ?? new Set());
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set(collapsedOnPage.get(pageKey)));
 
-  const toggled = useSharedValue(toggledTrees);
+  const toggled = useSharedValue(found === null ? toggledTrees : toggledFoundTrees);
+  const onToggle = found === null ? toggleTree : toggleFoundTree;
   const loaded = useSharedValue(loadedTrees);
   const hasToggles = useMemo(() => hasTrees(display, groups), [display, groups]);
 
@@ -79,12 +87,16 @@ export function TaskList({
       const matchingIds = new Set(groups.flatMap(({ tasks }) => tasks.map(({ id }) => id)));
       const isFiltered = display.filters.rules.length > 0;
       const addTasks = (group: TaskGroup) =>
-        treeRows(group, store, display, { toggled, loaded }).forEach((row) => {
+        treeRows(group, store, display, { toggled, loaded, found }).forEach((row) => {
           if (!positions.has(row.task.id)) {
             positions.set(row.task.id, flat.length);
             ids.push(row.task.id);
           }
-          flat.push({ kind: 'task', row, isDimmed: isFiltered && !matchingIds.has(row.task.id) });
+          flat.push({
+            kind: 'task',
+            row,
+            isDimmed: found === null ? isFiltered && !matchingIds.has(row.task.id) : !found.matchedIds.has(row.task.id),
+          });
         });
       for (const group of groups) {
         if (hasHeaders) {
@@ -107,7 +119,7 @@ export function TaskList({
       }
       return { entries: flat, headers: headerIndexes, subheaders: subheaderIndexes, taskIds: ids, entryOfTask: positions };
     },
-    [groups, collapsed, hasHeaders, display, toggled, loaded],
+    [groups, collapsed, hasHeaders, display, toggled, loaded, found],
   );
 
   const place = useScrollMemory(scrollRef, `${pageKey}/${display.layout}`, (rows) => {
@@ -171,13 +183,13 @@ export function TaskList({
     arrowright: () => {
       const row = highlightedRow();
       if (row?.branch === 'collapsed') {
-        toggleTree(row.task.id);
+        onToggle(row.task.id);
       }
     },
     arrowleft: () => {
       const row = highlightedRow();
       if (row?.branch === 'expanded') {
-        toggleTree(row.task.id);
+        onToggle(row.task.id);
       } else if (row && row.depth > 0 && row.task.parentId !== null) {
         highlighted.set(row.task.parentId);
         reveal(row.task.parentId);
@@ -203,7 +215,7 @@ export function TaskList({
     if (!next.delete(groupId)) {
       next.add(groupId);
     }
-    collapsedOnPage.set(pageKey, next);
+    collapsedOnPage.set(pageKey, [...next]);
     setCollapsed(next);
   };
 
@@ -244,7 +256,7 @@ export function TaskList({
               );
             }
             const { task, groupId, depth, branch, isLoading } = entry.row;
-            const shared = { task, groupId, depth, branch, isLoading, hasToggles, isDimmed: entry.isDimmed, onOpen, onDrop };
+            const shared = { task, groupId, depth, branch, isLoading, hasToggles, isDimmed: entry.isDimmed, onToggle, onOpen, onDrop };
             const ownProjectId = task.placements.some((placement) => placement.projectId === projectId) ? projectId : null;
             return (
               <div key={key} className="absolute top-0 left-0 w-full" style={{ transform: `translateY(${start - top}px)` }}>
