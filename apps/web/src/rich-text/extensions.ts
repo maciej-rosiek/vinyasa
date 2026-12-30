@@ -4,6 +4,7 @@ import type { MentionNodeAttrs } from '@tiptap/extension-mention';
 import type { SuggestionOptions } from '@tiptap/suggestion';
 import { Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
+import { CodeBlockWithTools } from './code-block.tsx';
 import { imageUrl } from './rich-text-view.tsx';
 
 export interface MentionItem {
@@ -32,9 +33,11 @@ export function extensionsFor(placeholder: string, suggestion: Omit<SuggestionOp
     StarterKit.configure({
       heading: { levels: [1, 2] },
       trailingNode: false,
+      codeBlock: false,
       link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
     }),
     Placeholder.configure({ placeholder }),
+    CodeBlockWithTools,
     Image,
     ProviderMention.configure({ suggestion }),
   ];

@@ -1,7 +1,9 @@
+import { textOf } from '@vinyasa/core';
 import type { RichMark, RichNode } from '@vinyasa/core';
 import { memo } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
+import { CodeFrame } from './code-frame.tsx';
 
 const SAFE_LINK = /^(https?:|mailto:|\/)/i;
 
@@ -29,9 +31,9 @@ function RichNodeView({ node }: { node: RichNode }): ReactNode {
       return <li>{childrenOf(node)}</li>;
     case 'codeBlock':
       return (
-        <pre>
+        <CodeFrame text={textOf(node)}>
           <code>{childrenOf(node)}</code>
-        </pre>
+        </CodeFrame>
       );
     case 'blockquote':
       return <blockquote>{childrenOf(node)}</blockquote>;

@@ -18,6 +18,10 @@ Drag an issue to another group to change it. On a board grouped by status, that 
 
 Select issues with `X`, `Shift J`, `Shift K` or `Ctrl A`. Every shortcut for an issue then changes all of them. A right click shows the same actions as a menu.
 
+## Read an issue
+
+The arrows button at the top of an issue lets the text use the full width. A block of code has buttons to copy it and to wrap its long lines. Drag the edge of a side panel to resize it, and double-click the edge to reset it. Vinyasa remembers all of this in your browser.
+
 ## Undo
 
 `Ctrl Z` takes back your last change, also after a delete.

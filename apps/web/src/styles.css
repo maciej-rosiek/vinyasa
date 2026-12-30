@@ -203,6 +203,14 @@
   overflow-x: auto;
 }
 
+.rich-text pre[data-wrapped='false'] {
+  white-space: pre;
+}
+
+.rich-text pre[data-wrapped='true'] {
+  white-space: pre-wrap;
+}
+
 .rich-text pre code {
   background: none;
   padding: 0;

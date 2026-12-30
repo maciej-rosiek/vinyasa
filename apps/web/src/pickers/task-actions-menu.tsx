@@ -3,9 +3,9 @@ import { CalendarDays, CircleDashed, Copy, ExternalLink, Folder, Gauge, Link2, S
 import { useReplica } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
 import { clearSelection } from '../tasks/targets.ts';
+import { copyText } from '../ui/copy.ts';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuOption, MenuProps } from '../ui/menu.tsx';
-import { showToast } from '../ui/toasts.tsx';
 import { closePicker, openedPicker } from './picker-state.ts';
 import type { PickerKind } from './picker-state.ts';
 
@@ -48,9 +48,9 @@ export function TaskActionsMenu({ tasks, anchor }: { tasks: Task[] } & Pick<Menu
       return;
     }
     if (id === 'copyLink') {
-      copy(tasks.map((task) => `${location.origin}/issue/${task.id}`).join('\n'), 'Link copied');
+      copyText(tasks.map((task) => `${location.origin}/issue/${task.id}`).join('\n'), 'Link copied');
     } else if (id === 'copyTitle') {
-      copy(tasks.map(({ title }) => title).join('\n'), 'Title copied');
+      copyText(tasks.map(({ title }) => title).join('\n'), 'Title copied');
     } else if (id === 'open' && first) {
       window.open(first.url, '_blank', 'noreferrer');
     } else if (id === 'delete') {
@@ -60,11 +60,4 @@ export function TaskActionsMenu({ tasks, anchor }: { tasks: Task[] } & Pick<Menu
   }
 
   return <Menu anchor={anchor} options={options} placeholder="Type an action..." onChoose={choose} onClose={closePicker} />;
-}
-
-function copy(text: string, title: string): void {
-  void navigator.clipboard.writeText(text).then(
-    () => showToast({ title }),
-    () => showToast({ title: 'The browser refused to copy' }),
-  );
 }

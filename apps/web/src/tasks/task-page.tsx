@@ -1,5 +1,5 @@
 import type { Task } from '@vinyasa/core';
-import { ChevronDown, ChevronUp, Ellipsis, Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Ellipsis, MoveHorizontal, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useFocus } from '../lists/pages.tsx';
@@ -12,6 +12,7 @@ import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { useShortcuts } from '../ui/shortcuts.ts';
+import { storedFlag } from '../ui/storage.ts';
 import { showToast } from '../ui/toasts.tsx';
 import { ActivityFeed } from './activity-feed.tsx';
 import { useActions } from './actions.ts';
@@ -22,6 +23,8 @@ import { primaryProjectId } from './statuses.ts';
 import { highlighted, openedTask, visibleTaskIds } from './targets.ts';
 import { TaskProperties } from './task-properties.tsx';
 import { useDelayedSave } from './use-delayed-save.ts';
+
+const issueIsWide = storedFlag('wide-issue', false);
 
 export function TaskPage({ taskId, isInList = true }: { taskId: string; isInList?: boolean }) {
   const replica = useReplica();
@@ -61,6 +64,7 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
   const parentProject = useRecord('project', parent ? primaryProjectId(parent) : null);
   const shownProject = project ?? parentProject;
   useFocus(projectId);
+  const isWide = useSharedValue(issueIsWide);
 
   const upload = (files: File[]) => {
     for (const file of files) {
@@ -99,6 +103,9 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
         }
       >
         {isInList && <Neighbors taskId={task.id} />}
+        <IconButton label="Use the full width" aria-pressed={isWide} className="max-md:hidden" onClick={() => issueIsWide.set(!isWide)}>
+          <MoveHorizontal size={16} />
+        </IconButton>
         <IconButton
           label="Issue actions"
           onClick={(event) => openPicker({ kind: 'actions', taskIds: [task.id], anchor: event.currentTarget })}
@@ -108,7 +115,7 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
       </ScreenHeader>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden" data-scroll="">
         <div className="min-w-0 flex-1 md:overflow-y-auto">
-          <article className="mx-auto max-w-190 px-6 py-8 lg:px-10">
+          <article className={`mx-auto px-6 py-8 lg:px-10 ${isWide ? '' : 'max-w-190'}`}>
             <TaskTitle task={task} />
             <TaskDescription task={task} onFiles={upload} />
             <div className="mt-3 flex gap-1">
@@ -156,6 +163,11 @@ function Neighbors({ taskId }: { taskId: string }) {
   );
 }
 
+function fitHeight(field: HTMLTextAreaElement): void {
+  field.style.height = '0';
+  field.style.height = `${field.scrollHeight}px`;
+}
+
 function TaskTitle({ task }: { task: Task }) {
   const actions = useActions();
   const [draft, setDraft] = useState<string | null>(null);
@@ -163,10 +175,20 @@ function TaskTitle({ task }: { task: Task }) {
   const title = draft ?? task.title;
   useLayoutEffect(() => {
     if (field.current) {
-      field.current.style.height = '0';
-      field.current.style.height = `${field.current.scrollHeight}px`;
+      fitHeight(field.current);
     }
   }, [title]);
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (field.current) {
+        fitHeight(field.current);
+      }
+    });
+    if (field.current) {
+      observer.observe(field.current);
+    }
+    return () => observer.disconnect();
+  }, []);
   const save = () => {
     const next = draft?.trim() ?? '';
     if (next !== '' && next !== task.title) {

@@ -94,6 +94,34 @@ test('a description and a comment with a mention arrive in Asana', async ({ app,
   await expect.poll(comments).toContainEqual(expect.stringMatching(new RegExp(`Look at this, <a [^>]*data-asana-gid="${priya?.gid}"`)));
 });
 
+test('code can be copied and wrapped, in the full width of the issue', async ({ app, stack, context }) => {
+  // given
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const task = stack.taskIn('In Progress');
+  const command = `deploy ${'--with-a-long-option '.repeat(20)}`.trim();
+  stack.world.updateTask(task.createdById, task.gid, { htmlNotes: `<body>Run this<pre># first\n${command}</pre></body>` });
+  await rowOf(app, task).locator('[data-title]').click();
+  const code = app.getByRole('textbox', { name: 'Description' }).locator('pre');
+  await expect(code).toContainText('# first');
+  const hiddenWidth = () => code.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth);
+  const narrowWidth = (await code.boundingBox())?.width ?? 0;
+  expect(await hiddenWidth()).toBeGreaterThan(0);
+
+  // when
+  await code.hover();
+  await app.getByRole('button', { name: 'Copy the code' }).click();
+  await app.getByRole('button', { name: 'Wrap long lines' }).click();
+  await app.getByRole('button', { name: 'Use the full width' }).click();
+
+  // then
+  expect(await app.evaluate(() => navigator.clipboard.readText())).toBe(`# first\n${command}`);
+  await expect.poll(hiddenWidth).toBe(0);
+  expect((await code.boundingBox())?.width).toBeGreaterThan(narrowWidth);
+  await app.reload();
+  await expect(code).toHaveAttribute('data-wrapped', 'true');
+  await expect(app.getByRole('button', { name: 'Use the full width' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('changes made offline stay visible and arrive when the connection is back', async ({ app, stack, context }) => {
   // given
   const task = stack.taskIn('In Progress');
