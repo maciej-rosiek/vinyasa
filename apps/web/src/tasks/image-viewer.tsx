@@ -64,7 +64,7 @@ function ImageViewer({ image, images, index }: Viewing & { image: ViewedImage })
       aria-modal="true"
       aria-label="Image viewer"
       tabIndex={-1}
-      className="dark fixed inset-0 z-[75] flex flex-col bg-black/85 text-white outline-none"
+      className="dark fixed inset-0 z-[75] flex flex-col bg-black/95 text-white outline-none"
     >
       <header className="flex h-12 shrink-0 items-center gap-1 px-4">
         <span className="min-w-0 flex-1 truncate font-medium">{image.name}</span>
@@ -156,7 +156,7 @@ function ZoomableImage({ image: { id, name } }: { image: ViewedImage }) {
           onClick={toggleZoom}
           onError={() => setBroken(true)}
           style={zoom ? { width: zoom.width } : undefined}
-          className={`m-auto bg-white ${zoom ? 'max-w-none cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in rounded object-contain'}`}
+          className={`m-auto bg-white ${zoom ? 'max-w-none shrink-0 cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in rounded object-contain'}`}
         />
       )}
     </div>

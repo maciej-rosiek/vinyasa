@@ -250,7 +250,7 @@ test('images open in a viewer, from the attachments and from the text', async ({
   await expect.poll(() => shown('first.png').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   const fitted = (await shown('first.png').boundingBox())?.width ?? 0;
   await shown('first.png').click();
-  await expect.poll(async () => (await shown('first.png').boundingBox())?.width).toBeGreaterThan(fitted);
+  await expect.poll(async () => (await shown('first.png').boundingBox())?.width).toBeCloseTo(fitted * 2, 0);
   await app.keyboard.press('ArrowRight');
   await expect(shown('second.png')).toBeVisible();
   await app.keyboard.press('Escape');
