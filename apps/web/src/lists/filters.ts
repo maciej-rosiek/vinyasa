@@ -127,7 +127,7 @@ export function isGroup(rule: Rule): rule is ConditionGroup {
 }
 
 export function conditionsIn({ rules }: Filter): Condition[] {
-  return rules.flatMap((rule) => (isGroup(rule) ? rule.conditions : [rule]));
+  return rules.flatMap(conditionsOf);
 }
 
 export function otherMatch(match: Match): Match {
@@ -182,4 +182,34 @@ export function addedCondition(filter: Filter, place: Place, condition: Conditio
 
 export function replacedRule({ match, rules }: Filter, index: number, rule: Rule): Filter {
   return withoutEmptyRules({ match, rules: rules.with(index, rule) });
+}
+
+export function withOtherJoiner(filter: Filter, index: number): Filter {
+  const { match, rules } = filter;
+  if (!rules.some(isGroup)) {
+    const conditions = conditionsIn(filter);
+    return simplified({ match: otherMatch(match), rules: [conditions.slice(0, index), conditions.slice(index)].map(asRule) });
+  }
+  const joined = asRule(rules.slice(index - 1, index + 1).flatMap(conditionsOf));
+  return simplified({ match, rules: rules.toSpliced(index - 1, 2, joined) });
+}
+
+export function withOtherJoinerInGroup({ match, rules }: Filter, index: number, position: number): Filter {
+  const conditions = rules.slice(index, index + 1).flatMap(conditionsOf);
+  const parts = [conditions.slice(0, position), conditions.slice(position)].map(asRule);
+  return simplified({ match, rules: rules.toSpliced(index, 1, ...parts) });
+}
+
+function conditionsOf(rule: Rule): Condition[] {
+  return isGroup(rule) ? rule.conditions : [rule];
+}
+
+function asRule(conditions: Condition[]): Rule {
+  const [first, ...others] = conditions;
+  return first && others.length === 0 ? first : { conditions };
+}
+
+function simplified(filter: Filter): Filter {
+  const [only, ...others] = filter.rules;
+  return only && others.length === 0 && isGroup(only) ? { match: otherMatch(filter.match), rules: only.conditions } : filter;
 }

@@ -4,7 +4,7 @@ import { inDays, toDay } from '../ui/dates.ts';
 import { PROJECT_DISPLAY, parseDisplay } from './display.ts';
 import type { Display } from './display.ts';
 import { visibleTasks } from './filtering.ts';
-import { ME, OVERDUE, containing, lastDays, nextDays, period, rangeOf } from './filters.ts';
+import { ME, OVERDUE, containing, lastDays, nextDays, period, rangeOf, withOtherJoiner, withOtherJoinerInGroup } from './filters.ts';
 import type { Condition, Filter, FilterField } from './filters.ts';
 import { typedValueOptions } from './typed-values.ts';
 
@@ -61,6 +61,25 @@ describe('the filter of a list', () => {
 
     // then
     expect(first?.id).toBe(expected);
+  });
+
+  test('changes one "or" to "and" and leaves the others alone', () => {
+    // given
+    const [mine, web, bug, urgent] = [is('assignee', ME), is('label', 'web'), is('label', 'bug'), is('priority', '1')];
+    const plain: Filter = { match: 'any', rules: [mine, web, bug] };
+
+    // when
+    const grouped = withOtherJoiner(plain, 2);
+
+    // then
+    expect(grouped).toEqual({ match: 'all', rules: [{ conditions: [mine, web] }, bug] });
+    expect(withOtherJoiner(grouped, 1)).toEqual(plain);
+    expect(withOtherJoinerInGroup(grouped, 0, 1)).toEqual({ match: 'all', rules: [mine, web, bug] });
+    expect(withOtherJoiner({ match: 'all', rules: [...grouped.rules, urgent] }, 2)).toEqual({
+      match: 'all',
+      rules: [{ conditions: [mine, web] }, { conditions: [bug, urgent] }],
+    });
+    expect(withOtherJoiner({ match: 'any', rules: [mine, web] }, 1)).toEqual({ match: 'all', rules: [mine, web] });
   });
 
   test('reads a filter that was saved before there were groups', () => {

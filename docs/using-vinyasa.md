@@ -36,7 +36,7 @@ Press `F` and type what you look for: `urgent`, `me`, the name of a label, or a 
 
 - A condition can have several values, and one of them is enough. Click **is** to turn it into **is not**. With several labels you can also ask for **has all of**.
 - Dates and numbers take ranges. Type `10 days`, `last 2 weeks`, `this month` or `jan 5` for a date and `3+` or `3-8` for a number, or choose **Custom range**. In the first menu, put the name of the field in front: `created last week`.
-- Click the **and** between two conditions to change it to **or**.
+- Click the **and** between two conditions to change it to **or**. The others stay as they are, and brackets appear where they are needed: in "Assignee is Me **or** Creator is Me **or** Status is Done", a click on the second **or** gives "(Assignee is Me **or** Creator is Me) **and** Status is Done".
 - **Group of conditions**, at the end of the filter menu, puts conditions in brackets: "Priority is Urgent, **or** (Label is Bug **and** nobody is assigned)". A group always joins its conditions the other way than the rest of the filter.
 - "Me" means the person who looks at the list, so a shared view fits everyone.
 - A filter by a completed status shows all completed issues, even when the display options hide them.

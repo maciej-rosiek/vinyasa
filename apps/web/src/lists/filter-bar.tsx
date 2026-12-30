@@ -9,7 +9,7 @@ import { labelOfTyped } from './typed-values.ts';
 import { ConditionMenu } from './filter-menu.tsx';
 import type { AddingFilter } from './filter-menu.tsx';
 import { useValueOptions } from './filter-values.tsx';
-import { NO_FILTER, OPERATORS, isGroup, otherMatch, replacedRule, tokenOf } from './filters.ts';
+import { NO_FILTER, OPERATORS, isGroup, otherMatch, replacedRule, tokenOf, withOtherJoiner, withOtherJoinerInGroup } from './filters.ts';
 import type { Condition, Filter, Match, Operator, Place, Rule } from './filters.ts';
 import type { ListContext } from './properties.ts';
 
@@ -28,7 +28,6 @@ export interface FilterBarProps {
 export function FilterBar({ filter, context, hiddenClosed, isSearching, onAdd, onChange }: FilterBarProps) {
   const { match, rules } = filter;
   const change = (filters: Filter) => onChange({ filters });
-  const joined = (level: Match) => <Joiner match={level} onToggle={() => change({ match: otherMatch(match), rules })} />;
   const replace = (index: number, rule: Rule) => change(replacedRule(filter, index, rule));
   const hidden = hiddenClosed > 0 && (
     <Button variant="ghost" className="ml-auto h-6 px-2 font-normal" onClick={() => onChange({ closed: 'all' })}>
@@ -46,7 +45,7 @@ export function FilterBar({ filter, context, hiddenClosed, isSearching, onAdd, o
     >
       {rules.map((rule, index) => (
         <div key={index} className="flex max-w-full flex-wrap items-center gap-1.5">
-          {index > 0 && joined(match)}
+          {index > 0 && <Joiner match={match} onToggle={() => change(withOtherJoiner(filter, index))} />}
           {isGroup(rule) ? (
             <div
               role="group"
@@ -55,7 +54,9 @@ export function FilterBar({ filter, context, hiddenClosed, isSearching, onAdd, o
             >
               {rule.conditions.map((condition, position) => (
                 <div key={position} className="flex items-center gap-1.5">
-                  {position > 0 && joined(otherMatch(match))}
+                  {position > 0 && (
+                    <Joiner match={otherMatch(match)} onToggle={() => change(withOtherJoinerInGroup(filter, index, position))} />
+                  )}
                   <FilterChip
                     condition={condition}
                     context={context}
