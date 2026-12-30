@@ -24,9 +24,10 @@ Choose how people sign in. Several ways can be on at once.
 ## 4. Start
 
 ```sh
-docker build -t vinyasa .
-docker run -d --name vinyasa --restart unless-stopped --env-file .env -p 4800:4800 -v vinyasa:/data vinyasa
+docker run -d --name vinyasa --restart unless-stopped --env-file .env -p 4800:4800 -v vinyasa:/data ghcr.io/vinyasa-org/vinyasa:latest
 ```
+
+`latest` is the newest tested state of `main`, for x86 and ARM. Each one also has a tag with its commit, for example `sha-1a2b3c4`, and a release has its version, for example `1.2.3`. To build the image yourself, run `docker build -t vinyasa .` and use `vinyasa` as its name.
 
 Put a reverse proxy with HTTPS in front of port 4800. It must pass WebSockets, or people see the changes of others late.
 
@@ -41,8 +42,7 @@ The issues live in your task tracker. Only Vinyasa has the saved views, the favo
 ## Update
 
 ```sh
-git pull
-docker build -t vinyasa .
+docker pull ghcr.io/vinyasa-org/vinyasa:latest
 docker rm -f vinyasa
 ```
 
