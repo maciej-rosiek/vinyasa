@@ -111,7 +111,10 @@ function PriorityPicker({ tasks, ...menu }: PickerProps) {
   const actions = useActions();
   const projectId = commonProjectId(tasks);
   const allowed = useQuery(['project'], (store) => (projectId ? store.get('project', projectId)?.priorities : undefined), [projectId]);
-  const options = priorityOptions(common(tasks, ({ priority }) => priority) ?? null, allowed);
+  const options = priorityOptions(
+    common(tasks, ({ priority }) => priority) ?? null,
+    allowed && allowed.length > 0 ? [0, ...allowed] : allowed,
+  );
   return (
     <Menu
       {...menu}

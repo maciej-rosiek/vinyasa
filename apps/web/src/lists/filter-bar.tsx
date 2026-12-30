@@ -125,7 +125,7 @@ function FilterChip({
   const names = chosen.map((option) => option.label);
   const canHaveAll = hasManyValues(field, context) && values.length > 1;
   const wording = operatorLabel(operator, values);
-  const part = 'flex h-6 items-center gap-1.5 px-2 whitespace-nowrap hover:bg-active';
+  const part = 'flex h-6 items-center gap-1.5 px-2 whitespace-nowrap hover:bg-active focus-visible:-outline-offset-2';
   return (
     <div className="flex max-w-full items-center divide-x divide-line-strong overflow-hidden rounded-md border border-line-strong bg-panel text-ink-muted">
       <span className="flex h-6 items-center gap-1.5 px-2 whitespace-nowrap">

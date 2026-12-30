@@ -33,15 +33,19 @@ import type { TaskItemProps } from './task-row.tsx';
 export const TABLE_ROW_HEIGHT = 36;
 export const TABLE_HEADER_HEIGHT = 32;
 
-const DEFAULT_TITLE_PX = 320;
-
 export const TITLE_VARIABLE = '--column-title';
 
 const TITLE_CELL =
-  'sticky left-0 flex items-center border-r border-line bg-panel group-data-scrolled/grid:shadow-[4px_0_8px_-4px_rgb(0_0_0/0.35)]';
+  'sticky left-0 flex items-center border-r border-line bg-panel group-data-scrolled/grid:shadow-[4px_0_8px_-4px_rgb(0_0_0/0.35)] group-data-scrolled/grid:[clip-path:inset(0_-8px_0_0)]';
 
-function titleStyle(titleWidth: number | null): CSSProperties {
-  return titleWidth === null ? { flex: '1 0 0', minWidth: DEFAULT_TITLE_PX } : { flex: 'none', width: `var(${TITLE_VARIABLE})` };
+const TITLE_STYLE: CSSProperties = {
+  flexGrow: `var(${growVariable(TITLE_VARIABLE)}, 1)`,
+  flexShrink: 0,
+  width: `var(${TITLE_VARIABLE}, 420px)`,
+};
+
+export function growVariable(variable: string): string {
+  return `${variable}-grow`;
 }
 
 export interface TableSetup {
@@ -60,7 +64,7 @@ export function TableHeader({ columns, display, context, onDisplay }: TableSetup
   const fields = availableFields(context);
   return (
     <div role="row" style={{ height: TABLE_HEADER_HEIGHT }} className="sticky top-0 z-30 flex border-b border-line bg-panel text-mini">
-      <div role="columnheader" className={`${TITLE_CELL} z-10 self-stretch`} style={titleStyle(display.titleWidth)}>
+      <div role="columnheader" className={`${TITLE_CELL} z-10 self-stretch`} style={TITLE_STYLE}>
         <HeaderButton
           label="Issue"
           field="title"
@@ -256,6 +260,7 @@ function ColumnResizer(props: {
       ({ clientX }) => {
         next = clamp(width + clientX - startX);
         grid.style.setProperty(variable, `${next}px`);
+        grid.style.setProperty(growVariable(variable), '0');
       },
       { signal: stop.signal },
     );
@@ -286,13 +291,12 @@ export const TableRow = memo(function TableRow({
   columns,
   context,
   hasKeys,
-  titleWidth,
   depth,
   branch,
   isLoading,
   hasToggles,
   ...item
-}: TaskItemProps & TreePlace & Pick<TableSetup, 'columns' | 'context'> & { hasKeys: boolean; titleWidth: number | null }) {
+}: TaskItemProps & TreePlace & Pick<TableSetup, 'columns' | 'context'> & { hasKeys: boolean }) {
   const { task, groupId, projectId } = item;
   const { isHighlighted, isSelected, isDragged, edge } = useTaskItem(task.id, groupId);
   const row = useTaskRow(item);
@@ -305,7 +309,7 @@ export const TableRow = memo(function TableRow({
       className={`group relative flex border-b border-line/60 select-none ${isDragged ? 'opacity-40' : ''}`}
     >
       <DropLine edge={edge} />
-      <div className={`${TITLE_CELL} z-10 gap-2 pr-9 pl-2`} style={{ backgroundImage, ...titleStyle(titleWidth) }}>
+      <div className={`${TITLE_CELL} z-10 gap-2 pr-9 pl-2`} style={{ backgroundImage, ...TITLE_STYLE }}>
         <SelectBox id={task.id} isSelected={isSelected} />
         <TreeToggle task={task} depth={depth} branch={branch} isLoading={isLoading} hasToggles={hasToggles} />
         {hasKeys && <span className="min-w-16 shrink-0 text-ink-faint tabular-nums">{task.key}</span>}

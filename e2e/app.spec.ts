@@ -464,6 +464,43 @@ test('a table with a field as a column is sorted, edited, saved as a view and sh
   await expect(app.getByRole('button', { name: 'Save for everyone' })).toBeVisible();
 });
 
+test('a field with several values changes on the selected issues and keeps what each of them had', async ({ app, stack }) => {
+  // given
+  const platform = [...stack.world.fields.values()].find(({ name }) => name === 'Platform');
+  const fieldId = platform?.gid ?? '';
+  const [first, second, third] = platform?.options ?? [];
+  const [oneId = '', otherId = ''] = stack.project.sections.find(({ name }) => name === 'In Progress')?.taskIds ?? [];
+  const one = stack.world.task(oneId);
+  const other = stack.world.task(otherId);
+  stack.world.updateTask(one.createdById, oneId, { fieldValues: { [fieldId]: [first?.gid ?? ''] } });
+  stack.world.updateTask(one.createdById, otherId, { fieldValues: { [fieldId]: [second?.gid ?? ''] } });
+  const cellOf = (gid: string) => app.locator(`[role=row][data-task-id="${gid}"]`).getByRole('button', { name: 'Platform' });
+  const valuesOf = (gid: string) => stack.world.task(gid).fieldValues[fieldId];
+  await app.getByRole('button', { name: 'Display options' }).click();
+  await app.getByRole('button', { name: 'Table' }).click();
+  await app.keyboard.press('Escape');
+  await app.getByRole('button', { name: 'Add or remove columns' }).click();
+  await app.getByRole('option', { name: 'Platform' }).click();
+  await app.keyboard.press('Escape');
+  await expect(cellOf(otherId)).toContainText(second?.name ?? '');
+
+  // when
+  for (const task of [one, other]) {
+    await rowOf(app, task).hover();
+    await app.keyboard.press('x');
+  }
+  await cellOf(oneId).click();
+  await app.getByRole('option', { name: third?.name ?? '' }).click();
+  await app.keyboard.press('Escape');
+
+  // then
+  await expect.poll(() => valuesOf(oneId)).toEqual([first?.gid, third?.gid]);
+  await expect.poll(() => valuesOf(otherId)).toEqual([second?.gid, third?.gid]);
+  await app.keyboard.press('Control+z');
+  await expect.poll(() => valuesOf(oneId)).toEqual([first?.gid]);
+  await expect.poll(() => valuesOf(otherId)).toEqual([second?.gid]);
+});
+
 test('a notification opens its issue', async ({ app, stack }) => {
   // given
   const [me] = stack.world.users.keys();

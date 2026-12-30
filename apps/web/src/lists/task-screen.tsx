@@ -135,7 +135,7 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
     onAdd: (group) => openComposer({ ...(projectId === null ? {} : { projectId }), ...defaultsOf(group) }),
   };
   const isEmpty = groups.every(({ tasks }) => tasks.length === 0);
-  const showsColumns = display.layout === 'board' && groups.length > 0;
+  const showsColumns = display.layout === 'board' && groups.length > 0 && (!isEmpty || total === 0);
 
   return (
     <>

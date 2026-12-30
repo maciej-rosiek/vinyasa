@@ -124,6 +124,20 @@ export class Actions {
     );
   }
 
+  setPropertyOption(ids: readonly string[], propertyId: string, optionId: string, on: boolean): void {
+    this.#run(
+      this.#tasks(ids).flatMap((task) => {
+        const value = task.properties[propertyId] ?? null;
+        const chosen = Array.isArray(value) ? value : [];
+        if (chosen.includes(optionId) === on) {
+          return [];
+        }
+        const changes = { properties: { [propertyId]: on ? [...chosen, optionId] : chosen.filter((id) => id !== optionId) } };
+        return [{ command: updating(task.id, changes), inverse: updating(task.id, previousValues(task, changes)) }];
+      }),
+    );
+  }
+
   setSubscriber(taskId: string, userId: string, on: boolean): void {
     this.#run([{ command: { type: 'setSubscriber', taskId, userId, on }, inverse: { type: 'setSubscriber', taskId, userId, on: !on } }]);
   }
@@ -194,7 +208,11 @@ export class Actions {
   }
 
   saveView(view: View): void {
+    const previous = this.#store.get('view', view.id);
     this.#replica.run([{ type: 'saveView', view }]);
+    if (previous) {
+      this.remember(`change the view "${previous.name}"`, () => this.#replica.run([{ type: 'saveView', view: previous }]));
+    }
   }
 
   deleteView(view: View): void {

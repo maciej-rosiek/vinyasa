@@ -114,7 +114,9 @@ export function Menu(props: MenuProps) {
       return;
     }
     onChoose(option.id);
-    if (!keepOpen) {
+    if (keepOpen) {
+      inputRef.current?.select();
+    } else {
       onClose();
     }
   }
@@ -211,7 +213,7 @@ export function Menu(props: MenuProps) {
 
 export function Key({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded border border-line-strong px-1 font-sans text-micro text-ink-faint">
+    <kbd className="inline-flex h-4.5 min-w-4.5 shrink-0 whitespace-nowrap items-center justify-center rounded border border-line-strong px-1 font-sans text-micro text-ink-faint">
       {children}
     </kbd>
   );

@@ -14,7 +14,15 @@ import { GroupMark } from './group-mark.tsx';
 import type { TaskGroup } from './grouping.ts';
 import type { ShownFields } from './shown-fields.ts';
 import { ROW_HEIGHT, TaskRow } from './task-row.tsx';
-import { TABLE_HEADER_HEIGHT, TABLE_ROW_HEIGHT, TITLE_VARIABLE, TableHeader, TableRow, columnVariable } from './task-table.tsx';
+import {
+  TABLE_HEADER_HEIGHT,
+  TABLE_ROW_HEIGHT,
+  TITLE_VARIABLE,
+  TableHeader,
+  TableRow,
+  columnVariable,
+  growVariable,
+} from './task-table.tsx';
 import type { TableSetup } from './task-table.tsx';
 import { hasTrees, loadedTrees, toggleTree, toggledTrees, treeRows } from './trees.ts';
 import type { TreeRow } from './trees.ts';
@@ -158,8 +166,10 @@ export function TaskList({
     columns?.forEach(({ width }, index) => scrollRef.current?.style.setProperty(columnVariable(index), `${width}px`));
     if (titleWidth === null) {
       scrollRef.current?.style.removeProperty(TITLE_VARIABLE);
+      scrollRef.current?.style.removeProperty(growVariable(TITLE_VARIABLE));
     } else {
       scrollRef.current?.style.setProperty(TITLE_VARIABLE, `${titleWidth}px`);
+      scrollRef.current?.style.setProperty(growVariable(TITLE_VARIABLE), '0');
     }
   }, [columns, titleWidth]);
 
@@ -214,14 +224,7 @@ export function TaskList({
             return (
               <div key={key} className="absolute top-0 left-0 w-full" style={{ transform: `translateY(${start - top}px)` }}>
                 {table ? (
-                  <TableRow
-                    {...shared}
-                    projectId={ownProjectId}
-                    columns={table.columns}
-                    context={table.context}
-                    hasKeys={fields.hasKeys}
-                    titleWidth={titleWidth}
-                  />
+                  <TableRow {...shared} projectId={ownProjectId} columns={table.columns} context={table.context} hasKeys={fields.hasKeys} />
                 ) : (
                   <TaskRow {...shared} projectId={ownProjectId} fields={fields} />
                 )}

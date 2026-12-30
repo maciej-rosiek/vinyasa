@@ -64,7 +64,7 @@ export const TaskRow = memo(function TaskRow({
       )}
       {shown.has('subIssues') && <TreeCount task={task} branch={branch} />}
       <span className="flex-1" />
-      <span className="hidden shrink-0 items-center gap-1.5 lg:flex">
+      <span className="flex shrink-0 items-center gap-1.5 max-md:hidden">
         <TaskFacts task={task} fields={fields} />
       </span>
       {shown.has('assignee') && <TaskAssignee task={task} />}
@@ -78,7 +78,7 @@ export const TaskRow = memo(function TaskRow({
 function RowDate({ label, instant }: { label: string; instant: string }) {
   const day = shortDate(new Date(instant));
   return (
-    <span title={`${label}: ${day}`} className="w-12 shrink-0 text-right max-md:hidden text-mini text-ink-faint">
+    <span title={`${label}: ${day}`} className="w-12 shrink-0 text-right max-lg:hidden text-mini text-ink-faint">
       {day}
     </span>
   );

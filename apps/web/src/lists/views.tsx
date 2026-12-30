@@ -126,6 +126,10 @@ function SavedView({ view }: { view: View }) {
               onClick={() => {
                 actions.saveView({ ...view, display: JSON.stringify(display) });
                 discard();
+                showToast({
+                  title: isShared ? `"${view.name}" is saved for everyone` : `"${view.name}" is saved`,
+                  action: { label: 'Undo', run: () => actions.undo() },
+                });
               }}
             >
               {isShared ? 'Save for everyone' : 'Save view'}

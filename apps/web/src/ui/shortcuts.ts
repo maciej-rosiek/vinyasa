@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 const CHORD_MS = 900;
+const TEXT_KEYS: ReadonlySet<string> = new Set(['mod+a', 'mod+z', 'mod+shift+z', 'mod+b', 'mod+backspace']);
 
 export type Bindings = Record<string, (event: KeyboardEvent) => void>;
 
@@ -29,7 +30,7 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   const key = nameOf(event);
-  if (isTyping(event.target) && !key.startsWith('mod+') && key !== 'escape') {
+  if (isTyping(event.target) && (!key.startsWith('mod+') || TEXT_KEYS.has(key)) && key !== 'escape') {
     return;
   }
   if (key === 'enter' && isControl(event.target)) {

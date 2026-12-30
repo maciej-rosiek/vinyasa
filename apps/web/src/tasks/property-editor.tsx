@@ -22,9 +22,10 @@ export function PropertyEditor({ task, property, value, emptyLabel = 'Empty', on
   const actions = useActions();
   const store = useStore();
   const [anchor, setAnchor] = useState<Element | null>(null);
+  const targets = () => idsWithProperty(store, idsWithSelection(task.id), property.id);
   const change = (next: PropertyValue) => {
     onChanged?.();
-    actions.update(idsWithProperty(store, idsWithSelection(task.id), property.id), { properties: { [property.id]: next } });
+    actions.update(targets(), { properties: { [property.id]: next } });
   };
   if (property.type === 'number' || property.type === 'text') {
     return <TypedValue key={String(value)} property={property} value={value} emptyLabel={emptyLabel} onChange={change} />;
@@ -40,7 +41,19 @@ export function PropertyEditor({ task, property, value, emptyLabel = 'Empty', on
         <span className="sr-only">{property.name}: </span>
         <PropertyDisplay property={property} value={value} emptyLabel={emptyLabel} />
       </button>
-      {anchor && <PropertyMenu anchor={anchor} property={property} value={value} onChange={change} onClose={() => setAnchor(null)} />}
+      {anchor && (
+        <PropertyMenu
+          anchor={anchor}
+          property={property}
+          value={value}
+          onChange={change}
+          onToggle={(optionId, on) => {
+            onChanged?.();
+            actions.setPropertyOption(targets(), property.id, optionId, on);
+          }}
+          onClose={() => setAnchor(null)}
+        />
+      )}
     </>
   );
 }
@@ -128,9 +141,10 @@ function PropertyMenu(props: {
   property: Property;
   value: PropertyValue;
   onChange(value: PropertyValue): void;
+  onToggle(optionId: string, on: boolean): void;
   onClose(): void;
 }) {
-  const { anchor, property, value, onChange, onClose } = props;
+  const { anchor, property, value, onChange, onToggle, onClose } = props;
   const users = useUserOptions(undefined, { withNone: false });
   const chosen = Array.isArray(value) ? value : [];
   const isMultiple = property.type === 'multiSelect' || property.type === 'people';
@@ -157,7 +171,7 @@ function PropertyMenu(props: {
       placeholder={`${property.name}...`}
       onChoose={(id) => {
         if (isMultiple) {
-          onChange(chosen.includes(id) ? chosen.filter((candidate) => candidate !== id) : [...chosen, id]);
+          onToggle(id, !chosen.includes(id));
         } else {
           onChange(id === NONE ? null : id);
         }
