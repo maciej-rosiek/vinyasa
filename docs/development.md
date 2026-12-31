@@ -60,7 +60,7 @@ The tests use SQLite. A change in `storage/` must also pass on the others:
 docker run -d --rm --name test-postgres -p 5432:5432 -e POSTGRES_PASSWORD=test postgres:18.6
 TEST_DATABASE=postgres://postgres:test@127.0.0.1:5432/postgres bun run test apps/server
 
-docker run -d --rm --name test-mongo -p 27017:27017 --ulimit nofile=64000:64000 --tmpfs /data/db mongo:8.3.13 --replSet rs0 --bind_ip_all
+docker run -d --rm --name test-mongo -p 27017:27017 --ulimit nofile=64000:64000 --tmpfs /data/db mongo:7.0.50 --replSet rs0 --bind_ip_all
 docker exec test-mongo mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
 TEST_DATABASE='mongodb://127.0.0.1:27017/?directConnection=true' bun run test apps/server
 ```
