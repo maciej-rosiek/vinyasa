@@ -120,7 +120,7 @@ A pull request has two pages too:
 - **Overview** has the description, the discussion and the commits. At the right are the reviewers, the checks, the labels, the assignees and the branches. With the rights for it, you change them there, and also the title and the description. Your own comments have buttons to edit and delete them.
 - **Changes** has the files, in one column or side by side. Point at a line and press the `+` to comment on it. **Comment now** sends it alone. **Add to review** keeps it as a draft in your browser until you send the review.
 
-**Review** sends your drafts with a comment, an approval or a request for changes. The merge button offers the methods that the repository allows. When merging is not possible, it says why: conflicts, an outdated branch, or rules that are not met. The `...` menu turns a pull request into a draft, closes it and opens it again.
+**Review** sends your drafts with a comment, an approval or a request for changes. On your own pull request the button is called **Send comments**, and it appears once you have a draft. The merge button offers the methods that the repository allows. When merging is not possible, it says why: conflicts, an outdated branch, or rules that are not met. The `...` menu turns a pull request into a draft, closes it and opens it again.
 
 The filter and the display options have **Pull request**, for example to find all issues whose pull request is in review.
 

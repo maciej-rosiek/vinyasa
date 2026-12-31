@@ -29,6 +29,7 @@ Your organization keeps its task tracker as the place where the work lives. Viny
 - **No waiting.** Lists, filters and search answer at once, and so does every change that you make.
 - **Lists, tables and boards.** Group, sort and filter them by any field, choose the columns, change many issues at once, and share the views that your team needs.
 - **The keyboard for everything.** `Ctrl K` finds any issue or command, `Ctrl Z` takes a change back, `?` shows all shortcuts.
+- **Pull requests next to the issue.** Read the changes, review, edit and merge, with your own account at [GitHub](https://vinyasa-org.github.io/vinyasa/docs/code-hosts/github).
 - **Only your projects.** The sidebar has the projects that you work in and your favorites. The others are one search away.
 - **An inbox** for what happened on your issues.
 - **Your own account.** Everybody acts as themselves, so names, permissions and private projects stay as they are.
@@ -71,6 +72,7 @@ Open <http://localhost:4800> and choose "Open the demo workspace". It has 2,000 
 | [Using Vinyasa](https://vinyasa-org.github.io/vinyasa/docs/using-vinyasa) | Lists, views, projects, the inbox and all shortcuts |
 | [Coding agents](https://vinyasa-org.github.io/vinyasa/docs/agents) | An MCP server, so that agents can work with your issues |
 | [Run it for your organization](https://vinyasa-org.github.io/vinyasa/docs/hosting) | A server for everybody, sign-in, updates, backups, limits |
+| [Pull requests from GitHub](https://vinyasa-org.github.io/vinyasa/docs/code-hosts/github) | How to connect it, and who sees what |
 | [Settings](https://vinyasa-org.github.io/vinyasa/docs/configuration) | Every setting |
 | [How it works](https://vinyasa-org.github.io/vinyasa/docs/architecture) | For people who want to change the code |
 
