@@ -7,6 +7,7 @@ import { createMiddleware } from 'hono/factory';
 import { secureHeaders } from 'hono/secure-headers';
 import { stream } from 'hono/streaming';
 import { z } from 'zod';
+import type { AgentOwner, Agents } from '../agents/index.ts';
 import { SignInRefused } from '../auth/index.ts';
 import type { Auth } from '../auth/index.ts';
 import type { Config } from '../config/index.ts';
@@ -31,13 +32,14 @@ export interface AppOptions {
   auth: Auth;
   accounts: Accounts;
   engine: SyncEngine;
+  agents: Agents;
   webRoot: string;
 }
 
-export async function memberFor(
-  { auth, accounts, engine }: Pick<AppOptions, 'auth' | 'accounts' | 'engine'>,
+export async function ownerFor(
+  { auth, accounts }: Pick<AppOptions, 'auth' | 'accounts'>,
   token: string | undefined,
-): Promise<Member | null> {
+): Promise<AgentOwner | null> {
   const session = await auth.sessions.find(token);
   if (!session || session.providerId === null) {
     return null;
@@ -46,11 +48,19 @@ export async function memberFor(
   if (!link || !(await accounts.isActive(session.providerId, link.userId))) {
     return null;
   }
-  return engine.member(session.providerId, link.workspaceId, link.userId);
+  return { personId: session.personId, providerId: session.providerId, ...link };
+}
+
+export async function memberFor(
+  options: Pick<AppOptions, 'auth' | 'accounts' | 'engine'>,
+  token: string | undefined,
+): Promise<Member | null> {
+  const owner = await ownerFor(options, token);
+  return owner && options.engine.member(owner.providerId, owner.workspaceId, owner.userId);
 }
 
 export function createApp(options: AppOptions): Hono {
-  const { config, engine, webRoot } = options;
+  const { config, engine, agents, webRoot } = options;
 
   const signedIn = createMiddleware<{ Variables: { member: Member } }>(async (context, next) => {
     const member = await memberFor(options, getCookie(context, SESSION_COOKIE));
@@ -117,6 +127,10 @@ export function createApp(options: AppOptions): Hono {
       return next();
     })
     .route('/', signInRoutes(options))
+    .route(
+      '/agents',
+      agents.apiRoutes((context) => ownerFor(options, getCookie(context, SESSION_COOKIE))),
+    )
     .route('/', replicaRoutes);
 
   const app = new Hono()
@@ -134,6 +148,7 @@ export function createApp(options: AppOptions): Hono {
       }),
     )
     .route('/api', api)
+    .route('/', agents.publicRoutes)
     .use('/assets/*', async (context, next) => {
       await next();
       if (context.res.ok) {

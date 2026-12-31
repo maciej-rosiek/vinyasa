@@ -1,5 +1,5 @@
 import type { CommandEnvelope, CommandOutcome, Focus, RecordLine } from '@vinyasa/core';
-import { ProviderError } from '../providers/port.ts';
+import { ProviderError, isGone } from '../providers/port.ts';
 import type { WebhookAnswer } from '../providers/port.ts';
 import type { Database } from '../storage/index.ts';
 import type { Accounts } from './accounts.ts';
@@ -23,6 +23,8 @@ const TICK_MS = 500;
 const MAX_CONCURRENT_JOBS = 4;
 const PAUSE_AFTER_OUTAGE_MS = 5_000;
 const PAUSE_AFTER_REFUSAL_MS = 120_000;
+const CATCH_UP_MS = 3_000;
+const VISIT_MS = 600_000;
 
 export interface SyncPace {
   focusedProjectMs: number;
@@ -32,6 +34,7 @@ export interface SyncPace {
   assignedMs: number;
   projectListMs: number;
   directoryMs: number;
+  signInCheckMs: number;
 }
 
 export const DEFAULT_PACE: SyncPace = {
@@ -42,6 +45,7 @@ export const DEFAULT_PACE: SyncPace = {
   assignedMs: 60_000,
   projectListMs: 300_000,
   directoryMs: 900_000,
+  signInCheckMs: 3_600_000,
 };
 
 export interface LiveListener {
@@ -70,6 +74,8 @@ export class SyncEngine {
   readonly #presences = new Set<Presence>();
   readonly #lastRun = new Map<string, number>();
   readonly #running = new Map<string, Promise<void>>();
+  readonly #prepared = new Set<string>();
+  readonly #visits = new Map<string, { presence: Presence; end: NodeJS.Timeout }>();
   #timer: NodeJS.Timeout | undefined;
 
   constructor(options: EngineOptions) {
@@ -86,6 +92,7 @@ export class SyncEngine {
 
   async stop(): Promise<void> {
     clearInterval(this.#timer);
+    this.#visits.forEach(({ end }) => clearTimeout(end));
     await Promise.allSettled(this.#running.values());
   }
 
@@ -108,6 +115,39 @@ export class SyncEngine {
         this.#presences.delete(presence);
       },
     };
+  }
+
+  async visit(member: Member): Promise<void> {
+    const key = `${member.replica.id}/${member.userId}`;
+    const knowsProjects = [...member.replica.knownGrantsOf(member.userId)].some((scope) => scope.startsWith(projectScope('')));
+    if (!knowsProjects && !this.#prepared.has(key)) {
+      await this.#prepare(member, `${key}/directory`);
+    }
+    this.#prepared.add(key);
+    const known = this.#visits.get(key);
+    if (known) {
+      clearTimeout(known.end);
+      this.#presences.delete(known.presence);
+    }
+    const presence: Presence = { member, focus: { projectIds: [] }, listener: { changed() {}, signedOut() {} } };
+    const end = setTimeout(() => {
+      this.#visits.delete(key);
+      this.#presences.delete(presence);
+    }, VISIT_MS);
+    this.#visits.set(key, { presence, end });
+    this.#presences.add(presence);
+  }
+
+  async catchUpProject(member: Member, projectId: string): Promise<void> {
+    const job = projectJob(member.replica.id, projectId);
+    this.#runEvery(CATCH_UP_MS, job, member, () => this.#syncProject(member, projectId, false), true);
+    await this.#running.get(job);
+  }
+
+  async catchUpAssigned(member: Member): Promise<void> {
+    const job = `${member.replica.id}/${member.userId}/assigned`;
+    this.#runEvery(CATCH_UP_MS, job, member, () => this.#syncAssigned(member), true);
+    await this.#running.get(job);
   }
 
   run(member: Member, commands: CommandEnvelope[]): Promise<CommandOutcome[]> {
@@ -210,6 +250,18 @@ export class SyncEngine {
     }
   }
 
+  async #prepare(member: Member, job: string): Promise<void> {
+    try {
+      await syncDirectory(member);
+      await syncProjectList(member);
+    } catch (error) {
+      await this.#handleFailure(member, job, error);
+      if (!isGone(error)) {
+        throw error;
+      }
+    }
+  }
+
   async #syncProjects(member: Member): Promise<void> {
     const projects = await syncProjectList(member);
     const own = projects.filter(({ memberIds, ownerId }) => ownerId === member.userId || memberIds.includes(member.userId));
@@ -278,6 +330,10 @@ export class SyncEngine {
 
   async signOut({ providerId, userId }: Member): Promise<void> {
     await this.#options.accounts.deactivate(providerId, userId);
+    this.disconnect(providerId, userId);
+  }
+
+  disconnect(providerId: string, userId: string): void {
     for (const presence of this.#presences) {
       if (presence.member.providerId === providerId && presence.member.userId === userId) {
         this.#presences.delete(presence);

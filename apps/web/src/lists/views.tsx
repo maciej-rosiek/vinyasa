@@ -1,20 +1,18 @@
 import type { View, ViewSharing } from '@vinyasa/core';
+import { byName, defaultDisplayOf, isDefaultDisplay, parseDisplay, sourceFrom, sourceKey } from '@vinyasa/lists';
+import type { Display, TaskSource } from '@vinyasa/lists';
 import { Copy, Ellipsis, Globe, Layers, Link2, Lock, Pencil, Trash2, UsersRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { ProjectMark } from '../pickers/options.tsx';
 import { useQuery, useRecord, useReplica } from '../replica/index.ts';
-import { byName, useActions } from '../tasks/actions.ts';
+import { useActions } from '../tasks/actions.ts';
 import { Button, IconButton } from '../ui/button.tsx';
 import { copyText } from '../ui/copy.ts';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
 import { showToast } from '../ui/toasts.tsx';
-import { isDefaultDisplay, parseDisplay } from './display.ts';
-import type { Display } from './display.ts';
 import { changeDraft, discardDraft, useDraft } from './drafts.ts';
-import { defaultDisplayOf, sourceFrom, sourceKey } from './source.ts';
-import type { TaskSource } from './source.ts';
 import { Notice, TaskScreen } from './task-screen.tsx';
 import { useFocus } from './use-focus.ts';
 

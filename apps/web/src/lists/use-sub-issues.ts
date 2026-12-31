@@ -1,9 +1,9 @@
 import type { Task } from '@vinyasa/core';
+import { MAX_DEPTH } from '@vinyasa/lists';
 import { useEffect, useState } from 'react';
 import { useReplica } from '../replica/index.ts';
 import type { Store } from '../replica/index.ts';
 import { useLatest } from '../ui/use-latest.ts';
-import { MAX_DEPTH } from './trees.ts';
 
 const PARENTS_PER_REQUEST = 20;
 

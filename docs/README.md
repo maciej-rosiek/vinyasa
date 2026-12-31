@@ -4,6 +4,7 @@
 
 - [Getting started](getting-started.md): the demo, and your own workspace on your computer
 - [Using Vinyasa](using-vinyasa.md): lists, views, projects, the inbox and all shortcuts
+- [Coding agents](agents.md): connect one, what it can do, and how the access is protected
 
 **Run it**
 

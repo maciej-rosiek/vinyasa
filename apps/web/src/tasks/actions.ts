@@ -1,11 +1,10 @@
 import { EMPTY_DOCUMENT, TEMPORARY_ID_PREFIX, isClosed, positionAmongSiblings } from '@vinyasa/core';
 import type { Command, CommandOf, Priority, RichNode, Status, StatusKind, Task, View } from '@vinyasa/core';
+import { insertionsOf, neighborsAtDrop, positionIn, primaryProjectId, returnsOf, statusOf, statusesOf } from '@vinyasa/lists';
+import type { Insertion, Neighbors } from '@vinyasa/lists';
 import { createContext, useContext } from 'react';
 import type { Replica, Store } from '../replica/index.ts';
 import { showToast } from '../ui/toasts.tsx';
-import { insertionsOf, neighborsAtDrop, returnsOf } from './arranging.ts';
-import type { Insertion, Neighbors } from './arranging.ts';
-import { positionIn, primaryProjectId, statusOf, statusesOf } from './statuses.ts';
 
 const DELETE_DELAY_MS = 5_000;
 const UNDO_DEPTH = 50;
@@ -356,10 +355,6 @@ export function temporaryId(): string {
 
 export function countOf(count: number): string {
   return count === 1 ? '1 issue' : `${count} issues`;
-}
-
-export function byName(left: { name: string }, right: { name: string }): number {
-  return left.name.localeCompare(right.name);
 }
 
 function statusOfKind(statuses: Status[], kind: StatusKind): Status | undefined {

@@ -1,5 +1,16 @@
 import { ListFilter } from 'lucide-react';
 import type { Task } from '@vinyasa/core';
+import {
+  NO_FILTER,
+  groupTasks,
+  isDefaultDisplay,
+  neighborsToward,
+  propertiesIn,
+  searchTasks,
+  tasksFrom,
+  visibleTasks,
+} from '@vinyasa/lists';
+import type { Direction, Display, ListContext, TaskGroup, TaskSource } from '@vinyasa/lists';
 import type { ReactNode } from 'react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
@@ -7,8 +18,6 @@ import { useQuery, useRecord, useReplica } from '../replica/index.ts';
 import { openComposer } from '../tasks/composer-state.ts';
 import { useActions } from '../tasks/actions.ts';
 import type { NewTask } from '../tasks/actions.ts';
-import { neighborsToward } from '../tasks/arranging.ts';
-import type { Direction } from '../tasks/arranging.ts';
 import { useArrangement } from '../tasks/use-arrangement.ts';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
@@ -17,24 +26,13 @@ import { showToast } from '../ui/toasts.tsx';
 import { useLatest } from '../ui/use-latest.ts';
 import { columnsOf } from './columns.ts';
 import { DisplayMenu } from './display-menu.tsx';
-import type { Display } from './display.ts';
-import { isDefaultDisplay } from './display.ts';
 import { dropTasks, isArrangeable } from './drop.ts';
 import { FilterBar } from './filter-bar.tsx';
 import { AddFilterMenu } from './filter-menu.tsx';
 import type { AddingFilter } from './filter-menu.tsx';
-import { visibleTasks } from './filtering.ts';
-import { NO_FILTER } from './filters.ts';
-import { groupTasks } from './grouping.ts';
-import type { TaskGroup } from './grouping.ts';
-import { propertiesIn } from './properties.ts';
-import type { ListContext } from './properties.ts';
-import { searchTasks } from './list-search.ts';
 import { SearchField, useListQuery } from './search-field.tsx';
 import { SelectionBar } from './selection-bar.tsx';
 import { shownFieldsOf } from './shown-fields.ts';
-import { tasksFrom } from './source.ts';
-import type { TaskSource } from './source.ts';
 import { TaskBoard } from './task-board.tsx';
 import { TaskList } from './task-list.tsx';
 import type { TaskCollectionProps } from './task-list.tsx';

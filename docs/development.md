@@ -10,11 +10,13 @@ How the parts work together: [How it works](architecture.md). Commands and rules
 | `apps/server/src/providers/` | The port to a task tracker, and one folder for each |
 | `apps/server/src/sync/` | The mirror, who sees what, the jobs that sync, the execution of commands |
 | `apps/server/src/storage/` | The database port, SQLite and Postgres, the encryption of tokens |
+| `apps/server/src/agents/` | The MCP server for coding agents, its tools, and the OAuth server that gives them access |
+| `packages/lists/src/` | What a list shows, for the browser and for agents: filters, grouping, ordering, search, inherited fields, dates |
 | `apps/server/src/auth/`, `mail/`, `config/`, `api/` | Sign-in, mail, settings, HTTP and WebSocket |
 | `apps/web/src/replica/` | The copy in the browser, the outbox, the projection of commands |
-| `apps/web/src/lists/` | Lists, tables, boards, filters, grouping, views, sub-issue trees |
+| `apps/web/src/lists/` | The screens of lists, tables, boards, filters and views, sub-issue trees |
 | `apps/web/src/tasks/` | The page of an issue, the actions on issues, the composer |
-| `apps/web/src/pickers/`, `projects/`, `inbox/`, `shell/`, `sign-in/` | The menus that change a value, and the other screens |
+| `apps/web/src/pickers/`, `projects/`, `inbox/`, `agents/`, `shell/`, `sign-in/` | The menus that change a value, and the other screens |
 | `apps/web/src/rich-text/` | The editor and the read-only view |
 | `apps/web/src/ui/` | Building blocks without knowledge of issues. Look here before you write a new one |
 | `packages/fake-asana/` | The simulated Asana, its seed for the demo, and its made-up colleagues |
@@ -28,24 +30,26 @@ How the parts work together: [How it works](architecture.md). Commands and rules
 2. Project it in `apps/web/src/replica/overlay.ts`, so the person sees it at once.
 3. Execute it in the provider, for Asana in `execute.ts`.
 4. Offer it in `apps/web/src/tasks/actions.ts`. All menus, shortcuts and drags go through there, and it makes the action work for a selection and with undo.
+5. When it helps an agent, offer it in `apps/server/src/agents/tools/`.
 
 **A new field of the issue**
 
 1. Add it to `Task` in `packages/core/src/model.ts`, and fill it in the mapping of the provider.
-2. For filters, grouping, columns and search, see `fields.tsx`, `filters.ts`, `grouping.ts`, `columns.ts` and `list-search.ts` in `apps/web/src/lists/`.
+2. For filters, grouping, columns and search, see `filters.ts`, `filtering.ts`, `grouping.ts` and `list-search.ts` in `packages/lists/src/`, and `fields.tsx` and `columns.ts` in `apps/web/src/lists/`.
+3. Show it to agents in `apps/server/src/agents/tools/present.ts`.
 
 Records that are already in a database do not have a new field until the next sync of the issue or the project.
 
 **A new option of a list**
 
-Add it to the schema in `apps/web/src/lists/display.ts` with a default. Saved views are stored in this format, so old ones must stay readable.
+Add it to the schema in `packages/lists/src/display.ts` with a default. Saved views are stored in this format, so old ones must stay readable.
 
 **Another task tracker**: [Add a provider](architecture.md#add-a-provider). Another sign-in method, mail service or database: one file and one line in the list next to it.
 
 ## Good to know
 
 - An issue that was just created has a temporary id until the tracker answers. `store.realId` and the server translate it. Do not store it anywhere else.
-- `task.placements` can be empty: a sub-issue, or an issue without a project. For the fields use `fieldsOf` in `apps/web/src/tasks/inherited-fields.ts`, not the placements.
+- `task.placements` can be empty: a sub-issue, or an issue without a project. For the fields use `fieldsOf` in `packages/lists/src/inherited-fields.ts`, not the placements.
 - An action on a row applies to the selection when the row is selected. Use `idsWithSelection` in `targets.ts`.
 - For a field with several values, change one option with `setPropertyOption`. Writing the whole list to several issues overwrites what each of them had.
 - What must survive a reload goes through `apps/web/src/ui/storage.ts`: `storedFlag` for the browser, `keptInTab` for the tab.

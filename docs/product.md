@@ -53,6 +53,7 @@ The code and the app use the same words for all trackers.
 | View | A source and a display, saved under a name, private or shared |
 | Command | A change that a person makes |
 | Provider | The adapter to one task tracker |
+| Agent | A program that works with the issues of one person through MCP, for example a coding agent |
 | Replica | The copy of a workspace: on the server for all its people, in the browser for one person |
 
 ## Decisions
@@ -70,6 +71,10 @@ The code and the app use the same words for all trackers.
 | A filter joins conditions with "and" or "or", and a group of conditions always joins the other way | Covers real questions without an editor for nested brackets |
 | A sub-issue without a project has the fields of the project of its nearest parent | The tracker does the same |
 | Development and tests run against a simulated Asana | Nobody needs an account, and the real client and sync code run |
+| Coding agents get their access from Vinyasa, after a person approved it. The identity service of the organization only signs people in | Agents must follow the permissions of the person in the tracker, and nobody has to register each agent there |
+| An agent works as a person, never as itself | The same reason as for the missing bot account |
+| Access tokens are off until the server allows them, and always end | A copied token works for everybody who has it |
+| Agents cannot delete | It cannot be taken back in every tracker, and an agent can be wrong |
 | Bun runs the server, installs the packages and runs the scripts | One tool, and `.ts` files without a build |
 
 ## Not planned

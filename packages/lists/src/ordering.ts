@@ -1,9 +1,9 @@
 import type { Task } from '@vinyasa/core';
-import type { Store } from '../replica/index.ts';
-import { KIND_ORDER, positionIn, statusOf } from '../tasks/statuses.ts';
 import type { Display, Ordering } from './display.ts';
 import { valueOf } from './properties.ts';
 import type { ListContext, PropertyField } from './properties.ts';
+import type { Records } from './records.ts';
+import { KIND_ORDER, positionIn, statusOf } from './statuses.ts';
 
 type SortKey = string | number | null;
 type Comparison = (left: Task, right: Task) => number;
@@ -15,19 +15,19 @@ export function isNewestFirst(orderBy: Ordering): boolean {
   return NEWEST_FIRST.includes(orderBy);
 }
 
-export function comparisonOf(display: Display, context: ListContext, store: Store): Comparison {
+export function comparisonOf(display: Display, context: ListContext, records: Records): Comparison {
   const { orderBy, isReversed, thenBy, isThenReversed } = display;
-  const first = comparisonBy(orderBy, isReversed, context, store);
+  const first = comparisonBy(orderBy, isReversed, context, records);
   const second =
     thenBy === null || thenBy === orderBy
       ? (left: Task, right: Task) => compareTies(orderBy, left, right)
-      : comparisonBy(thenBy, isThenReversed, context, store);
+      : comparisonBy(thenBy, isThenReversed, context, records);
   return (left, right) => first(left, right) || second(left, right) || compareAge(left, right);
 }
 
-function comparisonBy(orderBy: Ordering, isReversed: boolean, context: ListContext, store: Store): Comparison {
+function comparisonBy(orderBy: Ordering, isReversed: boolean, context: ListContext, records: Records): Comparison {
   const keys = new Map<string, SortKey>();
-  const read = sortKeyOf(orderBy, context, store);
+  const read = sortKeyOf(orderBy, context, records);
   const keyOf = (task: Task): SortKey => {
     const known = keys.get(task.id);
     if (known !== undefined) {
@@ -63,9 +63,9 @@ function dayKey(day: string | null): number | null {
   return day === null ? null : Date.parse(day);
 }
 
-function sortKeyOf(orderBy: Ordering, context: ListContext, store: Store): (task: Task) => SortKey {
+function sortKeyOf(orderBy: Ordering, context: ListContext, records: Records): (task: Task) => SortKey {
   const { projectId } = context;
-  const nameOf = (userId: string | null) => (userId === null ? null : (store.get('user', userId)?.name ?? null));
+  const nameOf = (userId: string | null) => (userId === null ? null : (records.get('user', userId)?.name ?? null));
   switch (orderBy) {
     case 'manual':
       return (task) => positionIn(task, projectId);
@@ -86,7 +86,7 @@ function sortKeyOf(orderBy: Ordering, context: ListContext, store: Store): (task
     case 'assignee':
       return ({ assigneeId }) => nameOf(assigneeId);
     case 'status': {
-      const statuses = projectId === null ? [] : (store.get('project', projectId)?.statuses ?? []);
+      const statuses = projectId === null ? [] : (records.get('project', projectId)?.statuses ?? []);
       return (task) => {
         const status = statusOf(task, projectId);
         return projectId === null ? KIND_ORDER.indexOf(status.kind) : statuses.findIndex(({ id }) => id === status.id);

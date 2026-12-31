@@ -1,11 +1,10 @@
 import type { Property, Task } from '@vinyasa/core';
+import { dayLabel, shortDate } from '@vinyasa/lists';
+import type { ColumnField, PropertyField } from '@vinyasa/lists';
 import type { ReactNode } from 'react';
 import type { PickerKind } from '../pickers/picker-state.ts';
 import { useQuery, useRecord } from '../replica/index.ts';
 import { PropertyEditor } from '../tasks/property-editor.tsx';
-import { dayLabel, shortDate } from '../ui/dates.ts';
-import type { ColumnField } from './display.ts';
-import type { PropertyField } from './properties.ts';
 import { CELL_BUTTON, PickerButton, TaskAssignee, TaskDueDate, TaskLabels, TaskPriority, TaskProject, TaskStatus } from './task-parts.tsx';
 
 export interface TaskCellProps {

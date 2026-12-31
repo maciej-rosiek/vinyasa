@@ -1,9 +1,10 @@
 import type { Project } from '@vinyasa/core';
+import { STATUS_KIND_LABEL } from '@vinyasa/lists';
 import { ExternalLink } from 'lucide-react';
 import { useReplica } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
 import { Dialog } from '../ui/dialog.tsx';
-import { STATUS_KIND_LABEL, StatusIcon } from '../ui/icons.tsx';
+import { StatusIcon } from '../ui/icons.tsx';
 
 export function ProjectSettings({ project, onClose }: { project: Project; onClose(): void }) {
   const actions = useActions();

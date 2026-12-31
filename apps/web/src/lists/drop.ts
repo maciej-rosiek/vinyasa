@@ -1,11 +1,9 @@
+import { groupPath, hasSubgroups, neighborsAtDrop } from '@vinyasa/lists';
+import type { Display, GroupValue, TaskGroup } from '@vinyasa/lists';
 import type { Actions } from '../tasks/actions.ts';
-import { neighborsAtDrop } from '../tasks/arranging.ts';
 import { showToast } from '../ui/toasts.tsx';
-import type { Display } from './display.ts';
 import type { Drag, DropTarget } from './drag.ts';
-import { groupPath, hasSubgroups } from './grouping.ts';
 import { isTreeGroup } from './trees.ts';
-import type { GroupValue, TaskGroup } from './grouping.ts';
 
 export function dropTasks(
   actions: Actions,

@@ -5,8 +5,9 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { CookieOptions } from 'hono/utils/cookie';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { APPROVE_PATH, REQUEST_COOKIE } from '../agents/index.ts';
 import { SignInRefused, newToken } from '../auth/index.ts';
-import type { Auth, PendingSignIn } from '../auth/index.ts';
+import type { Auth, Identity, PendingSignIn } from '../auth/index.ts';
 import type { Config } from '../config/index.ts';
 import type { Credentials, Provider } from '../providers/port.ts';
 import { ProviderError } from '../providers/port.ts';
@@ -36,8 +37,8 @@ export interface SignInRoutesOptions {
 }
 
 export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): Hono {
-  const { people, sessions, methods, emailLinks } = auth;
-  const { origin, asana } = config;
+  const { people, sessions, signIns, methods, emailLinks } = auth;
+  const { origin, asana, agents } = config;
   const cookie: CookieOptions = { httpOnly: true, sameSite: 'Lax', secure: origin.startsWith('https:'), path: '/' };
 
   const currentSession = (context: Context) => sessions.find(getCookie(context, SESSION_COOKIE));
@@ -46,7 +47,11 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
     setCookie(context, SESSION_COOKIE, await sessions.start(personId, providerId), { ...cookie, maxAge: sessions.days * DAY_SECONDS });
   }
 
-  async function signIn(context: Context, personId: string): Promise<void> {
+  const landing = (context: Context) => (getCookie(context, REQUEST_COOKIE) === undefined ? '/' : APPROVE_PATH);
+
+  async function signIn(context: Context, identity: Identity): Promise<void> {
+    const personId = await people.signIn(identity);
+    await signIns.record(personId, identity.method, identity.refreshToken);
     const links = await Promise.all(accounts.providers().map(async ({ id }) => ((await people.connection(personId, id)) ? [id] : [])));
     await startSession(context, personId, links.flat()[0] ?? null);
   }
@@ -75,6 +80,7 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
     if (session && token !== undefined) {
       await sessions.useProvider(token, provider.id);
     } else {
+      await signIns.record(personId, provider.id, undefined);
       await startSession(context, personId, provider.id);
     }
   }
@@ -135,7 +141,10 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
       return null;
     }
     const { id, name } = accounts.provider(providerId);
-    return { state: 'connected', session: { person, userId: link.userId, provider: { id, name }, workspace, workspaces } };
+    return {
+      state: 'connected',
+      session: { person, userId: link.userId, provider: { id, name }, workspace, workspaces, hasAgents: agents.oauth || agents.tokens },
+    };
   }
 
   function signInOptions(): SignInOptions {
@@ -189,8 +198,8 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
       if (!identity) {
         return context.json({ message: 'This link was already used, or it is too old' }, 400);
       }
-      await signIn(context, await people.signIn(identity));
-      return context.body(null, 204);
+      await signIn(context, identity);
+      return context.json({ path: landing(context) });
     })
 
     .get('/sign-in/with/:method', (context) => {
@@ -209,8 +218,8 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
       return redirecting(context, async () => {
         const pending = endPending(context, method.info.id);
         const identity = await method.finish(new URL(context.req.url), signInCallback(origin, method.info.id), pending);
-        await signIn(context, await people.signIn(identity));
-        return '/';
+        await signIn(context, identity);
+        return landing(context);
       });
     })
 
@@ -238,7 +247,7 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
         }
         const credentials = await oauth.exchange({ code, redirectUrl: connectCallback(origin, provider.id), codeVerifier });
         await connect(context, provider, credentials);
-        return '/';
+        return landing(context);
       });
     })
 

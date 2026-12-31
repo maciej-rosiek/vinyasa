@@ -1,10 +1,10 @@
 import type { Property, PropertyValue, Task } from '@vinyasa/core';
+import { fieldsOf } from '@vinyasa/lists';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useState } from 'react';
 import { useQuery } from '../replica/index.ts';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { storedFlag } from '../ui/storage.ts';
-import { fieldsOf } from './inherited-fields.ts';
 import { PropertyEditor } from './property-editor.tsx';
 import { Group } from './task-properties.tsx';
 

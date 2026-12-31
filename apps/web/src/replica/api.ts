@@ -1,4 +1,15 @@
-import type { CommandEnvelope, CommandOutcome, PullLine, RecordLine, SearchResult, SessionAnswer } from '@vinyasa/core';
+import type {
+  AgentApproval,
+  AgentOverview,
+  AgentRequest,
+  NewAgentToken,
+  CommandEnvelope,
+  CommandOutcome,
+  PullLine,
+  RecordLine,
+  SearchResult,
+  SessionAnswer,
+} from '@vinyasa/core';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -39,8 +50,8 @@ export const api = {
     await post('/sign-in/email', { email });
   },
 
-  async redeemSignInLink(token: string): Promise<void> {
-    await post('/sign-in/email/redeem', { token });
+  async redeemSignInLink(token: string): Promise<{ path: string }> {
+    return (await post('/sign-in/email/redeem', { token })).json();
   },
 
   async connectWithToken(providerId: string, token: string): Promise<void> {
@@ -78,6 +89,30 @@ export const api = {
     const form = new FormData();
     form.set('file', file);
     return (await request(`/tasks/${taskId}/attachments`, { method: 'POST', body: form })).json();
+  },
+
+  async agents(): Promise<AgentOverview> {
+    return (await request('/agents')).json();
+  },
+
+  async agentRequest(): Promise<AgentRequest> {
+    return (await request('/agents/request')).json();
+  },
+
+  async approveAgent(approval: AgentApproval): Promise<{ url: string }> {
+    return (await post('/agents/request/approve', approval)).json();
+  },
+
+  async refuseAgent(): Promise<{ url: string }> {
+    return (await post('/agents/request/refuse', {})).json();
+  },
+
+  async createAgentToken(wanted: NewAgentToken): Promise<{ token: string }> {
+    return (await post('/agents/tokens', wanted)).json();
+  },
+
+  async disconnectAgent(id: string): Promise<void> {
+    await request(`/agents/${id}`, { method: 'DELETE' });
   },
 
   async search(query: string, signal: AbortSignal): Promise<SearchResult[]> {

@@ -1,4 +1,5 @@
 import { isEmptyDocument } from '@vinyasa/core';
+import { PRIORITY_LABEL, dayLabel, progressOf, statusesOf } from '@vinyasa/lists';
 import { CalendarDays, CornerDownRight, Tag } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -19,9 +20,8 @@ import { useQuery, useRecord } from '../replica/index.ts';
 import { RichTextEditor } from '../rich-text/index.tsx';
 import { Avatar } from '../ui/avatar.tsx';
 import { Button } from '../ui/button.tsx';
-import { dayLabel } from '../ui/dates.ts';
 import { Dialog } from '../ui/dialog.tsx';
-import { PRIORITY_LABEL, PriorityIcon, StatusIcon } from '../ui/icons.tsx';
+import { PriorityIcon, StatusIcon } from '../ui/icons.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuProps } from '../ui/menu.tsx';
@@ -29,7 +29,6 @@ import { showToast } from '../ui/toasts.tsx';
 import { emptyTask, useActions } from './actions.ts';
 import type { NewTask } from './actions.ts';
 import { composer } from './composer-state.ts';
-import { progressOf, statusesOf } from './statuses.ts';
 
 export function ComposerHost() {
   const defaults = useSharedValue(composer);

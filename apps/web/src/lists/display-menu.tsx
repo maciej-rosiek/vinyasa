@@ -1,3 +1,5 @@
+import { GROUPINGS, ORDERINGS, isGroupable, showsEveryColumn } from '@vinyasa/lists';
+import type { Display, Grouping, ListContext, Ordering } from '@vinyasa/lists';
 import { ArrowDownNarrowWide, ArrowUpNarrowWide, Columns3, List, SlidersHorizontal, Table2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -6,12 +8,7 @@ import { Popover } from '../ui/popover.tsx';
 import { Select } from '../ui/select.tsx';
 import type { Choice } from '../ui/select.tsx';
 import { directionLabel, sortedBy } from './columns.ts';
-import { GROUPINGS, ORDERINGS } from './display.ts';
-import type { Display, Grouping, Ordering } from './display.ts';
 import { describeField } from './fields.tsx';
-import { showsEveryColumn } from './grouping.ts';
-import { isGroupable } from './properties.ts';
-import type { ListContext } from './properties.ts';
 import { availableShownFields, defaultFields } from './shown-fields.ts';
 import { toggledTrees } from './trees.ts';
 

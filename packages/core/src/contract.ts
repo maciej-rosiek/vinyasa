@@ -66,6 +66,7 @@ export interface SessionInfo {
   provider: { id: string; name: string };
   workspace: Workspace;
   workspaces: Workspace[];
+  hasAgents: boolean;
 }
 
 export type SessionAnswer =
@@ -76,4 +77,62 @@ export type SessionAnswer =
 export interface SearchResult {
   id: string;
   title: string;
+}
+
+export const agentAccessSchema = z.enum(['read', 'write']);
+
+export type AgentAccess = z.infer<typeof agentAccessSchema>;
+
+export interface AgentRequest {
+  id: string;
+  appName: string;
+  appHost: string | null;
+  returnsTo: string;
+  returnsToThisComputer: boolean;
+  access: AgentAccess;
+}
+
+export const agentApprovalSchema = z.object({ requestId: z.string(), access: agentAccessSchema });
+
+export type AgentApproval = z.infer<typeof agentApprovalSchema>;
+
+export const newAgentTokenSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  access: agentAccessSchema,
+  days: z.number().int().min(1).max(90),
+});
+
+export type NewAgentToken = z.infer<typeof newAgentTokenSchema>;
+
+export interface Agent {
+  id: string;
+  kind: 'app' | 'token';
+  name: string;
+  access: AgentAccess;
+  person: Person;
+  isOwn: boolean;
+  createdAt: number;
+  usedAt: number | null;
+  expiresAt: number;
+}
+
+export interface AgentLogEntry {
+  id: string;
+  at: number;
+  agentName: string;
+  personName: string;
+  isOwn: boolean;
+  action: string;
+  taskId: string | null;
+  taskTitle: string | null;
+  problem: string | null;
+}
+
+export interface AgentOverview {
+  url: string;
+  acceptsApps: boolean;
+  acceptsTokens: boolean;
+  isAdmin: boolean;
+  agents: Agent[];
+  log: AgentLogEntry[];
 }

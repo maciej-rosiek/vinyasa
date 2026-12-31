@@ -1,5 +1,7 @@
 import { isClosed, positionAmongSiblings } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
+import { neighborsAtDrop, neighborsToward } from '@vinyasa/lists';
+import type { Neighbors } from '@vinyasa/lists';
 import { useEffect, useMemo } from 'react';
 import { useLocation } from 'wouter';
 import { startDrag } from '../lists/drag.ts';
@@ -11,8 +13,6 @@ import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
 import { useShared } from '../ui/keyed-state.ts';
 import { useShortcuts } from '../ui/shortcuts.ts';
 import { useActions } from './actions.ts';
-import { neighborsAtDrop, neighborsToward } from './arranging.ts';
-import type { Neighbors } from './arranging.ts';
 import { clearSelection, selection } from './targets.ts';
 import { useArrangement } from './use-arrangement.ts';
 

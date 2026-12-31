@@ -1,14 +1,14 @@
 import { isClosed } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
-import type { Store } from '../replica/index.ts';
-import { matches } from '../ui/menu.tsx';
+import { matches } from './labels.ts';
+import type { Records } from './records.ts';
 
-export function findTasks(store: Store, query: string, limit: number): Task[] {
+export function findTasks(records: Records, query: string, limit: number): Task[] {
   const wanted = query.trim().toLowerCase();
   if (wanted === '') {
     return [];
   }
-  return store
+  return records
     .all('task')
     .filter((task) => matches(`${task.key ?? ''} ${task.title}`, wanted))
     .map((task) => ({ task, score: scoreOf(task, wanted) }))

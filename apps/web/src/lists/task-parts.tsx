@@ -1,5 +1,6 @@
 import { isClosed } from '@vinyasa/core';
 import type { Label, Property, Task } from '@vinyasa/core';
+import { PRIORITY_LABEL, dayLabel, dueState, optionIdsOf, primaryProjectId, progressOf, statusOf, valueOf } from '@vinyasa/lists';
 import { CalendarDays } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import { useQuery, useRecord } from '../replica/index.ts';
@@ -7,11 +8,8 @@ import { openPicker } from '../pickers/picker-state.ts';
 import type { PickerKind } from '../pickers/picker-state.ts';
 import { Dot, ProjectMark } from '../pickers/options.tsx';
 import { idsWithSelection } from '../tasks/targets.ts';
-import { primaryProjectId, progressOf, statusOf } from '../tasks/statuses.ts';
 import { Avatar } from '../ui/avatar.tsx';
-import { dayLabel, dueState } from '../ui/dates.ts';
-import { PRIORITY_LABEL, PriorityIcon, StatusIcon } from '../ui/icons.tsx';
-import { optionIdsOf, valueOf } from './properties.ts';
+import { PriorityIcon, StatusIcon } from '../ui/icons.tsx';
 
 export const CELL_BUTTON = 'h-full w-full min-w-0 shrink! justify-start! gap-1.5 px-2 text-left hover:bg-active';
 

@@ -19,6 +19,7 @@
     "@tiptap/starter-kit": "3.35.3",
     "@tiptap/suggestion": "3.35.3",
     "@vinyasa/core": "workspace:*",
+    "@vinyasa/lists": "workspace:*",
     "clsx": "2.1.1",
     "idb": "8.0.4",
     "lucide-react": "1.97.0",

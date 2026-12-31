@@ -1,13 +1,11 @@
 import type { Priority, Status, User } from '@vinyasa/core';
+import { PRIORITY_LABEL, byName, inDays, parseDay, progressOf, weekdayLabel } from '@vinyasa/lists';
 import { useMemo } from 'react';
 import { ProjectPeople } from '../projects/project-people.tsx';
 import { rankedProjects } from '../projects/ranked-projects.ts';
 import { useQuery, useReplica } from '../replica/index.ts';
-import { byName } from '../tasks/actions.ts';
-import { progressOf } from '../tasks/statuses.ts';
 import { Avatar } from '../ui/avatar.tsx';
-import { inDays, parseDay, weekdayLabel } from '../ui/dates.ts';
-import { PRIORITY_LABEL, PriorityIcon, StatusIcon } from '../ui/icons.tsx';
+import { PriorityIcon, StatusIcon } from '../ui/icons.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
 
 export const NONE = 'none';

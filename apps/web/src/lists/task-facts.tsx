@@ -1,6 +1,6 @@
 import type { Task } from '@vinyasa/core';
+import { dayLabel } from '@vinyasa/lists';
 import { useRecord } from '../replica/index.ts';
-import { dayLabel } from '../ui/dates.ts';
 import type { ShownFields } from './shown-fields.ts';
 import { Estimate, TaskDueDate, TaskLabels, TaskProject, TaskProperty, TextChip } from './task-parts.tsx';
 

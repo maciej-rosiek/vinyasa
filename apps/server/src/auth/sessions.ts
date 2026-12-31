@@ -38,12 +38,17 @@ export class Sessions {
     if (token === undefined) {
       return null;
     }
-    const sql = 'SELECT person_id, provider FROM sessions WHERE token_hash = ? AND expires_at > ?';
+    const sql = `SELECT person_id, provider FROM sessions WHERE token_hash = ? AND expires_at > ?
+      AND NOT EXISTS (SELECT 1 FROM sign_ins WHERE sign_ins.person_id = sessions.person_id AND sign_ins.active = 0)`;
     return (await readRow(this.#database, sessionRow, sql, hashOfToken(token), Date.now())) ?? null;
   }
 
   async useProvider(token: string, providerId: string): Promise<void> {
     await write(this.#database, 'UPDATE sessions SET provider = ? WHERE token_hash = ?', providerId, hashOfToken(token));
+  }
+
+  async endAllOf(personId: string): Promise<void> {
+    await write(this.#database, 'DELETE FROM sessions WHERE person_id = ?', personId);
   }
 
   async end(token: string): Promise<void> {

@@ -1,7 +1,7 @@
 import type { Project } from '@vinyasa/core';
+import { byName } from '@vinyasa/lists';
 import { useQuery, useReplica } from '../replica/index.ts';
 import type { Store } from '../replica/index.ts';
-import { byName } from '../tasks/actions.ts';
 
 export function isOwn({ ownerId, memberIds }: Project, userId: string): boolean {
   return ownerId === userId || memberIds.includes(userId);

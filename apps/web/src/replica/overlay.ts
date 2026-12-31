@@ -146,7 +146,11 @@ function projectTask(command: Command, id: string, current: Task | undefined, co
         const sibling = siblingId === null ? undefined : context.read('task', siblingId);
         return sibling ? positionAmongSiblings(sibling) : null;
       };
-      return { ...current, childPosition: positionBetween(positionOf(command.afterId), positionOf(command.beforeId)) };
+      return {
+        ...current,
+        parentId: command.parentId,
+        childPosition: positionBetween(positionOf(command.afterId), positionOf(command.beforeId)),
+      };
     }
     case 'addToProject':
       return withPlacement(current, placementIn(command.projectId, command.statusId, null, context));

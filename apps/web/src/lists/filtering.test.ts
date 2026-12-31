@@ -1,11 +1,22 @@
 import type { Task } from '@vinyasa/core';
+import {
+  ME,
+  OVERDUE,
+  PROJECT_DISPLAY,
+  containing,
+  inDays,
+  lastDays,
+  nextDays,
+  parseDisplay,
+  period,
+  rangeOf,
+  toDay,
+  visibleTasks,
+  withOtherJoiner,
+  withOtherJoinerInGroup,
+} from '@vinyasa/lists';
+import type { Condition, Display, Filter, FilterField } from '@vinyasa/lists';
 import { describe, expect, test } from 'vite-plus/test';
-import { inDays, toDay } from '../ui/dates.ts';
-import { PROJECT_DISPLAY, parseDisplay } from './display.ts';
-import type { Display } from './display.ts';
-import { visibleTasks } from './filtering.ts';
-import { ME, OVERDUE, containing, lastDays, nextDays, period, rangeOf, withOtherJoiner, withOtherJoinerInGroup } from './filters.ts';
-import type { Condition, Filter, FilterField } from './filters.ts';
 import { typedValueOptions } from './typed-values.ts';
 
 const CONTEXT = { projectId: null, userId: 'ada', properties: new Map() };

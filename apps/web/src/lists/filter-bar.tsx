@@ -1,17 +1,24 @@
+import {
+  NO_FILTER,
+  OPERATORS,
+  hasManyValues,
+  isGroup,
+  otherMatch,
+  replacedRule,
+  tokenOf,
+  withOtherJoiner,
+  withOtherJoinerInGroup,
+} from '@vinyasa/lists';
+import type { Condition, Display, Filter, ListContext, Match, Operator, Place, Rule } from '@vinyasa/lists';
 import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button, IconButton } from '../ui/button.tsx';
 import { Menu } from '../ui/menu.tsx';
-import type { Display } from './display.ts';
 import { describeField } from './fields.tsx';
-import { hasManyValues } from './filtering.ts';
 import { labelOfTyped } from './typed-values.ts';
 import { ConditionMenu } from './filter-menu.tsx';
 import type { AddingFilter } from './filter-menu.tsx';
 import { useValueOptions } from './filter-values.tsx';
-import { NO_FILTER, OPERATORS, isGroup, otherMatch, replacedRule, tokenOf, withOtherJoiner, withOtherJoinerInGroup } from './filters.ts';
-import type { Condition, Filter, Match, Operator, Place, Rule } from './filters.ts';
-import type { ListContext } from './properties.ts';
 
 const NAMED_VALUES = 2;
 const WORD = { all: 'and', any: 'or' };

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { ApprovePage } from './agents/approve-page.tsx';
 import { ReplicaContext, useConnection } from './replica/index.ts';
 import { useSession } from './session.ts';
 import { Shell } from './shell/shell.tsx';
@@ -40,6 +41,9 @@ function Screen() {
     case 'unconnected':
       return <ConnectPage person={view.person} providers={view.providers} onChanged={reload} />;
     case 'connected':
+      if (location.pathname === '/connect-agent') {
+        return <ApprovePage session={view.session} onSessionChanged={reload} />;
+      }
       return replica && actions ? (
         <ReplicaContext value={replica}>
           <ActionsContext value={actions}>

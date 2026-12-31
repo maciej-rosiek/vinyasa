@@ -39,6 +39,69 @@ export function schema({ tableOptions }: { tableOptions: string }): string {
     expires_at BIGINT NOT NULL
   )${tableOptions};
 
+  CREATE TABLE IF NOT EXISTS sign_ins (
+    person_id TEXT PRIMARY KEY REFERENCES people (id),
+    method TEXT NOT NULL,
+    refresh_token TEXT,
+    signed_in_at BIGINT NOT NULL,
+    checked_at BIGINT NOT NULL,
+    active INTEGER NOT NULL
+  )${tableOptions};
+
+  CREATE TABLE IF NOT EXISTS agent_apps (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    redirect_urls TEXT NOT NULL,
+    used_at BIGINT NOT NULL
+  )${tableOptions};
+
+  CREATE TABLE IF NOT EXISTS agent_requests (
+    id_hash TEXT PRIMARY KEY,
+    data TEXT NOT NULL,
+    expires_at BIGINT NOT NULL
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS agent_requests_by_end ON agent_requests (expires_at);
+
+  CREATE TABLE IF NOT EXISTS agents (
+    id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL REFERENCES people (id),
+    provider TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    workspace_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    app_id TEXT,
+    name TEXT NOT NULL,
+    access TEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    used_at BIGINT,
+    expires_at BIGINT NOT NULL
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS agents_by_person ON agents (person_id);
+
+  CREATE TABLE IF NOT EXISTS agent_tokens (
+    token_hash TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    grant_data TEXT,
+    expires_at BIGINT NOT NULL,
+    used_at BIGINT
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS agent_tokens_by_agent ON agent_tokens (agent_id);
+
+  CREATE TABLE IF NOT EXISTS agent_log (
+    id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL,
+    agent_id TEXT NOT NULL,
+    agent_name TEXT NOT NULL,
+    at BIGINT NOT NULL,
+    action TEXT NOT NULL,
+    object TEXT,
+    task_id TEXT,
+    task_title TEXT,
+    problem TEXT
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS agent_log_by_time ON agent_log (at);
+
   CREATE TABLE IF NOT EXISTS email_links (
     token_hash TEXT PRIMARY KEY,
     email TEXT NOT NULL,

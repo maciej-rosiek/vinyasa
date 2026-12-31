@@ -1,3 +1,4 @@
+import { matches } from '@vinyasa/lists';
 import { Check } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
@@ -33,14 +34,6 @@ export interface MenuProps {
   onChoose(id: string): void;
   onBack?(): void;
   onClose(): void;
-}
-
-export function matches(text: string, query: string): boolean {
-  const lower = text.toLowerCase();
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .every((word) => lower.includes(word));
 }
 
 export function closenessOf({ label }: Pick<MenuOption, 'label'>, query: string): number {

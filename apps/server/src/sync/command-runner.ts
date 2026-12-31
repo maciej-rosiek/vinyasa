@@ -108,7 +108,7 @@ export class CommandRunner {
         return {
           ...command,
           taskId: await real(command.taskId),
-          parentId: await real(command.parentId),
+          parentId: command.parentId === null ? null : await real(command.parentId),
           beforeId: command.beforeId === null ? null : await real(command.beforeId),
           afterId: command.afterId === null ? null : await real(command.afterId),
         };
@@ -235,9 +235,16 @@ async function executeTaskCommand(member: Member, command: TaskCommand): Promise
       );
       return { createdId, touched: taskRecords(command.taskId) };
     }
-    case 'placeSubIssue':
+    case 'placeSubIssue': {
+      const formerParentId = task?.parentId ?? null;
+      const changedIds =
+        formerParentId === command.parentId ? [] : [command.taskId, formerParentId, command.parentId].filter((id) => id !== null);
+      for (const taskId of changedIds) {
+        await refreshTask(member, taskId, false);
+      }
       await placeAmongSiblings(replica, command);
-      return { createdId, touched: taskRecords(command.taskId) };
+      return { createdId, touched: [command.taskId, ...changedIds].flatMap(taskRecords) };
+    }
     case 'addComment':
     case 'editComment':
     case 'deleteComment':

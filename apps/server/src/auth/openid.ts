@@ -6,6 +6,8 @@ import {
   calculatePKCECodeChallenge,
   discovery,
   fetchUserInfo,
+  refreshTokenGrant,
+  ResponseBodyError,
 } from 'openid-client';
 import type { Configuration } from 'openid-client';
 import type { OpenIdConfig } from '../config/index.ts';
@@ -33,7 +35,7 @@ export function openIdMethod(config: OpenIdConfig, kind: SignInMethodInfo['kind'
     async begin(redirectUrl, { state, codeVerifier, nonce }) {
       const url = buildAuthorizationUrl(await issuer(), {
         redirect_uri: redirectUrl,
-        scope: 'openid email profile',
+        scope: config.rechecks ? 'openid email profile offline_access' : 'openid email profile',
         state,
         nonce,
         code_challenge: await calculatePKCECodeChallenge(codeVerifier),
@@ -66,7 +68,20 @@ export function openIdMethod(config: OpenIdConfig, kind: SignInMethodInfo['kind'
         email: profile.email,
         emailVerified: profile.email_verified === true || config.trustEmail,
         name: typeof profile.name === 'string' ? profile.name : profile.email,
+        refreshToken: config.rechecks ? tokens.refresh_token : undefined,
       };
+    },
+
+    async recheck(refreshToken) {
+      try {
+        const tokens = await refreshTokenGrant(await issuer(), refreshToken);
+        return { active: true, refreshToken: tokens.refresh_token ?? refreshToken };
+      } catch (error) {
+        if (error instanceof ResponseBodyError && error.error === 'invalid_grant') {
+          return { active: false };
+        }
+        throw error;
+      }
     },
   };
 }

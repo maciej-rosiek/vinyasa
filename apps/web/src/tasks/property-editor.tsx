@@ -1,14 +1,13 @@
 import type { Property, PropertyValue, Task } from '@vinyasa/core';
+import { dayLabel, fieldsOf } from '@vinyasa/lists';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Dot, NONE, dayOptions, typedDayOptions, useUserOptions } from '../pickers/options.tsx';
 import { useQuery, useStore } from '../replica/index.ts';
 import type { Store } from '../replica/index.ts';
-import { dayLabel } from '../ui/dates.ts';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
 import { useActions } from './actions.ts';
-import { fieldsOf } from './inherited-fields.ts';
 import { idsWithSelection } from './targets.ts';
 
 export interface PropertyEditorProps {

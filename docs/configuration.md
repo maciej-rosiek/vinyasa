@@ -38,6 +38,8 @@ Each provider has its own settings: [Asana](providers/asana.md#settings).
 
 With a restricted list, an address counts only when the sign-in method confirms it. A task tracker may not confirm addresses, so use another method together with a restricted list.
 
+The list counts when somebody signs in. A person who is taken off it keeps the current session until `SESSION_DAYS`, and an access token until its end. To stop somebody sooner, close the account with [`RECHECK`](#okta-auth0-and-other-openid-connect-issuers) on, or let an administrator disconnect the [agents](agents.md).
+
 Sign-ins with the same confirmed address belong to the same person.
 
 ## Sign-in methods
@@ -54,8 +56,11 @@ Choose a name (letters and digits) and set the variables with it. You can add se
 | `OPENID_<NAME>_ID`, `OPENID_<NAME>_SECRET` | The client |
 | `OPENID_<NAME>_LABEL` | The text on the button. Default: the name |
 | `OPENID_<NAME>_TRUST_EMAIL` | `1` when the issuer does not send `email_verified`, but you trust its addresses |
+| `OPENID_<NAME>_RECHECK` | `1` to ask the issuer every hour if the account is still active |
 
 Redirect URL: `ORIGIN/api/sign-in/with/<name>/callback`, with the name in lowercase.
+
+With `RECHECK`, Vinyasa signs a person out and stops their [agents](agents.md) within about an hour after the company closes the account. It needs refresh tokens: allow the grant type **Refresh Token** for the app in Okta, or **Allow Offline Access** for the API and the grant type in Auth0. When the issuer cannot be reached, nobody is signed out. Without `RECHECK`, a session and the agents of a person last until `SESSION_DAYS` after the last sign-in.
 
 ### Google and GitHub
 
@@ -86,3 +91,15 @@ A link works once, for 15 minutes. `MAIL` chooses the service that sends it.
 ```
 
 To add a service to the code, write one file in `apps/server/src/mail/` and add it to the list in `index.ts`.
+
+## Coding agents
+
+How they connect and what they can do: [Coding agents](agents.md).
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `AGENTS` | `oauth` | How agents get access. `oauth`: a person approves the app in the browser. `tokens`: people create access tokens. `oauth,tokens`: both. Empty: agents cannot connect |
+| `AGENT_APPS` | `*` | The hosts of the apps that may connect, for example `claude.ai,localhost`. An app with a published description counts by the host of the description, another one by the addresses that it returns to |
+| `ADMINS` | nobody | The addresses of the people who see and disconnect the agents of everybody. The sign-in method must confirm the address |
+
+An agent that a person approved also stops `SESSION_DAYS` after the last sign-in of that person, unless the company account is [checked every hour](#okta-auth0-and-other-openid-connect-issuers). After the next sign-in it goes on.

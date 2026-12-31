@@ -194,7 +194,10 @@ async function insertNextToNeighbor(
 }
 
 function neighborOf({ beforeId, afterId }: Pick<CommandOf<'placeTask'>, 'beforeId' | 'afterId'>): Payload {
-  return beforeId === null ? { insert_after: afterId } : { insert_before: beforeId };
+  if (beforeId !== null) {
+    return { insert_before: beforeId };
+  }
+  return afterId === null ? {} : { insert_after: afterId };
 }
 
 async function addToProject(context: ExecutionContext, { taskId, projectId, statusId }: CommandOf<'addToProject'>): Promise<void> {

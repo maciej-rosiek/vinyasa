@@ -1,3 +1,5 @@
+import { defaultDisplayOf, isDefaultDisplay, sourceKey } from '@vinyasa/lists';
+import type { PersonalTab, TaskSource } from '@vinyasa/lists';
 import { Settings } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
@@ -8,9 +10,6 @@ import { useRecord } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
 import { Button, IconButton } from '../ui/button.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
-import { isDefaultDisplay } from './display.ts';
-import { defaultDisplayOf, sourceKey } from './source.ts';
-import type { PersonalTab, TaskSource } from './source.ts';
 import { Notice, TaskScreen } from './task-screen.tsx';
 import { useDisplay } from './use-display.ts';
 import { useFocus } from './use-focus.ts';

@@ -9,15 +9,6 @@ const STATUS_COLOR: Record<StatusKind, string> = {
   canceled: '#8a8f98',
 };
 
-export const STATUS_KIND_LABEL: Record<StatusKind, string> = {
-  triage: 'Triage',
-  backlog: 'Backlog',
-  unstarted: 'Todo',
-  started: 'In progress',
-  completed: 'Done',
-  canceled: 'Canceled',
-};
-
 export function StatusIcon({ kind, progress = 0.5, size = 14 }: { kind: StatusKind; progress?: number; size?: number }) {
   const color = STATUS_COLOR[kind];
   return (
@@ -52,8 +43,6 @@ export function StatusIcon({ kind, progress = 0.5, size = 14 }: { kind: StatusKi
     </svg>
   );
 }
-
-export const PRIORITY_LABEL: Record<Priority, string> = { 0: 'No priority', 1: 'Urgent', 2: 'High', 3: 'Medium', 4: 'Low' };
 
 export function PriorityIcon({ priority, size = 16 }: { priority: Priority; size?: number }) {
   if (priority === 1) {

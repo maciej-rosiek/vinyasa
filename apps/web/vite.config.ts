@@ -10,6 +10,9 @@ export default defineConfig({
     port: 4810,
     proxy: {
       '/api': { target: API_SERVER, ws: true },
+      '/oauth': API_SERVER,
+      '/mcp': API_SERVER,
+      '/.well-known': API_SERVER,
     },
   },
   build: {

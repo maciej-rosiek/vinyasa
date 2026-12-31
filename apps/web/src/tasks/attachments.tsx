@@ -1,9 +1,9 @@
+import { timeAgo } from '@vinyasa/lists';
 import { FileText, Paperclip } from 'lucide-react';
 import { useRef } from 'react';
 import { useRecord } from '../replica/index.ts';
 import { imageUrl } from '../rich-text/rich-text-view.tsx';
 import { Button } from '../ui/button.tsx';
-import { timeAgo } from '../ui/dates.ts';
 import { viewImage } from './image-viewer.tsx';
 
 export function Attachments({ taskId, onFiles }: { taskId: string; onFiles(files: File[]): void }) {

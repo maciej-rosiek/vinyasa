@@ -1,5 +1,5 @@
+import type { Direction } from '@vinyasa/lists';
 import { SharedValue } from '../ui/keyed-state.ts';
-import type { Direction } from './arranging.ts';
 
 const NOTHING: ReadonlySet<string> = new Set();
 

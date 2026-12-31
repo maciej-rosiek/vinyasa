@@ -24,6 +24,8 @@ const flag = z
   .optional()
   .transform((value) => (value === undefined || value === '' ? null : value === '1'));
 
+export const AGENT_ACCESS_KINDS = ['oauth', 'tokens'] as const;
+
 const environmentSchema = z.object({
   ADDRESS: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().default(4800),
@@ -51,6 +53,9 @@ const environmentSchema = z.object({
   ASANA_WORKSPACES: listWithDefault(''),
   COMPLETED_HISTORY_DAYS: z.coerce.number().int().positive().default(90),
   DEMO_TOKEN: optional,
+  ADMINS: listWithDefault(''),
+  AGENTS: listWithDefault('oauth').pipe(z.array(z.enum(AGENT_ACCESS_KINDS))),
+  AGENT_APPS: listWithDefault('*'),
 });
 
 const openIdSchema = z.object({
@@ -59,6 +64,7 @@ const openIdSchema = z.object({
   SECRET: z.string().min(1),
   LABEL: optional,
   TRUST_EMAIL: flag,
+  RECHECK: flag,
 });
 
 export interface ClientConfig {
@@ -71,6 +77,7 @@ export interface OpenIdConfig extends ClientConfig {
   label: string;
   issuer: string;
   trustEmail: boolean;
+  rechecks: boolean;
 }
 
 export interface MailConfig {
@@ -96,6 +103,8 @@ export interface Config {
   openId: OpenIdConfig[];
   asana: { url: string; client: ClientConfig | null; signIn: boolean; tokens: boolean; workspaces: string[]; completedHistoryDays: number };
   demoToken: string | null;
+  admins: string[];
+  agents: { oauth: boolean; tokens: boolean; apps: string[] };
 }
 
 type Environment = Record<string, string | undefined>;
@@ -134,6 +143,12 @@ export function readConfig(environment: Environment): Config {
       completedHistoryDays: values.COMPLETED_HISTORY_DAYS,
     },
     demoToken: values.DEMO_TOKEN,
+    admins: values.ADMINS.map((entry) => entry.toLowerCase()),
+    agents: {
+      oauth: values.AGENTS.includes('oauth'),
+      tokens: values.AGENTS.includes('tokens'),
+      apps: values.AGENT_APPS.map((entry) => entry.toLowerCase()),
+    },
   };
 }
 
@@ -165,6 +180,7 @@ function openIdOf(environment: Environment): OpenIdConfig[] {
       id: settings.ID,
       secret: settings.SECRET,
       trustEmail: settings.TRUST_EMAIL ?? false,
+      rechecks: settings.RECHECK ?? false,
     };
   });
 }

@@ -1,5 +1,6 @@
 import { projectIdOfSource } from '@vinyasa/core';
 import type { Project } from '@vinyasa/core';
+import { byName } from '@vinyasa/lists';
 import { ChevronDown, CircleUserRound, Folder, Inbox, Layers, ListTodo, PanelLeft, Search, SquarePen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -8,7 +9,6 @@ import { isOwnView } from '../lists/views.tsx';
 import { ProjectMark } from '../pickers/options.tsx';
 import { useSidebarProjects } from '../projects/own-projects.ts';
 import { useConnection, useQuery, useReplica } from '../replica/index.ts';
-import { byName } from '../tasks/actions.ts';
 import { openComposer } from '../tasks/composer-state.ts';
 import { IconButton } from '../ui/button.tsx';
 import { Logo } from '../ui/icons.tsx';

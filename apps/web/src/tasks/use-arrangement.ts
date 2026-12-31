@@ -1,7 +1,7 @@
+import type { Direction } from '@vinyasa/lists';
 import { useEffect } from 'react';
 import { useShortcuts } from '../ui/shortcuts.ts';
 import { useLatest } from '../ui/use-latest.ts';
-import type { Direction } from './arranging.ts';
 import { arrangement, targetIds } from './targets.ts';
 
 export function useArrangement(taskIds: readonly string[] | null, onMove: (ids: string[], direction: Direction) => void): void {

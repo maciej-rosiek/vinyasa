@@ -10,8 +10,12 @@
   },
   "dependencies": {
     "@hono/node-server": "2.2.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@vinyasa/core": "workspace:*",
+    "@vinyasa/lists": "workspace:*",
     "hono": "5.0.7",
+    "ipaddr.js": "2.5.0",
+    "marked": "18.4.5",
     "nodemailer": "11.4.1",
     "openid-client": "6.9.1",
     "pg": "8.23.1",
@@ -19,6 +23,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1",
     "@types/ws": "8.18.2",

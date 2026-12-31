@@ -1,9 +1,11 @@
 import { serve } from '@hono/node-server';
 import { Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { createAgents } from './agents/index.ts';
 import { createApp, memberFor } from './api/app.ts';
 import { serveLive } from './api/live.ts';
 import { createAuth } from './auth/index.ts';
+import { startSignInChecks } from './sign-in-checks.ts';
 import type { Config } from './config/index.ts';
 import { asanaProvider } from './providers/asana/index.ts';
 import type { Provider } from './providers/port.ts';
@@ -26,14 +28,15 @@ export async function startServer(config: Config, pace: Partial<SyncPace> = {}):
   const database = await openDatabase(config.databaseUrl);
   const secrets = secretBox(config.secret ?? encryptionKeyIn(config.dataDirectory));
   const accounts = new Accounts(database, secrets, providersOf(config));
-  const auth = createAuth(config, database);
+  const auth = createAuth(config, database, secrets);
   const engine = new SyncEngine({
     database,
     accounts,
     webhookBaseUrl: config.webhooks ? `${config.origin}/api/hooks` : null,
     pace: { ...DEFAULT_PACE, ...pace },
   });
-  const app = createApp({ config, auth, accounts, engine, webRoot: WEB_ROOT });
+  const agents = createAgents({ config, database, auth, accounts, engine });
+  const app = createApp({ config, auth, accounts, engine, agents, webRoot: WEB_ROOT });
 
   const { server, port } = await listen(app.fetch, config);
   const live = serveLive(server, {
@@ -42,10 +45,12 @@ export async function startServer(config: Config, pace: Partial<SyncPace> = {}):
     memberFor: (token) => memberFor({ auth, accounts, engine }, token),
   });
   engine.start();
+  const signInChecks = startSignInChecks({ auth, accounts, engine }, pace.signInCheckMs ?? DEFAULT_PACE.signInCheckMs);
 
   return {
     port,
     async close() {
+      await signInChecks.stop();
       live.close();
       server.closeAllConnections();
       await new Promise<void>((closed) => server.close(() => closed()));

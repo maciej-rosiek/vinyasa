@@ -1,5 +1,6 @@
 import { isClosed } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
+import { PRIORITY_LABEL, dayLabel, dueState, fieldProjectIds, primaryProjectId, progressOf, statusOf } from '@vinyasa/lists';
 import { CalendarDays, CalendarRange, Gauge, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { LabelChip } from '../lists/task-parts.tsx';
@@ -8,13 +9,10 @@ import { openPicker } from '../pickers/picker-state.ts';
 import type { PickerKind } from '../pickers/picker-state.ts';
 import { useQuery, useRecord } from '../replica/index.ts';
 import { Avatar } from '../ui/avatar.tsx';
-import { dayLabel, dueState } from '../ui/dates.ts';
-import { PRIORITY_LABEL, PriorityIcon, StatusIcon } from '../ui/icons.tsx';
+import { PriorityIcon, StatusIcon } from '../ui/icons.tsx';
 import { ResizablePanel, panelSize } from '../ui/resizable-panel.tsx';
 import { CustomProperties } from './custom-properties.tsx';
-import { fieldProjectIds } from './inherited-fields.ts';
 import { Relations } from './relations.tsx';
-import { primaryProjectId, progressOf, statusOf } from './statuses.ts';
 
 const propertiesSize = panelSize('properties', { initial: 272, min: 220, max: 560 });
 

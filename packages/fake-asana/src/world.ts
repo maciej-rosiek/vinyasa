@@ -49,6 +49,7 @@ export class FakeAsanaError extends Error {
 }
 
 export class World {
+  readonly formerMemberIds = new Set<string>();
   readonly workspace = { gid: '9000000001', name: 'Demo workspace' };
   readonly users = new Map<string, UserObject>();
   readonly teams = new Map<string, TeamObject>();
@@ -95,6 +96,9 @@ export class World {
   }
 
   canSeeProject(userId: string, project: ProjectObject): boolean {
+    if (this.formerMemberIds.has(userId)) {
+      return false;
+    }
     if (project.memberIds.includes(userId)) {
       return true;
     }
@@ -102,6 +106,9 @@ export class World {
   }
 
   canSeeTask(userId: string, task: TaskObject): boolean {
+    if (this.formerMemberIds.has(userId)) {
+      return false;
+    }
     const isInvolved = task.assigneeId === userId || task.createdById === userId || task.followerIds.includes(userId);
     const parent = task.parentId === null ? undefined : this.tasks.get(task.parentId);
     return (
@@ -253,11 +260,11 @@ export class World {
     this.#touch(task);
   }
 
-  setParent(userId: string, taskId: string, parentId: string, neighbor: Neighbor): void {
+  setParent(userId: string, taskId: string, parentId: string | null, neighbor: Neighbor): void {
     const task = this.task(taskId);
-    const parent = this.task(parentId);
+    const parent = parentId === null ? null : this.task(parentId);
     const target = neighbor.before ?? neighbor.after;
-    if (target !== undefined && !parent.childIds.includes(target)) {
+    if (target !== undefined && !parent?.childIds.includes(target)) {
       throw new FakeAsanaError(400, 'insert_before: The task is not a subtask of the parent');
     }
     if (task.parentId !== parentId) {
@@ -266,7 +273,10 @@ export class World {
         previous.childIds = previous.childIds.filter((childId) => childId !== taskId);
       }
       task.parentId = parentId;
-      this.#log(userId, 'added', 'task', taskId, { gid: parentId, resource_type: 'task' }, task);
+      this.#log(userId, 'added', 'task', taskId, parentId === null ? null : { gid: parentId, resource_type: 'task' }, task);
+    }
+    if (!parent) {
+      return;
     }
     const others = parent.childIds.filter((childId) => childId !== taskId);
     const index = target === undefined ? others.length : others.indexOf(target) + (neighbor.before === undefined ? 1 : 0);

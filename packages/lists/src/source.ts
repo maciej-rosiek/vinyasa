@@ -1,8 +1,8 @@
 import { projectIdOfSource, projectSource } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
-import type { Store } from '../replica/index.ts';
 import { PERSONAL_DISPLAY, PROJECT_DISPLAY } from './display.ts';
 import type { Display } from './display.ts';
+import type { Records } from './records.ts';
 
 export type PersonalTab = 'assigned' | 'created' | 'subscribed';
 
@@ -31,11 +31,11 @@ export function sourceFrom(key: string): TaskSource {
   return { kind: 'all' };
 }
 
-export function tasksFrom(store: Store, source: TaskSource, userId: string): Task[] {
+export function tasksFrom(records: Records, source: TaskSource, userId: string): Task[] {
   if (source.kind === 'project') {
-    return store.tasksIn(source.projectId);
+    return records.tasksIn(source.projectId);
   }
-  const tasks = store.all('task');
+  const tasks = records.all('task');
   if (source.kind === 'all') {
     return tasks;
   }

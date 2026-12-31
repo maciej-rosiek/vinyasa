@@ -1,4 +1,5 @@
 import type { Task } from '@vinyasa/core';
+import { fieldProjectIds } from '@vinyasa/lists';
 import { ChevronDown, ChevronUp, Ellipsis, MoveHorizontal, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -9,7 +10,6 @@ import { Notice } from '../lists/task-screen.tsx';
 import { ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
 import { useQuery, useRecord, useReplica } from '../replica/index.ts';
-import { fieldProjectIds } from './inherited-fields.ts';
 import { RichTextEditor, RichTextView } from '../rich-text/index.tsx';
 import { BackLink } from '../shell/back-link.tsx';
 import { ScreenHeader } from '../shell/screen-header.tsx';

@@ -1,0 +1,15 @@
+{
+  "name": "@vinyasa/lists",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What a list shows: views, filters, grouping, ordering and sub-issues, shared by the server and the web app",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@vinyasa/core": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

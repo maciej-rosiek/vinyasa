@@ -5,6 +5,7 @@ const FIXED_NAMES: Record<string, string> = {
   'my-issues': 'My issues',
   all: 'All issues',
   projects: 'Projects',
+  agents: 'Connected agents',
 };
 
 export function usePageName(path: string): string | undefined {

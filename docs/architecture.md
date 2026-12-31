@@ -34,6 +34,14 @@ Every read and write uses the token of the person. Tokens are encrypted in the d
 
 `auth/` answers who the person is (OpenID Connect, GitHub, a link by mail). The connection to a provider is separate, so the way to sign in and the task system can change independently.
 
+### Coding agents
+
+`agents/` is an MCP server and the OAuth server that gives agents their access. The tools read the same mirror as the browser, through `MemberRecords`, with the grants of the person. They change issues with the same commands. Filters, groups and orders come from `packages/lists/`, which the web app uses too, so an agent sees a list as the person sees it.
+
+The OAuth server is our own code, because the known libraries do not support Bun. `agents.test.ts` runs the client of the MCP SDK against it.
+
+`sign-in-checks.ts` asks the issuer every hour if the accounts are still active.
+
 ## Add a provider
 
 The rest of the server knows a task system only through `apps/server/src/providers/port.ts`.

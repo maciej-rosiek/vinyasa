@@ -1,13 +1,11 @@
+import { FILTER_FIELDS, addedCondition, containing, fieldKind, hasManyValues, hasOpenEnd, matches, rangeOf } from '@vinyasa/lists';
+import type { Condition, Filter, FilterField, ListContext, Place } from '@vinyasa/lists';
 import { Parentheses } from 'lucide-react';
 import { useState } from 'react';
-import { Menu, closenessOf, matches } from '../ui/menu.tsx';
+import { Menu, closenessOf } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
 import { describeField } from './fields.tsx';
-import { fieldKind, hasManyValues } from './filtering.ts';
 import { CUSTOM_RANGE, useValueOptions } from './filter-values.tsx';
-import { FILTER_FIELDS, addedCondition, containing, hasOpenEnd, rangeOf } from './filters.ts';
-import type { Condition, Filter, FilterField, Place } from './filters.ts';
-import type { ListContext } from './properties.ts';
 import { RangeForm } from './range-form.tsx';
 import { labelOfTyped, typedValueOptions } from './typed-values.ts';
 

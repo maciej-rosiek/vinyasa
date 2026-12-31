@@ -8,6 +8,11 @@ export interface FakeServer {
   close(): Promise<void>;
 }
 
+export interface FakeOpenIdIssuer extends FakeServer {
+  changePerson(person: FakePerson): void;
+  closeAccount(): void;
+}
+
 export interface FakePerson {
   subject: string;
   email: string;
@@ -23,7 +28,9 @@ function listen(app: Hono): Promise<FakeServer> {
   });
 }
 
-export async function startFakeOpenIdIssuer(clientId: string, person: FakePerson): Promise<FakeServer> {
+export async function startFakeOpenIdIssuer(clientId: string, firstPerson: FakePerson): Promise<FakeOpenIdIssuer> {
+  let person = firstPerson;
+  let isClosed = false;
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk = { ...(await exportJWK(publicKey)), kid: 'key-1', alg: 'RS256', use: 'sig' };
   const nonces = new Map<string, string>();
@@ -47,7 +54,13 @@ export async function startFakeOpenIdIssuer(clientId: string, person: FakePerson
     return context.redirect(`${context.req.query('redirect_uri')}?code=${code}&state=${context.req.query('state')}`);
   });
   app.post('/token', async (context) => {
-    const { code } = await context.req.parseBody();
+    const { code, grant_type } = await context.req.parseBody();
+    if (isClosed) {
+      return context.json({ error: 'invalid_grant' }, 400);
+    }
+    if (grant_type === 'refresh_token') {
+      return context.json({ access_token: randomUUID(), token_type: 'bearer', expires_in: 300, refresh_token: randomUUID() });
+    }
     const idToken = await new SignJWT({
       email: person.email,
       email_verified: person.emailVerified,
@@ -61,9 +74,23 @@ export async function startFakeOpenIdIssuer(clientId: string, person: FakePerson
       .setIssuedAt()
       .setExpirationTime('5m')
       .sign(privateKey);
-    return context.json({ access_token: randomUUID(), token_type: 'bearer', expires_in: 300, id_token: idToken });
+    return context.json({
+      access_token: randomUUID(),
+      token_type: 'bearer',
+      expires_in: 300,
+      id_token: idToken,
+      refresh_token: randomUUID(),
+    });
   });
-  return server;
+  return {
+    ...server,
+    changePerson(next) {
+      person = next;
+    },
+    closeAccount() {
+      isClosed = true;
+    },
+  };
 }
 
 export function startFakeGitHub(person: FakePerson): Promise<FakeServer> {

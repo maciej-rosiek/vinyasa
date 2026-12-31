@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CalendarUnit } from '../ui/dates.ts';
+import type { CalendarUnit } from './dates.ts';
 
 export const FILTER_FIELDS = [
   'status',

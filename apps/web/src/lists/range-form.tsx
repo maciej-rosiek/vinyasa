@@ -1,7 +1,7 @@
+import type { Range } from '@vinyasa/lists';
 import { useState } from 'react';
 import { Button } from '../ui/button.tsx';
 import { Popover } from '../ui/popover.tsx';
-import type { Range } from './filters.ts';
 
 export function RangeForm(props: {
   anchor: Element | null;

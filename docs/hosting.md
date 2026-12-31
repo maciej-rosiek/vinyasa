@@ -31,13 +31,28 @@ docker run -d --name vinyasa --restart unless-stopped --env-file .env -p 4800:48
 
 Put a reverse proxy with HTTPS in front of port 4800. It must pass WebSockets, or people see the changes of others late.
 
+Pass all paths to Vinyasa. [Coding agents](agents.md) use `/mcp`, `/oauth` and `/.well-known`, and a sign-in page in front of these paths would lock them out.
+
+## Coding agents
+
+People can connect agents that work under their name. This is on by default. Before you open it to everybody, decide:
+
+- Who sees the agents of all people: `ADMINS`.
+- Which apps may connect: `AGENT_APPS`.
+- If people may create access tokens: `AGENTS=oauth,tokens`. To turn agents off, set `AGENTS=`.
+- With Okta, Auth0 or a similar service, set `OPENID_<NAME>_RECHECK=1`, so that agents stop when somebody leaves.
+
+The settings: [Coding agents](configuration.md#coding-agents). How the access is protected: [For administrators](agents.md#for-administrators).
+
+For an agent, "today" in a filter is the day of the server. Set `TZ`, for example `TZ=Europe/Berlin`, when that matters.
+
 ## Database
 
 The data is in one SQLite file in the volume `vinyasa`. That is right for most teams. To use Postgres, set `DATABASE_URL` and `SECRET`, see [Database](configuration.md#database).
 
 ## Backup
 
-The issues live in your task tracker. Only Vinyasa has the saved views, the favorites, the project settings and the connections of the people. Stop the server and copy the whole volume, or back up the Postgres database together with `SECRET`. Without the key, everybody has to connect their account again.
+The issues live in your task tracker. Only Vinyasa has the saved views, the favorites, the project settings, the connections of the people and their agents. Stop the server and copy the whole volume, or back up the Postgres database together with `SECRET`. Without the key, everybody has to connect their account again.
 
 ## Update
 

@@ -82,7 +82,7 @@ test('GitHub and a mail link with the same verified address lead to the same per
   const second = await new Browser().post(`${origin}/api/sign-in/email/redeem`, { token });
 
   // then
-  expect(first.status).toBe(204);
+  expect(first.status).toBe(200);
   expect(await session(otherBrowser)).toMatchObject({ state: 'connected', session: { userId: '102' } });
   expect(second.status).toBe(400);
 });

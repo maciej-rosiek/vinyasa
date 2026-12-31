@@ -129,6 +129,12 @@ export function asanaApi({ world, publicUrl, subscribe, userOfToken, onExchange,
   const api = new Hono<Variables>()
     .use(authenticated)
     .use(recorded)
+    .use('/workspaces/:id/*', async (context, next) => {
+      if (world.formerMemberIds.has(context.get('user').gid)) {
+        throw new FakeAsanaError(403, 'workspace: Forbidden');
+      }
+      return next();
+    })
     .get('/users/me', (context) => one(context, userResource(world, context.get('user'))))
     .get('/users/me/workspace_memberships', (context) =>
       many(context, [
@@ -279,10 +285,10 @@ export function asanaApi({ world, publicUrl, subscribe, userOfToken, onExchange,
       ),
     )
     .post('/tasks/:id/setParent', async (context) => {
-      const body = await bodyOf(context, neighborBody.extend({ parent: z.string() }));
+      const body = await bodyOf(context, neighborBody.extend({ parent: z.string().nullable() }));
       const task = visibleTask(context, context.req.param('id'));
-      const parent = visibleTask(context, body.parent);
-      world.setParent(context.get('user').gid, task.gid, parent.gid, { before: body.insert_before, after: body.insert_after });
+      const parentId = body.parent === null ? null : visibleTask(context, body.parent).gid;
+      world.setParent(context.get('user').gid, task.gid, parentId, { before: body.insert_before, after: body.insert_after });
       return one(context, taskOf(context, task));
     })
     .get('/tasks/:id/stories', (context) =>

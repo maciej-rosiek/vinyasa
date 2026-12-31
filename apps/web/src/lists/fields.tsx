@@ -1,4 +1,6 @@
 import type { Property, PropertyType } from '@vinyasa/core';
+import { isPropertyField } from '@vinyasa/lists';
+import type { ColumnField, FilterField, PropertyField, ShownField } from '@vinyasa/lists';
 import {
   AlignLeft,
   CalendarCheck,
@@ -20,10 +22,6 @@ import {
   UsersRound,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ColumnField, ShownField } from './display.ts';
-import type { FilterField } from './filters.ts';
-import { isPropertyField } from './properties.ts';
-import type { PropertyField } from './properties.ts';
 
 const SIZE = 14;
 

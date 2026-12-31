@@ -1,9 +1,15 @@
 import type { Property } from '@vinyasa/core';
-import { COLUMN_FIELDS, MAX_COLUMN_PX, MAX_TITLE_PX, MIN_COLUMN_PX, MIN_TITLE_PX, ORDERINGS } from './display.ts';
-import type { Column, ColumnField, Display, Ordering } from './display.ts';
-import { isNewestFirst } from './ordering.ts';
-import { isPropertyField } from './properties.ts';
-import type { ListContext } from './properties.ts';
+import {
+  COLUMN_FIELDS,
+  MAX_COLUMN_PX,
+  MAX_TITLE_PX,
+  MIN_COLUMN_PX,
+  MIN_TITLE_PX,
+  ORDERINGS,
+  isNewestFirst,
+  isPropertyField,
+} from '@vinyasa/lists';
+import type { Column, ColumnField, Display, ListContext, Ordering } from '@vinyasa/lists';
 
 const PROPERTY_WIDTH = 150;
 const WIDTHS = {

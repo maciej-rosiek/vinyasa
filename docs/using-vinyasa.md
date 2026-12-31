@@ -99,6 +99,10 @@ The settings of a project choose which of its fields hold the status, the priori
 
 The inbox tells you what happened on your issues. Open a notification to see the issue next to it.
 
+## Coding agents
+
+An agent such as Claude Code can find, create, change and reorder issues for you. Click the name of the workspace and open **Connected agents** to connect one, to see what agents changed, and to disconnect them. [More about it](agents.md)
+
 ## Without a connection
 
 You can keep reading and changing issues. Your changes wait on your computer and are sent when you are back. If the task tracker refuses one, Vinyasa takes it back and tells you why.

@@ -6,8 +6,8 @@ export function RedeemPage({ token, onSignedIn }: { token: string; onSignedIn():
   const { problem, isBusy, attempt } = useAttempt();
   const signIn = () =>
     void attempt(async () => {
-      await api.redeemSignInLink(token);
-      history.replaceState(null, '', '/');
+      const { path } = await api.redeemSignInLink(token);
+      history.replaceState(null, '', path);
       await onSignedIn();
     });
   return (

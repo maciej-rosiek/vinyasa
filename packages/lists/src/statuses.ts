@@ -1,6 +1,6 @@
 import { PERSONAL_STATUSES } from '@vinyasa/core';
 import type { Status, StatusKind, Task } from '@vinyasa/core';
-import type { Store } from '../replica/index.ts';
+import type { Records } from './records.ts';
 
 export const KIND_ORDER: readonly StatusKind[] = ['triage', 'started', 'unstarted', 'backlog', 'completed', 'canceled'];
 
@@ -8,8 +8,8 @@ export function primaryProjectId(task: Task): string | null {
   return task.placements[0]?.projectId ?? null;
 }
 
-export function statusesOf(store: Store, projectId: string | null): Status[] {
-  return projectId === null ? PERSONAL_STATUSES : (store.get('project', projectId)?.statuses ?? []);
+export function statusesOf(records: Records, projectId: string | null): Status[] {
+  return projectId === null ? PERSONAL_STATUSES : (records.get('project', projectId)?.statuses ?? []);
 }
 
 export function statusOf(task: Task, projectId: string | null = primaryProjectId(task)): Status {

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun 1.5+, a Bun workspace: the server in `apps/server/` (Hono, SQLite or Postgres), the web app in `apps/web/` (React), the homepage in `apps/site/` (static files without a build), the shared types in `packages/core/`, a simulated Asana in `packages/fake-asana/`. Bun runs the `.ts` files directly.
+Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun 1.5+, a Bun workspace: the server in `apps/server/` (Hono, SQLite or Postgres), the web app in `apps/web/` (React), the homepage in `apps/site/` (static files without a build), the shared types in `packages/core/`, the logic of lists for the browser and for agents in `packages/lists/`, a simulated Asana in `packages/fake-asana/`. Bun runs the `.ts` files directly.
 
 ## Read first
 

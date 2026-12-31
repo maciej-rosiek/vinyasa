@@ -1,12 +1,12 @@
 import { EMPTY_DOCUMENT, isEmptyDocument, isTemporaryId, textOf } from '@vinyasa/core';
 import type { Activity, RichNode, Task } from '@vinyasa/core';
+import { exactDate, timeAgo } from '@vinyasa/lists';
 import { ArrowUp, Bell, BellOff, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useRecord, useReplica } from '../replica/index.ts';
 import { RichTextEditor, RichTextView } from '../rich-text/index.tsx';
 import { Avatar } from '../ui/avatar.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
-import { exactDate, timeAgo } from '../ui/dates.ts';
 import { useActions } from './actions.ts';
 
 export function ActivityFeed({ task }: { task: Task }) {

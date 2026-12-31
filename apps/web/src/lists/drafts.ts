@@ -1,7 +1,7 @@
+import type { Display } from '@vinyasa/lists';
 import { z } from 'zod';
 import { SharedValue, useSharedValue } from '../ui/keyed-state.ts';
 import { readStored, writeStored } from '../ui/storage.ts';
-import type { Display } from './display.ts';
 
 const STORAGE_KEY = 'view-drafts';
 

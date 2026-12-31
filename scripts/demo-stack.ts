@@ -30,7 +30,15 @@ export async function startDemoStack({
   const dataDirectory = mkdtempSync(join(tmpdir(), 'vinyasa-demo-'));
   const url = `http://localhost:${port}`;
   const server = await startServer(
-    readConfig({ PORT: String(port), ORIGIN: url, DATA: dataDirectory, ASANA_URL: asana.url, WEBHOOKS: '1', DEMO_TOKEN }),
+    readConfig({
+      PORT: String(port),
+      ORIGIN: url,
+      DATA: dataDirectory,
+      ASANA_URL: asana.url,
+      WEBHOOKS: '1',
+      AGENTS: 'oauth,tokens',
+      DEMO_TOKEN,
+    }),
   );
   const stopColleagues = colleaguesEveryMs === null ? () => {} : startColleagues(world, colleaguesEveryMs);
   return {

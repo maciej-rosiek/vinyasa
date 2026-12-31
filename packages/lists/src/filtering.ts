@@ -1,12 +1,12 @@
 import { isClosed } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
-import { statusOf } from '../tasks/statuses.ts';
-import { calendarPeriod, dayOf, inDays } from '../ui/dates.ts';
+import { calendarPeriod, dayOf, inDays } from './dates.ts';
 import type { Display } from './display.ts';
 import { ANY, CLOSED, ME, NONE, OPEN, OVERDUE, TODAY, conditionsIn, isGroup, otherMatch, tokenOf } from './filters.ts';
 import type { Condition, Filter, FilterField, Match, Range } from './filters.ts';
 import { isPropertyField, valueOf } from './properties.ts';
 import type { ListContext } from './properties.ts';
+import { statusOf } from './statuses.ts';
 
 type Test = (task: Task) => boolean;
 type FieldKind = 'choice' | 'day' | 'number' | 'text';

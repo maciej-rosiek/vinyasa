@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Redirect, Route, Switch, useLocation } from 'wouter';
+import { AgentsPage } from '../agents/agents-page.tsx';
 import { InboxPage } from '../inbox/inbox-page.tsx';
 import { AllIssuesPage, MyIssuesPage, ProjectPage } from '../lists/pages.tsx';
 import { ViewPage } from '../lists/views.tsx';
@@ -43,6 +44,7 @@ export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> 
           <Route path="/project/:id">{({ id }) => <ProjectPage key={id} projectId={id} />}</Route>
           <Route path="/view/:id">{({ id }) => <ViewPage viewId={id} />}</Route>
           <Route path="/issue/:id">{({ id }) => <TaskPage taskId={id} />}</Route>
+          <Route path="/agents">{() => <AgentsPage />}</Route>
           <Route path="/">{() => <Redirect to="/my-issues" replace />}</Route>
           <Route>{() => <Notice message="There is nothing here." />}</Route>
         </Switch>

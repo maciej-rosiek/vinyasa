@@ -1,14 +1,13 @@
 import { isClosed } from '@vinyasa/core';
 import type { Priority, Property, PropertyOption, Status, StatusKind, Task } from '@vinyasa/core';
-import type { Store } from '../replica/index.ts';
-import { byName } from '../tasks/actions.ts';
-import { KIND_ORDER, progressOf, statusOf } from '../tasks/statuses.ts';
-import { inDays } from '../ui/dates.ts';
-import { PRIORITY_LABEL, STATUS_KIND_LABEL } from '../ui/icons.tsx';
+import { inDays } from './dates.ts';
 import type { Display, Grouping } from './display.ts';
+import { PRIORITY_LABEL, STATUS_KIND_LABEL, byName } from './labels.ts';
 import { comparisonOf } from './ordering.ts';
 import { optionIdsOf } from './properties.ts';
 import type { ListContext } from './properties.ts';
+import type { Records } from './records.ts';
+import { KIND_ORDER, progressOf, statusOf } from './statuses.ts';
 
 export type GroupValue =
   | { field: 'status'; status: Status; progress: number }
@@ -41,9 +40,9 @@ const DUE_LABELS = {
   none: 'No due date',
 };
 
-export function groupTasks(tasks: Task[], display: Display, context: ListContext, store: Store): TaskGroup[] {
+export function groupTasks(tasks: Task[], display: Display, context: ListContext, records: Records): TaskGroup[] {
   const { layout, subGroupBy } = display;
-  const groups = splitInto(tasks.toSorted(comparisonOf(display, context, store)), display, context, store).filter(
+  const groups = splitInto(tasks.toSorted(comparisonOf(display, context, records)), display, context, records).filter(
     (group) => group.tasks.length > 0 || display.emptyGroups || showsEveryColumn(display),
   );
   if (!hasSubgroups(display)) {
@@ -51,7 +50,7 @@ export function groupTasks(tasks: Task[], display: Display, context: ListContext
   }
   return groups.map((group) => ({
     ...group,
-    subgroups: splitInto(group.tasks, { layout, groupBy: subGroupBy }, context, store)
+    subgroups: splitInto(group.tasks, { layout, groupBy: subGroupBy }, context, records)
       .filter((subgroup) => subgroup.tasks.length > 0)
       .map((subgroup) => ({ ...subgroup, id: `${group.id}/${subgroup.id}` })),
   }));
@@ -79,8 +78,8 @@ export function groupPath(groups: TaskGroup[], id: string): TaskGroup[] {
   return [];
 }
 
-function splitInto(tasks: Task[], level: Level, context: ListContext, store: Store): TaskGroup[] {
-  const groups = emptyGroups(level, context, store);
+function splitInto(tasks: Task[], level: Level, context: ListContext, records: Records): TaskGroup[] {
+  const groups = emptyGroups(level, context, records);
   const byId = new Map(groups.map((group) => [group.id, group]));
   for (const task of tasks) {
     for (const id of groupIdsOf(task, level, context)) {
@@ -90,11 +89,11 @@ function splitInto(tasks: Task[], level: Level, context: ListContext, store: Sto
   return groups;
 }
 
-function emptyGroups({ groupBy, layout }: Level, { projectId, properties }: ListContext, store: Store): TaskGroup[] {
+function emptyGroups({ groupBy, layout }: Level, { projectId, properties }: ListContext, records: Records): TaskGroup[] {
   const group = (id: string, label: string, value: GroupValue): TaskGroup => ({ id, label, value, tasks: [], subgroups: [] });
   switch (groupBy) {
     case 'status': {
-      const statuses = projectId === null ? null : (store.get('project', projectId)?.statuses ?? []);
+      const statuses = projectId === null ? null : (records.get('project', projectId)?.statuses ?? []);
       if (statuses === null) {
         return KIND_ORDER.map((kind) => group(kind, STATUS_KIND_LABEL[kind], { field: 'kind', kind }));
       }
@@ -104,7 +103,7 @@ function emptyGroups({ groupBy, layout }: Level, { projectId, properties }: List
     }
     case 'assignee':
       return [
-        ...store
+        ...records
           .all('user')
           .toSorted(byName)
           .map(({ id, name }) => group(id, name, { field: 'assignee', userId: id })),
@@ -114,7 +113,7 @@ function emptyGroups({ groupBy, layout }: Level, { projectId, properties }: List
       return PRIORITIES.map((priority) => group(String(priority), PRIORITY_LABEL[priority], { field: 'priority', priority }));
     case 'project':
       return [
-        ...store
+        ...records
           .all('project')
           .toSorted(byName)
           .map(({ id, name }) => group(id, name, { field: 'project', projectId: id })),
@@ -122,7 +121,7 @@ function emptyGroups({ groupBy, layout }: Level, { projectId, properties }: List
       ];
     case 'label':
       return [
-        ...store
+        ...records
           .all('label')
           .toSorted(byName)
           .map(({ id, name }) => group(id, name, { field: 'label', labelId: id })),

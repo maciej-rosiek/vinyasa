@@ -1,4 +1,5 @@
 import type { Notification, NotificationKind } from '@vinyasa/core';
+import { timeAgo } from '@vinyasa/lists';
 import { AtSign, CheckCheck, CircleCheck, Clock, Inbox, MessageSquare, UserRound } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'wouter';
@@ -9,7 +10,6 @@ import { useActions } from '../tasks/actions.ts';
 import { TaskPage } from '../tasks/task-page.tsx';
 import { Avatar } from '../ui/avatar.tsx';
 import { Button } from '../ui/button.tsx';
-import { timeAgo } from '../ui/dates.ts';
 import { StatusIcon } from '../ui/icons.tsx';
 import { ResizablePanel, panelSize } from '../ui/resizable-panel.tsx';
 import { useScrollMemory } from '../ui/scroll-memory.ts';

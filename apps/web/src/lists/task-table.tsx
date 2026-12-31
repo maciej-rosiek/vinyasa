@@ -1,3 +1,5 @@
+import { GROUPINGS, PERSONAL_DISPLAY, PROJECT_DISPLAY, isGroupable, isPropertyField } from '@vinyasa/lists';
+import type { Column, ColumnField, Display, Grouping, ListContext, Ordering } from '@vinyasa/lists';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, EyeOff, Group, Plus, X } from 'lucide-react';
 import { memo, useState } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
@@ -18,11 +20,7 @@ import {
   sortingBy,
   toggledColumn,
 } from './columns.ts';
-import { GROUPINGS, PERSONAL_DISPLAY, PROJECT_DISPLAY } from './display.ts';
-import type { Column, ColumnField, Display, Grouping, Ordering } from './display.ts';
 import { describeField } from './fields.tsx';
-import { isGroupable, isPropertyField } from './properties.ts';
-import type { ListContext } from './properties.ts';
 import { TaskCell } from './task-cell.tsx';
 import { TaskStatus } from './task-parts.tsx';
 import { TreeCount, TreeToggle } from './tree-toggle.tsx';

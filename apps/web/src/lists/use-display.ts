@@ -1,8 +1,8 @@
+import { parseDisplay } from '@vinyasa/lists';
+import type { Display } from '@vinyasa/lists';
 import { useMemo } from 'react';
 import { SharedValue, useSharedValue } from '../ui/keyed-state.ts';
 import { readStored, writeStored } from '../ui/storage.ts';
-import { parseDisplay } from './display.ts';
-import type { Display } from './display.ts';
 
 const displays = new Map<string, SharedValue<Display>>();
 

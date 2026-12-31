@@ -1,4 +1,5 @@
 import type { Task } from '@vinyasa/core';
+import { findTasks } from '@vinyasa/lists';
 import { Plus, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Link } from 'wouter';
@@ -7,7 +8,6 @@ import { IconButton } from '../ui/button.tsx';
 import { StatusIcon } from '../ui/icons.tsx';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
-import { findTasks } from './find-tasks.ts';
 import { useActions } from './actions.ts';
 import { Group } from './task-properties.tsx';
 

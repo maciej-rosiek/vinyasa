@@ -1,4 +1,5 @@
-import { Building2, Keyboard, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { Bot, Building2, Keyboard, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { useLocation } from 'wouter';
 import { api, databaseNameOf, useReplica } from '../replica/index.ts';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { Menu } from '../ui/menu.tsx';
@@ -20,6 +21,7 @@ export function AccountMenu({
 }) {
   const replica = useReplica();
   const { session } = replica;
+  const [, navigate] = useLocation();
   const chosenTheme = useSharedValue(theme);
   const options: MenuOption[] = [
     ...session.workspaces.map(({ id, name }) => ({
@@ -35,7 +37,8 @@ export function AccountMenu({
       checked: value === chosenTheme,
       separated: index === 0,
     })),
-    { id: 'shortcuts', label: 'Keyboard shortcuts', icon: <Keyboard size={SIZE} />, hint: '?', separated: true },
+    ...(session.hasAgents ? [{ id: 'agents', label: 'Connected agents', icon: <Bot size={SIZE} />, separated: true }] : []),
+    { id: 'shortcuts', label: 'Keyboard shortcuts', icon: <Keyboard size={SIZE} />, hint: '?', separated: !session.hasAgents },
     { id: 'signOut', label: 'Sign out', icon: <LogOut size={SIZE} />, separated: true },
   ];
 
@@ -48,6 +51,8 @@ export function AccountMenu({
       await api.switchWorkspace(value);
       history.replaceState(null, '', '/');
       await onSessionChanged();
+    } else if (kind === 'agents') {
+      navigate('/agents');
     } else if (kind === 'shortcuts') {
       helpIsOpen.set(true);
     } else if (kind === 'signOut') {

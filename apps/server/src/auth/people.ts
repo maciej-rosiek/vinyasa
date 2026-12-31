@@ -17,10 +17,12 @@ export type ProviderLink = z.output<typeof connectionRow>;
 export class People {
   readonly #database: Database;
   readonly #allowed: string[];
+  readonly #admins: string[];
 
-  constructor(database: Database, allowed: string[]) {
+  constructor(database: Database, allowed: string[], admins: string[]) {
     this.#database = database;
     this.#allowed = allowed;
+    this.#admins = admins;
   }
 
   async signIn(identity: Identity): Promise<string> {
@@ -59,6 +61,12 @@ export class People {
   async connection(personId: string, providerId: string): Promise<ProviderLink | null> {
     const sql = 'SELECT user_id, workspace_id FROM connections WHERE person_id = ? AND provider = ?';
     return (await readRow(this.#database, connectionRow, sql, personId, providerId)) ?? null;
+  }
+
+  async isAdmin(personId: string): Promise<boolean> {
+    const sql = 'SELECT email, name FROM people WHERE id = ? AND email_verified = 1';
+    const person = await readRow(this.#database, personRow, sql, personId);
+    return person !== undefined && this.#admins.includes(person.email);
   }
 
   isAllowed(email: string, verified: boolean): boolean {

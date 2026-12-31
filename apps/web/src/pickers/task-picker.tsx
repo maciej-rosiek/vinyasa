@@ -1,11 +1,10 @@
 import type { Task } from '@vinyasa/core';
+import { KIND_ORDER, STATUS_KIND_LABEL, commonProjectId, fieldProjectIds, statusOf, statusesOf } from '@vinyasa/lists';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQuery } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
-import { fieldProjectIds } from '../tasks/inherited-fields.ts';
-import { KIND_ORDER, commonProjectId, statusOf, statusesOf } from '../tasks/statuses.ts';
-import { STATUS_KIND_LABEL, StatusIcon } from '../ui/icons.tsx';
+import { StatusIcon } from '../ui/icons.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { Menu } from '../ui/menu.tsx';
 import type { MenuProps } from '../ui/menu.tsx';

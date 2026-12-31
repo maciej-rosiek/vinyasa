@@ -1,7 +1,6 @@
 import type { Property } from '@vinyasa/core';
-import { SHOWN_FIELDS } from './display.ts';
-import type { Display, ShownField } from './display.ts';
-import type { ListContext, PropertyField } from './properties.ts';
+import { SHOWN_FIELDS } from '@vinyasa/lists';
+import type { Display, ListContext, PropertyField, ShownField } from '@vinyasa/lists';
 
 export interface ShownFields {
   shown: ReadonlySet<ShownField>;

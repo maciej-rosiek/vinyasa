@@ -1,3 +1,4 @@
+import type { Display, SearchMatches, TaskGroup } from '@vinyasa/lists';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import type { Range } from '@tanstack/react-virtual';
 import { ChevronRight, Plus } from 'lucide-react';
@@ -12,9 +13,7 @@ import { keptInTab } from '../ui/storage.ts';
 import { useShortcuts } from '../ui/shortcuts.ts';
 import { dropTarget } from './drag.ts';
 import type { DragStart } from './drag.ts';
-import type { Display } from './display.ts';
 import { GroupMark } from './group-mark.tsx';
-import type { TaskGroup } from './grouping.ts';
 import type { ShownFields } from './shown-fields.ts';
 import { ROW_HEIGHT, TaskRow } from './task-row.tsx';
 import {
@@ -27,7 +26,6 @@ import {
   growVariable,
 } from './task-table.tsx';
 import type { TableSetup } from './task-table.tsx';
-import type { SearchMatches } from './list-search.ts';
 import { hasTrees, loadedTrees, toggleFoundTree, toggleTree, toggledFoundTrees, toggledTrees, treeRows } from './trees.ts';
 import type { TreeRow } from './trees.ts';
 import { useListKeys } from './use-list-keys.ts';

@@ -7,9 +7,20 @@ import { removeTasks, setTaskScopes, writeTasks } from './task-writer.ts';
 
 const MAX_REFRESHED_LEFTOVERS = 20;
 
+async function readWorkspace<T>({ replica, userId }: Member, read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (isGone(error)) {
+      await replica.change((draft) => draft.setGrants(userId, new Set()));
+    }
+    throw error;
+  }
+}
+
 export async function syncDirectory(member: Member): Promise<void> {
   const { replica, connection, workspaceId, userId } = member;
-  const directory = await connection.background().directory(workspaceId);
+  const directory = await readWorkspace(member, () => connection.background().directory(workspaceId));
   const scope = directory.isGuest ? userScope(userId) : WORKSPACE_SCOPE;
   await replica.change(async (draft) => {
     const grants = new Set(await draft.grantsOf(userId)).add(userScope(userId));
@@ -27,7 +38,7 @@ export async function syncDirectory(member: Member): Promise<void> {
 
 export async function syncProjectList(member: Member): Promise<ProjectSummary[]> {
   const { replica, connection, workspaceId, userId } = member;
-  const projects = await connection.background().projects(workspaceId);
+  const projects = await readWorkspace(member, () => connection.background().projects(workspaceId));
   await replica.change(async (draft) => {
     const own = [...(await draft.grantsOf(userId))].filter((scope) => !scope.startsWith(projectScope('')));
     await draft.setGrants(userId, new Set([...own, userScope(userId), ...projects.map(({ id }) => projectScope(id))]));
@@ -83,7 +94,9 @@ export async function refreshTask(member: Member, taskId: string, inBackground: 
   }
 }
 
-export async function forgetTasks({ replica, userId }: Member, taskIds: string[]): Promise<void> {
+export async function forgetTasks(member: Member, taskIds: string[]): Promise<void> {
+  const { replica, userId } = member;
+  await refreshGrants(member);
   await replica.change(async (draft) => {
     const authority = await draft.grantsOf(userId);
     for (const taskId of taskIds) {
@@ -95,6 +108,16 @@ export async function forgetTasks({ replica, userId }: Member, taskIds: string[]
       }
     }
   });
+}
+
+async function refreshGrants(member: Member): Promise<void> {
+  try {
+    await syncProjectList(member);
+  } catch (error) {
+    if (!isGone(error)) {
+      throw error;
+    }
+  }
 }
 
 export async function loadSubIssues({ replica, connection, userId }: Member, parentId: string): Promise<string[]> {

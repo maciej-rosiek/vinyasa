@@ -1,13 +1,11 @@
 import type { Property } from '@vinyasa/core';
+import { ANY, CLOSED, KIND_ORDER, ME, NONE, OPEN, OVERDUE, STATUS_KIND_LABEL, TODAY, lastDays, nextDays } from '@vinyasa/lists';
+import type { FilterField, ListContext } from '@vinyasa/lists';
 import { CircleCheck, CircleDashed, SlidersHorizontal, UserRound } from 'lucide-react';
 import { Dot, priorityOptions, statusOptions, useLabelOptions, useProjectOptions, useUserOptions } from '../pickers/options.tsx';
 import { useQuery } from '../replica/index.ts';
-import { KIND_ORDER } from '../tasks/statuses.ts';
-import { STATUS_KIND_LABEL, StatusIcon } from '../ui/icons.tsx';
+import { StatusIcon } from '../ui/icons.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
-import { ANY, CLOSED, ME, NONE, OPEN, OVERDUE, TODAY, lastDays, nextDays } from './filters.ts';
-import type { FilterField } from './filters.ts';
-import type { ListContext } from './properties.ts';
 import { labelOfDay } from './typed-values.ts';
 
 export const CUSTOM_RANGE = 'custom';

@@ -69,6 +69,7 @@ Open <http://localhost:4800> and choose "Open the demo workspace". It has 2,000 
 | --- | --- |
 | [Getting started](docs/getting-started.md) | The demo, and your own workspace on your computer |
 | [Using Vinyasa](docs/using-vinyasa.md) | Lists, views, projects, the inbox and all shortcuts |
+| [Coding agents](docs/agents.md) | An MCP server, so that agents can work with your issues |
 | [Run it for your organization](docs/hosting.md) | A server for everybody, sign-in, updates, backups, limits |
 | [Settings](docs/configuration.md) | Every setting |
 | [How it works](docs/architecture.md) | For people who want to change the code |

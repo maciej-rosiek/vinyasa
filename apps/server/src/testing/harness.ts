@@ -18,6 +18,7 @@ const FAST_PACE: SyncPace = {
   assignedMs: 200,
   projectListMs: 200,
   directoryMs: 500,
+  signInCheckMs: 100,
 };
 
 const PATIENCE_MS = 8_000;

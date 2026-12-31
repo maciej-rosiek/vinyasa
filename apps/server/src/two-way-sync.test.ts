@@ -173,6 +173,28 @@ describe('visibility', () => {
     // then
     await client.until(() => !client.read('task', task.gid) && !client.read('project', secret.gid), 'the project is gone');
   });
+
+  test('a person who left the workspace sees nothing more, and takes nothing away from the others', async () => {
+    // given
+    const { world, ada, grace, roadmap } = smallWorld();
+    const task = world.createTask(ada.gid, { name: 'Stays' }, { projectId: roadmap.gid });
+    harness = await startHarness(world, {}, { projectListMs: 60_000, directoryMs: 60_000, assignedMs: 60_000, notificationsMs: 60_000 });
+    const adaClient = await harness.signIn(ada.token);
+    const graceClient = await harness.signIn(grace.token);
+    for (const client of [adaClient, graceClient]) {
+      await client.join([roadmap.gid]);
+      await client.until(() => client.read('task', task.gid), 'the task is there');
+    }
+
+    // when
+    world.formerMemberIds.add(grace.gid);
+    await graceClient.request(`/api/tasks/${task.gid}/open`, { method: 'POST' });
+
+    // then
+    await graceClient.until(() => graceClient.all('task').length === 0 && graceClient.all('project').length === 0, 'Grace has nothing');
+    await adaClient.pull();
+    expect(adaClient.read('task', task.gid)?.title).toBe('Stays');
+  });
 });
 
 describe('views', () => {

@@ -1,15 +1,12 @@
-import { positionAmongSiblings } from '@vinyasa/core';
+import { MAX_DEPTH, sortedChildren, hasListedAncestor } from '@vinyasa/lists';
 import type { Task } from '@vinyasa/core';
+import type { Display, SearchMatches, TaskGroup } from '@vinyasa/lists';
 import { z } from 'zod';
 import type { Store } from '../replica/index.ts';
 import { SharedValue } from '../ui/keyed-state.ts';
 import { keptInTab } from '../ui/storage.ts';
-import type { Display } from './display.ts';
-import type { TaskGroup } from './grouping.ts';
-import type { SearchMatches } from './list-search.ts';
 
 const TREE_GROUP = 'tree/';
-export const MAX_DEPTH = 8;
 
 export type Branch = 'expanded' | 'collapsed';
 
@@ -90,19 +87,4 @@ export function treeRows(
     ];
   };
   return tasks.filter((task) => !hasListedAncestor(store, task, listedIds)).flatMap((task) => rowsOf(task, groupId, 0));
-}
-
-export function sortedChildren(store: Store, parentId: string): Task[] {
-  return store.childrenOf(parentId).toSorted((left, right) => positionAmongSiblings(left) - positionAmongSiblings(right));
-}
-
-export function hasListedAncestor(store: Store, task: Task, listedIds: ReadonlySet<string>): boolean {
-  let parentId = task.parentId;
-  for (let depth = 0; parentId !== null && depth < MAX_DEPTH; depth += 1) {
-    if (listedIds.has(parentId)) {
-      return true;
-    }
-    parentId = store.get('task', parentId)?.parentId ?? null;
-  }
-  return false;
 }

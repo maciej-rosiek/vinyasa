@@ -1,6 +1,6 @@
 import type { Property, PropertyValue, Task } from '@vinyasa/core';
-import type { Store } from '../replica/index.ts';
-import { byName } from '../tasks/actions.ts';
+import { byName } from './labels.ts';
+import type { Records } from './records.ts';
 
 const PREFIX = 'property:';
 
@@ -20,14 +20,14 @@ export function isPropertyField(field: string): field is PropertyField {
   return field.startsWith(PREFIX);
 }
 
-export function propertiesIn(store: Store, projectId: string | null): Map<PropertyField, Property> {
+export function propertiesIn(records: Records, projectId: string | null): Map<PropertyField, Property> {
   const properties =
     projectId === null
-      ? store
+      ? records
           .all('project')
           .flatMap((project) => project.properties)
           .toSorted(byName)
-      : (store.get('project', projectId)?.properties ?? []);
+      : (records.get('project', projectId)?.properties ?? []);
   return new Map(properties.map((property) => [fieldOf(property), property]));
 }
 

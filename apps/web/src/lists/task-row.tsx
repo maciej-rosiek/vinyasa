@@ -1,4 +1,5 @@
 import type { Task } from '@vinyasa/core';
+import { shortDate } from '@vinyasa/lists';
 import { Check, ChevronRight } from 'lucide-react';
 import { memo } from 'react';
 import type { MouseEvent, PointerEvent } from 'react';
@@ -6,7 +7,6 @@ import { useRecord, useReplica } from '../replica/index.ts';
 import { openPicker } from '../pickers/picker-state.ts';
 import { highlighted, idsWithSelection, selectRange, selection, toggleSelected } from '../tasks/targets.ts';
 import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
-import { shortDate } from '../ui/dates.ts';
 import { useShared } from '../ui/keyed-state.ts';
 import { drag, dropTarget, startDrag } from './drag.ts';
 import type { DragStart, DropTarget } from './drag.ts';

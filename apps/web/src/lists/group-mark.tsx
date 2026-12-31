@@ -1,9 +1,9 @@
+import type { GroupValue } from '@vinyasa/lists';
 import { CalendarDays } from 'lucide-react';
 import { useRecord } from '../replica/index.ts';
 import { Dot, ProjectMark } from '../pickers/options.tsx';
 import { Avatar } from '../ui/avatar.tsx';
 import { PriorityIcon, StatusIcon } from '../ui/icons.tsx';
-import type { GroupValue } from './grouping.ts';
 
 export function GroupMark({ value }: { value: GroupValue }) {
   switch (value.field) {
