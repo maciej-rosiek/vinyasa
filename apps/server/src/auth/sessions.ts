@@ -1,15 +1,13 @@
-import { z } from 'zod';
-import { readRow, write } from '../storage/index.ts';
+import { findOne, tables } from '../storage/index.ts';
 import type { Database } from '../storage/index.ts';
 import { hashOfToken, newToken } from './tokens.ts';
 
 const DAY_MS = 86_400_000;
 
-const sessionRow = z
-  .object({ person_id: z.string(), provider: z.string().nullable() })
-  .transform(({ person_id, provider }) => ({ personId: person_id, providerId: provider }));
-
-export type Session = z.output<typeof sessionRow>;
+export interface Session {
+  personId: string;
+  providerId: string | null;
+}
 
 export class Sessions {
   readonly days: number;
@@ -22,15 +20,13 @@ export class Sessions {
 
   async start(personId: string, providerId: string | null): Promise<string> {
     const token = newToken();
-    await write(this.#database, 'DELETE FROM sessions WHERE expires_at < ?', Date.now());
-    await write(
-      this.#database,
-      'INSERT INTO sessions (token_hash, person_id, provider, expires_at) VALUES (?, ?, ?, ?)',
-      hashOfToken(token),
-      personId,
-      providerId,
-      Date.now() + this.days * DAY_MS,
-    );
+    await this.#database.remove(tables.sessions, { expires_at: { below: Date.now() } });
+    await this.#database.insert(tables.sessions, {
+      token_hash: hashOfToken(token),
+      person_id: personId,
+      provider: providerId,
+      expires_at: Date.now() + this.days * DAY_MS,
+    });
     return token;
   }
 
@@ -38,20 +34,22 @@ export class Sessions {
     if (token === undefined) {
       return null;
     }
-    const sql = `SELECT person_id, provider FROM sessions WHERE token_hash = ? AND expires_at > ?
-      AND NOT EXISTS (SELECT 1 FROM sign_ins WHERE sign_ins.person_id = sessions.person_id AND sign_ins.active = 0)`;
-    return (await readRow(this.#database, sessionRow, sql, hashOfToken(token), Date.now())) ?? null;
+    const session = await findOne(this.#database, tables.sessions, { token_hash: hashOfToken(token), expires_at: { above: Date.now() } });
+    if (!session || (await findOne(this.#database, tables.signIns, { person_id: session.person_id, active: 0 }))) {
+      return null;
+    }
+    return { personId: session.person_id, providerId: session.provider };
   }
 
   async useProvider(token: string, providerId: string): Promise<void> {
-    await write(this.#database, 'UPDATE sessions SET provider = ? WHERE token_hash = ?', providerId, hashOfToken(token));
+    await this.#database.update(tables.sessions, { token_hash: hashOfToken(token) }, { provider: providerId });
   }
 
   async endAllOf(personId: string): Promise<void> {
-    await write(this.#database, 'DELETE FROM sessions WHERE person_id = ?', personId);
+    await this.#database.remove(tables.sessions, { person_id: personId });
   }
 
   async end(token: string): Promise<void> {
-    await write(this.#database, 'DELETE FROM sessions WHERE token_hash = ?', hashOfToken(token));
+    await this.#database.remove(tables.sessions, { token_hash: hashOfToken(token) });
   }
 }

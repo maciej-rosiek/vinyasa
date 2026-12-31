@@ -1,17 +1,27 @@
 import { randomUUID } from 'node:crypto';
+import { MongoClient } from 'mongodb';
 import { Client } from 'pg';
 
-export interface TemporaryPostgres {
+export interface TemporaryDatabase {
   url: string;
   drop(): Promise<void>;
 }
 
-export async function temporaryPostgres(serverUrl: string): Promise<TemporaryPostgres> {
+export async function temporaryDatabase(serverUrl: string): Promise<TemporaryDatabase> {
   const name = `vinyasa_test_${randomUUID().replaceAll('-', '')}`;
-  await execute(serverUrl, `CREATE DATABASE ${name}`);
   const url = new URL(serverUrl);
   url.pathname = `/${name}`;
+  if (serverUrl.startsWith('mongodb')) {
+    return { url: url.href, drop: () => dropMongo(url.href) };
+  }
+  await execute(serverUrl, `CREATE DATABASE ${name}`);
   return { url: url.href, drop: () => execute(serverUrl, `DROP DATABASE ${name} WITH (FORCE)`) };
+}
+
+async function dropMongo(url: string): Promise<void> {
+  const client = new MongoClient(url);
+  await client.db().dropDatabase();
+  await client.close();
 }
 
 async function execute(url: string, sql: string): Promise<void> {

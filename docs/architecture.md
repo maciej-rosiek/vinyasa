@@ -18,7 +18,7 @@ optimistic outbox    commands -> command runner   writes ->
 ## The server
 
 - `sync/` mirrors the provider into a database. Every record has a revision. A client asks for everything after its last revision and gets only the difference.
-- `storage/` is the port to the database, with SQLite and Postgres behind it. The SQL is the same for both.
+- `storage/` is the port to the database, with SQLite, Postgres and MongoDB behind it. The port finds, saves and removes rows of typed tables. Only what a client gets since its last revision is a query of its own: one statement in SQL, a few reads of one snapshot in MongoDB.
 - Every change of the mirror goes through `Replica.change`. It takes the next revision first, which locks the replica, so changes happen one after the other and a client never misses one. The `Draft` collects the writes and saves them in batches at the end.
 - The WebSocket only says that something changed. The data always comes through the pull, so a lost message loses nothing.
 - Webhooks only make the server look earlier. The event cursor of each project decides what changed.

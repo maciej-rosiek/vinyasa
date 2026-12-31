@@ -1,5 +1,7 @@
-export type { Database, Queries, SqlValue } from './database.ts';
+export { findOne } from './database.ts';
+export type { ChangedRecord, Database, Queries } from './database.ts';
 export { openDatabase } from './databases/index.ts';
-export { batchesOf, placeholders, readRow, readRows, write } from './rows.ts';
 export { encryptionKeyIn, secretBox } from './secret-box.ts';
 export type { SecretBox } from './secret-box.ts';
+export { tables } from './tables.ts';
+export type { Row, RowOf, Table } from './tables.ts';

@@ -1,10 +1,9 @@
 import { POSITION_STEP } from '@vinyasa/core';
 import { randomBytes } from 'node:crypto';
-import { z } from 'zod';
 import { isGone } from '../providers/port.ts';
 import type { TaskSnapshot } from '../providers/port.ts';
-import { readRow, readRows, write } from '../storage/index.ts';
-import type { Database, Queries } from '../storage/index.ts';
+import { findOne, tables } from '../storage/index.ts';
+import type { Database, Queries, RowOf } from '../storage/index.ts';
 import type { Member } from './member.ts';
 import { projectScope } from './scopes.ts';
 import { applyOrder, removeTasks, setTaskScopes, writeTasks } from './task-writer.ts';
@@ -14,17 +13,7 @@ import { forgetTasks, refreshTaskDetails } from './workspace-sync.ts';
 const MAX_SINGLE_REFRESHES = 100;
 const MAX_ORDER_REFRESHES = 5;
 
-const projectSyncRow = z.object({
-  project_id: z.string(),
-  cursor: z.string(),
-  synced_by: z.string(),
-  webhook_key: z.string().nullable(),
-  webhook_secret: z.string().nullable(),
-});
-
-const webhookRow = projectSyncRow.extend({ replica: z.string() });
-
-export type ProjectSync = z.infer<typeof projectSyncRow>;
+export type ProjectSync = RowOf<typeof tables.projectSyncs>;
 
 export interface KnownProject {
   hasWebhook: boolean;
@@ -40,7 +29,7 @@ export class ProjectSyncs {
   }
 
   async learn(replicaId: string): Promise<void> {
-    const syncs = await readRows(this.#database, projectSyncRow, 'SELECT * FROM project_syncs WHERE replica = ?', replicaId);
+    const syncs = await this.#database.find(tables.projectSyncs, { replica: replicaId });
     this.#known.set(
       replicaId,
       new Map(syncs.map(({ project_id, webhook_secret }) => [project_id, { hasWebhook: webhook_secret !== null }])),
@@ -60,37 +49,32 @@ export class ProjectSyncs {
   }
 
   find(replicaId: string, projectId: string): Promise<ProjectSync | undefined> {
-    const sql = 'SELECT * FROM project_syncs WHERE replica = ? AND project_id = ?';
-    return readRow(this.#database, projectSyncRow, sql, replicaId, projectId);
+    return findOne(this.#database, tables.projectSyncs, { replica: replicaId, project_id: projectId });
   }
 
-  findByWebhook(key: string): Promise<z.infer<typeof webhookRow> | undefined> {
-    return readRow(this.#database, webhookRow, 'SELECT * FROM project_syncs WHERE webhook_key = ?', key);
+  findByWebhook(key: string): Promise<ProjectSync | undefined> {
+    return findOne(this.#database, tables.projectSyncs, { webhook_key: key });
   }
 
   async saveCursor(replicaId: string, projectId: string, cursor: string, userId: string, queries: Queries = this.#database): Promise<void> {
-    await write(
-      queries,
-      `INSERT INTO project_syncs (replica, project_id, cursor, synced_by) VALUES (?, ?, ?, ?)
-       ON CONFLICT (replica, project_id) DO UPDATE SET cursor = excluded.cursor, synced_by = excluded.synced_by`,
-      replicaId,
-      projectId,
-      cursor,
-      userId,
+    await queries.upsert(
+      tables.projectSyncs,
+      [{ replica: replicaId, project_id: projectId, cursor, synced_by: userId, webhook_key: null, webhook_secret: null }],
+      ['cursor', 'synced_by'],
     );
     this.#remember(replicaId, projectId, this.known(replicaId).get(projectId) ?? { hasWebhook: false });
   }
 
   async startWebhook(replicaId: string, projectId: string): Promise<string> {
     const key = randomBytes(24).toString('hex');
-    const sql = 'UPDATE project_syncs SET webhook_key = ?, webhook_secret = NULL WHERE replica = ? AND project_id = ?';
-    await write(this.#database, sql, key, replicaId, projectId);
+    const webhook = { webhook_key: key, webhook_secret: null };
+    await this.#database.update(tables.projectSyncs, { replica: replicaId, project_id: projectId }, webhook);
     this.#remember(replicaId, projectId, { hasWebhook: false });
     return key;
   }
 
-  async saveWebhookSecret({ replica, project_id, webhook_key }: z.infer<typeof webhookRow>, secret: string): Promise<void> {
-    await write(this.#database, 'UPDATE project_syncs SET webhook_secret = ? WHERE webhook_key = ?', secret, webhook_key);
+  async saveWebhookSecret({ replica, project_id, webhook_key }: ProjectSync, secret: string): Promise<void> {
+    await this.#database.update(tables.projectSyncs, { replica, project_id, webhook_key }, { webhook_secret: secret });
     this.#remember(replica, project_id, { hasWebhook: true });
   }
 

@@ -1,11 +1,8 @@
 import type { RecordKind, RecordTypes } from '@vinyasa/core';
-import { z } from 'zod';
-import { batchesOf, placeholders, readRows, write } from '../storage/index.ts';
-import type { Queries, SqlValue } from '../storage/index.ts';
+import { tables } from '../storage/index.ts';
+import type { Queries } from '../storage/index.ts';
 import { keyOf, parseRecord, readGrants, readStored } from './records.ts';
 import type { RecordKey, StoredRecord } from './records.ts';
-
-const idRow = z.object({ id: z.string() });
 
 interface EntryChange extends RecordKey {
   scope: string;
@@ -78,8 +75,8 @@ export class Draft {
   }
 
   async idsIn(scope: string, kind: RecordKind): Promise<string[]> {
-    const sql = 'SELECT id FROM entries WHERE replica = ? AND scope = ? AND kind = ? AND active = 1';
-    const ids = new Set((await readRows(this.queries, idRow, sql, this.#replicaId, scope, kind)).map(({ id }) => id));
+    const entries = await this.queries.find(tables.entries, { replica: this.#replicaId, scope, kind, active: 1 });
+    const ids = new Set(entries.map(({ id }) => id));
     for (const change of this.#changedEntries.values()) {
       if (change.scope === scope && change.kind === kind) {
         if (change.isActive) {
@@ -121,23 +118,26 @@ export class Draft {
   }
 
   async save(): Promise<void> {
-    await this.#upsert(
-      'records',
-      ['kind', 'id'],
+    const stamp = { replica: this.#replicaId, revision: this.#revision };
+    await this.queries.upsert(
+      tables.records,
+      [...this.#changedRecords.values()].map(({ kind, id, data }) => ({ ...stamp, kind, id, data })),
       ['revision', 'data'],
-      [...this.#changedRecords.values()].map(({ kind, id, data }) => [kind, id, this.#revision, data]),
     );
-    await this.#upsert(
-      'entries',
-      ['scope', 'kind', 'id'],
+    await this.queries.upsert(
+      tables.entries,
+      [...this.#changedEntries.values()].map(({ scope, kind, id, isActive }) => ({ ...stamp, scope, kind, id, active: isActive ? 1 : 0 })),
       ['revision', 'active'],
-      [...this.#changedEntries.values()].map(({ scope, kind, id, isActive }) => [scope, kind, id, this.#revision, isActive ? 1 : 0]),
     );
-    await this.#upsert(
-      'grants',
-      ['user_id', 'scope'],
+    await this.queries.upsert(
+      tables.grants,
+      [...this.#changedGrants.values()].map(({ userId, scope, isActive }) => ({
+        ...stamp,
+        user_id: userId,
+        scope,
+        active: isActive ? 1 : 0,
+      })),
       ['revision', 'active'],
-      [...this.#changedGrants.values()].map(({ userId, scope, isActive }) => [userId, scope, this.#revision, isActive ? 1 : 0]),
     );
   }
 
@@ -158,17 +158,5 @@ export class Draft {
   #setGrant(change: GrantChange): void {
     this.#changedGrants.set(`${change.userId}/${change.scope}`, change);
     this.touchedScopes.add(change.scope);
-  }
-
-  async #upsert(table: string, keys: string[], values: string[], rows: SqlValue[][]): Promise<void> {
-    const columns = ['replica', ...keys, ...values];
-    for (const batch of batchesOf(rows)) {
-      await write(
-        this.queries,
-        `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${batch.map(() => placeholders(columns.length)).join(', ')}
-         ON CONFLICT (${['replica', ...keys].join(', ')}) DO UPDATE SET ${values.map((value) => `${value} = excluded.${value}`).join(', ')}`,
-        ...batch.flatMap((row) => [this.#replicaId, ...row]),
-      );
-    }
   }
 }

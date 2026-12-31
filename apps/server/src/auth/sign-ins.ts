@@ -1,12 +1,10 @@
-import { z } from 'zod';
-import { readRow, readRows, write } from '../storage/index.ts';
-import type { Database, SecretBox } from '../storage/index.ts';
+import { findOne, tables } from '../storage/index.ts';
+import type { Database, RowOf, SecretBox } from '../storage/index.ts';
 import type { RedirectMethod } from './identity.ts';
 
 const DAY_MS = 86_400_000;
 
-const signInRow = z.object({ refresh_token: z.string().nullable(), signed_in_at: z.number(), active: z.number() });
-const dueRow = z.object({ person_id: z.string(), method: z.string(), refresh_token: z.string() });
+type SignIn = RowOf<typeof tables.signIns>;
 
 export class SignIns {
   readonly #database: Database;
@@ -22,30 +20,17 @@ export class SignIns {
   }
 
   async record(personId: string, method: string, refreshToken: string | undefined): Promise<void> {
-    await write(
-      this.#database,
-      `INSERT INTO sign_ins (person_id, method, refresh_token, signed_in_at, checked_at, active) VALUES (?, ?, ?, ?, ?, 1)
-       ON CONFLICT (person_id) DO UPDATE SET
-         method = CASE WHEN excluded.refresh_token IS NULL AND sign_ins.refresh_token IS NOT NULL THEN sign_ins.method ELSE excluded.method END,
-         refresh_token = COALESCE(excluded.refresh_token, sign_ins.refresh_token),
-         signed_in_at = excluded.signed_in_at, checked_at = excluded.checked_at, active = 1`,
-      personId,
-      method,
-      refreshToken === undefined ? null : this.#secrets.seal(refreshToken),
-      Date.now(),
-      Date.now(),
+    const signIn = signInOf(personId, method, refreshToken === undefined ? null : this.#secrets.seal(refreshToken));
+    const renewed = ['signed_in_at', 'checked_at', 'active'] as const;
+    await this.#database.upsert(
+      tables.signIns,
+      [signIn],
+      signIn.refresh_token === null ? renewed : [...renewed, 'method', 'refresh_token'],
     );
   }
 
   async recordIfUnknown(personId: string): Promise<void> {
-    await write(
-      this.#database,
-      `INSERT INTO sign_ins (person_id, method, refresh_token, signed_in_at, checked_at, active) VALUES (?, 'session', NULL, ?, ?, 1)
-       ON CONFLICT (person_id) DO NOTHING`,
-      personId,
-      Date.now(),
-      Date.now(),
-    );
+    await this.#database.upsert(tables.signIns, [signInOf(personId, 'session', null)], []);
   }
 
   async isActive(personId: string): Promise<boolean> {
@@ -58,37 +43,45 @@ export class SignIns {
   }
 
   async recheck(olderThanMs: number): Promise<string[]> {
-    const due = await readRows(
-      this.#database,
-      dueRow,
-      `SELECT person_id, method, refresh_token FROM sign_ins
-       WHERE active = 1 AND refresh_token IS NOT NULL AND checked_at <= ?
-         AND (EXISTS (SELECT 1 FROM sessions WHERE sessions.person_id = sign_ins.person_id AND sessions.expires_at > ?)
-           OR EXISTS (SELECT 1 FROM agents WHERE agents.person_id = sign_ins.person_id AND agents.expires_at > ?))`,
-      Date.now() - olderThanMs,
-      Date.now(),
-      Date.now(),
-    );
+    const due = await this.#database.find(tables.signIns, {
+      active: 1,
+      refresh_token: { not: null },
+      checked_at: { below: Date.now() - olderThanMs + 1 },
+    });
+    const present = await this.#peopleWithAccess(due.map(({ person_id }) => person_id));
     const ended: string[] = [];
     for (const { person_id: personId, method, refresh_token: sealed } of due) {
-      if (!(await this.#isStillActive(personId, method, sealed))) {
+      if (sealed !== null && present.has(personId) && !(await this.#isStillActive(personId, method, sealed))) {
         ended.push(personId);
       }
     }
     return ended;
   }
 
+  async #peopleWithAccess(personIds: string[]): Promise<ReadonlySet<string>> {
+    const unexpired = { person_id: { in: personIds }, expires_at: { above: Date.now() } };
+    const sessions = await this.#database.find(tables.sessions, unexpired);
+    const agents = await this.#database.find(tables.agents, unexpired);
+    return new Set([...sessions, ...agents].map(({ person_id }) => person_id));
+  }
+
   async #isStillActive(personId: string, methodId: string, sealed: string): Promise<boolean> {
     try {
       const method = this.#methods.get(methodId);
       if (!method?.recheck) {
-        await write(this.#database, 'UPDATE sign_ins SET refresh_token = NULL WHERE person_id = ?', personId);
+        await this.#database.update(tables.signIns, { person_id: personId }, { refresh_token: null });
         return true;
       }
       const answer = await method.recheck(this.#secrets.open(sealed));
-      const sql = 'UPDATE sign_ins SET active = ?, refresh_token = ?, checked_at = ? WHERE person_id = ? AND refresh_token = ?';
-      const next = answer.active ? this.#secrets.seal(answer.refreshToken) : null;
-      const changed = await write(this.#database, sql, answer.active ? 1 : 0, next, Date.now(), personId, sealed);
+      const changed = await this.#database.update(
+        tables.signIns,
+        { person_id: personId, refresh_token: sealed },
+        {
+          active: answer.active ? 1 : 0,
+          refresh_token: answer.active ? this.#secrets.seal(answer.refreshToken) : null,
+          checked_at: Date.now(),
+        },
+      );
       return answer.active || changed === 0;
     } catch (error) {
       console.warn(`the sign-in with ${methodId} could not be checked`, error);
@@ -96,7 +89,11 @@ export class SignIns {
     }
   }
 
-  #find(personId: string): Promise<z.infer<typeof signInRow> | undefined> {
-    return readRow(this.#database, signInRow, 'SELECT refresh_token, signed_in_at, active FROM sign_ins WHERE person_id = ?', personId);
+  #find(personId: string): Promise<SignIn | undefined> {
+    return findOne(this.#database, tables.signIns, { person_id: personId });
   }
+}
+
+function signInOf(personId: string, method: string, sealedToken: string | null): SignIn {
+  return { person_id: personId, method, refresh_token: sealedToken, signed_in_at: Date.now(), checked_at: Date.now(), active: 1 };
 }

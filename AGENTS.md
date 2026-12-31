@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun 1.5+, a Bun workspace: the server in `apps/server/` (Hono, SQLite or Postgres), the web app in `apps/web/` (React), the homepage in `apps/site/` (static files without a build), the documentation website in `apps/docs/` (VitePress over `docs/`), the shared types in `packages/core/`, the logic of lists for the browser and for agents in `packages/lists/`, a simulated Asana in `packages/fake-asana/`. Bun runs the `.ts` files directly.
+Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun 1.5+, a Bun workspace: the server in `apps/server/` (Hono, SQLite, Postgres or MongoDB), the web app in `apps/web/` (React), the homepage in `apps/site/` (static files without a build), the documentation website in `apps/docs/` (VitePress over `docs/`), the shared types in `packages/core/`, the logic of lists for the browser and for agents in `packages/lists/`, a simulated Asana in `packages/fake-asana/`. Bun runs the `.ts` files directly.
 
 ## Read first
 
@@ -18,7 +18,7 @@ When a change makes one of them wrong, correct it in the same commit. A new deci
 | `bun run dev` | The same with hot reload, on port 4810. With a `.env` it uses the real settings |
 | `bun run verify` | Type check, lint, tests, build. It must pass |
 | `bun run test:browser` | Browser tests. Once before: `bunx playwright install --only-shell chromium` |
-| `TEST_POSTGRES=postgres://... bun run test` | The server tests against Postgres. Each test makes its own database and drops it |
+| `TEST_DATABASE=postgres://... bun run test` | The server tests against Postgres or MongoDB (`mongodb://...`). Each test makes its own database and drops it. [How to start one](docs/development.md#test-with-another-database) |
 | `bun run test:contract` | Checks requests and the simulation against the OpenAPI description of Asana. Needs the network |
 | `bun run dev:docs` | The documentation website with hot reload |
 | `bunx vp fmt` | Format |
@@ -33,7 +33,7 @@ When a change makes one of them wrong, correct it in the same commit. A new deci
 - The UI must be ultra fast: that is the point of the product. Keep the goals in [docs/product.md](docs/product.md#speed), and try a change of a list with the 2,000 issues of the demo.
 - The web app never waits for the server to show a change. A new action is a command in `packages/core/src/commands.ts`, its projection in `apps/web/src/replica/overlay.ts` and its execution in the provider.
 - Only `apps/server/src/providers/asana/` knows Asana. A new provider, sign-in method, mail service or database is one file or folder plus one line in its list.
-- SQL must run on SQLite and Postgres: `?` placeholders, `ON CONFLICT` with its columns, no functions that only one of them has.
+- Only `apps/server/src/storage/` knows the databases. The rest reads and writes through `Queries` with the tables of `tables.ts`, without SQL. The work of a `transaction` can run twice, so it changes nothing outside of the database and calls no other service.
 - Nothing from a real workspace and no names of organizations in code, tests, docs and commits. Screenshots show only the demo workspace.
 - `.env` and `data/` hold secrets and real issues. Never commit them or copy from them. Never try out a change on a real workspace, use the demo.
 - Write nothing back to the provider that could lose content. What cannot be translated is not editable.

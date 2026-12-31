@@ -48,11 +48,11 @@ For an agent, "today" in a filter is the day of the server. Set `TZ`, for exampl
 
 ## Database
 
-The data is in one SQLite file in the volume `vinyasa`. That is right for most teams. To use Postgres, set `DATABASE_URL` and `SECRET`, see [Database](configuration.md#database).
+The data is in one SQLite file in the volume `vinyasa`. That is right for most teams. To use Postgres or MongoDB, set `DATABASE_URL` and `SECRET`, see [Database](configuration.md#database).
 
 ## Backup
 
-The issues live in your task tracker. Only Vinyasa has the saved views, the favorites, the project settings, the connections of the people and their agents. Stop the server and copy the whole volume, or back up the Postgres database together with `SECRET`. Without the key, everybody has to connect their account again.
+The issues live in your task tracker. Only Vinyasa has the saved views, the favorites, the project settings, the connections of the people and their agents. Stop the server and copy the whole volume, or back up the Postgres or MongoDB database together with `SECRET`. Without the key, everybody has to connect their account again.
 
 ## Update
 
@@ -65,6 +65,6 @@ Then start it again as above. The data stays in the volume.
 
 ## Limits
 
-- Run one server. Two may overlap for a moment during an update with Postgres, but not for longer: the people on one do not see the changes of the other at once.
+- Run one server. Two may overlap for a moment during an update with Postgres or MongoDB, but not for longer: the people on one do not see the changes of the other at once.
 - Completed issues older than 90 days are not loaded. The search still finds them. `COMPLETED_HISTORY_DAYS` changes the number.
 - Each task tracker has limits of its own: [Asana](providers/asana.md#limits).

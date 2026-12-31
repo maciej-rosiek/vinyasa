@@ -1,18 +1,14 @@
 import type { Person } from '@vinyasa/core';
 import { randomUUID } from 'node:crypto';
-import { z } from 'zod';
-import { readRow, write } from '../storage/index.ts';
+import { findOne, tables } from '../storage/index.ts';
 import type { Database, Queries } from '../storage/index.ts';
 import type { Identity } from './identity.ts';
 import { SignInRefused } from './identity.ts';
 
-const idRow = z.object({ id: z.string() });
-const personRow = z.object({ email: z.string(), name: z.string() });
-const connectionRow = z
-  .object({ user_id: z.string(), workspace_id: z.string() })
-  .transform(({ user_id, workspace_id }) => ({ userId: user_id, workspaceId: workspace_id }));
-
-export type ProviderLink = z.output<typeof connectionRow>;
+export interface ProviderLink {
+  userId: string;
+  workspaceId: string;
+}
 
 export class People {
   readonly #database: Database;
@@ -36,36 +32,31 @@ export class People {
         return known;
       }
       const personId = (await personWithEmail(queries, email, identity)) ?? (await createPerson(queries, email, identity));
-      const sql = 'INSERT INTO identities (method, subject, person_id) VALUES (?, ?, ?) ON CONFLICT (method, subject) DO NOTHING';
-      await write(queries, sql, identity.method, identity.subject, personId);
+      await queries.upsert(tables.identities, [{ method: identity.method, subject: identity.subject, person_id: personId }], []);
       return (await personWithIdentity(queries, identity)) ?? personId;
     });
   }
 
   async find(personId: string): Promise<Person | null> {
-    return (await readRow(this.#database, personRow, 'SELECT email, name FROM people WHERE id = ?', personId)) ?? null;
+    const person = await findOne(this.#database, tables.people, { id: personId });
+    return person ? { email: person.email, name: person.name } : null;
   }
 
   async connect(personId: string, providerId: string, link: ProviderLink): Promise<void> {
-    await write(
-      this.#database,
-      `INSERT INTO connections (person_id, provider, user_id, workspace_id) VALUES (?, ?, ?, ?)
-       ON CONFLICT (person_id, provider) DO UPDATE SET user_id = excluded.user_id, workspace_id = excluded.workspace_id`,
-      personId,
-      providerId,
-      link.userId,
-      link.workspaceId,
+    await this.#database.upsert(
+      tables.connections,
+      [{ person_id: personId, provider: providerId, user_id: link.userId, workspace_id: link.workspaceId }],
+      ['user_id', 'workspace_id'],
     );
   }
 
   async connection(personId: string, providerId: string): Promise<ProviderLink | null> {
-    const sql = 'SELECT user_id, workspace_id FROM connections WHERE person_id = ? AND provider = ?';
-    return (await readRow(this.#database, connectionRow, sql, personId, providerId)) ?? null;
+    const link = await findOne(this.#database, tables.connections, { person_id: personId, provider: providerId });
+    return link ? { userId: link.user_id, workspaceId: link.workspace_id } : null;
   }
 
   async isAdmin(personId: string): Promise<boolean> {
-    const sql = 'SELECT email, name FROM people WHERE id = ? AND email_verified = 1';
-    const person = await readRow(this.#database, personRow, sql, personId);
+    const person = await findOne(this.#database, tables.people, { id: personId, email_verified: 1 });
     return person !== undefined && this.#admins.includes(person.email);
   }
 
@@ -78,18 +69,15 @@ export class People {
 }
 
 async function personWithIdentity(queries: Queries, { method, subject }: Identity): Promise<string | undefined> {
-  const sql = 'SELECT person_id AS id FROM identities WHERE method = ? AND subject = ?';
-  return (await readRow(queries, idRow, sql, method, subject))?.id;
+  return (await findOne(queries, tables.identities, { method, subject }))?.person_id;
 }
 
 async function personWithEmail(queries: Queries, email: string, { emailVerified }: Identity): Promise<string | undefined> {
-  const sql = 'SELECT id FROM people WHERE email = ? AND email_verified = 1';
-  return emailVerified ? (await readRow(queries, idRow, sql, email))?.id : undefined;
+  return emailVerified ? (await findOne(queries, tables.people, { email, email_verified: 1 }))?.id : undefined;
 }
 
 async function createPerson(queries: Queries, email: string, { emailVerified, name }: Identity): Promise<string> {
   const personId = randomUUID();
-  const sql = 'INSERT INTO people (id, email, email_verified, name) VALUES (?, ?, ?, ?)';
-  await write(queries, sql, personId, email, emailVerified ? 1 : 0, name);
+  await queries.insert(tables.people, { id: personId, email, email_verified: emailVerified ? 1 : 0, name });
   return personId;
 }

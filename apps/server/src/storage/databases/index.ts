@@ -1,8 +1,9 @@
 import type { Database, DatabaseKind } from '../database.ts';
+import { mongo } from './mongo.ts';
 import { postgres } from './postgres.ts';
 import { sqlite } from './sqlite.ts';
 
-const KINDS: DatabaseKind[] = [sqlite, postgres];
+const KINDS: DatabaseKind[] = [sqlite, postgres, mongo];
 
 export async function openDatabase(url: string): Promise<Database> {
   const [scheme = ''] = url.split(':');

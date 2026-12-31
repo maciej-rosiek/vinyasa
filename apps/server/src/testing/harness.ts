@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { readConfig, startServer } from '../index.ts';
 import type { RunningServer, SyncPace } from '../index.ts';
-import { temporaryPostgres } from './temporary-postgres.ts';
+import { temporaryDatabase } from './temporary-database.ts';
 
 const FAST_PACE: SyncPace = {
   focusedProjectMs: 50,
@@ -35,8 +35,8 @@ export interface Harness {
 export async function startHarness(world: World, environment: Record<string, string> = {}, pace: Partial<SyncPace> = {}): Promise<Harness> {
   const asana = await startFakeAsana({ world, recordExchanges: true });
   const dataDirectory = mkdtempSync(join(tmpdir(), 'vinyasa-'));
-  const postgres = process.env['TEST_POSTGRES'] ? await temporaryPostgres(process.env['TEST_POSTGRES']) : null;
-  const database = postgres ? { DATABASE_URL: postgres.url, SECRET: 'test-secret' } : {};
+  const temporary = process.env['TEST_DATABASE'] ? await temporaryDatabase(process.env['TEST_DATABASE']) : null;
+  const database = temporary ? { DATABASE_URL: temporary.url, SECRET: 'test-secret' } : {};
   const config = readConfig({ PORT: '0', ASANA_URL: asana.url, DATA: dataDirectory, ...database, ...environment });
   const server = await startServer(config, { ...FAST_PACE, ...pace });
   const url = `http://127.0.0.1:${server.port}`;
@@ -63,7 +63,7 @@ export async function startHarness(world: World, environment: Record<string, str
       clients.forEach((client) => client.leave());
       await server.close();
       await asana.close();
-      await postgres?.drop();
+      await temporary?.drop();
       rmSync(dataDirectory, { recursive: true, force: true });
     },
   };

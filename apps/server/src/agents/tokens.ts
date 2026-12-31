@@ -1,6 +1,6 @@
 import { hashOfToken, newToken } from '../auth/index.ts';
-import { readRow, write } from '../storage/index.ts';
-import type { Database, Queries } from '../storage/index.ts';
+import { findOne, tables } from '../storage/index.ts';
+import type { Database, Queries, RowOf } from '../storage/index.ts';
 import type { AgentAccess } from '@vinyasa/core';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -16,14 +16,6 @@ const PREFIX = { code: 'vinyasa_code_', access: 'vinyasa_at_', refresh: 'vinyasa
 type TokenKind = keyof typeof PREFIX;
 
 const grantSchema = z.object({ redirectUrl: z.string(), codeChallenge: z.string() });
-const storedTokenRow = z.object({
-  agent_id: z.string(),
-  app_id: z.string().nullable(),
-  grant_data: z.string().nullable(),
-  access: z.enum(['read', 'write']),
-  expires_at: z.number(),
-  used_at: z.number().nullable(),
-});
 
 export type CodeGrant = z.infer<typeof grantSchema>;
 
@@ -49,31 +41,10 @@ export interface FoundAgent extends AgentOwner {
   tokenExpiresAt: number;
 }
 
-const foundAgentRow = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    kind: z.enum(['app', 'token']),
-    app_id: z.string().nullable(),
-    access: z.enum(['read', 'write']),
-    person_id: z.string(),
-    provider: z.string(),
-    user_id: z.string(),
-    workspace_id: z.string(),
-    token_expires_at: z.number(),
-  })
-  .transform(({ id, name, kind, app_id, access, person_id, provider, user_id, workspace_id, token_expires_at }): FoundAgent => ({
-    id,
-    name,
-    kind,
-    appId: app_id,
-    access,
-    personId: person_id,
-    providerId: provider,
-    userId: user_id,
-    workspaceId: workspace_id,
-    tokenExpiresAt: token_expires_at,
-  }));
+interface StoredToken extends RowOf<typeof tables.agentTokens> {
+  app_id: string | null;
+  access: AgentAccess;
+}
 
 export class AgentTokens {
   readonly #database: Database;
@@ -134,16 +105,33 @@ export class AgentTokens {
       }
       const access = await findToken(queries, token, 'access');
       if (access?.app_id === appId) {
-        await write(queries, 'DELETE FROM agent_tokens WHERE token_hash = ?', hashOfToken(token));
+        await queries.remove(tables.agentTokens, { token_hash: hashOfToken(token) });
       }
     });
   }
 
   async find(token: string): Promise<FoundAgent | null> {
-    const sql = `SELECT a.id, a.name, a.kind, a.app_id, a.access, a.person_id, a.provider, a.user_id, a.workspace_id, t.expires_at AS token_expires_at
-      FROM agent_tokens t JOIN agents a ON a.id = t.agent_id
-      WHERE t.token_hash = ? AND t.kind IN ('access', 'personal') AND t.expires_at > ? AND a.expires_at > ?`;
-    return (await readRow(this.#database, foundAgentRow, sql, hashOfToken(token), Date.now(), Date.now())) ?? null;
+    const unexpired = { expires_at: { above: Date.now() } };
+    const stored = await findOne(this.#database, tables.agentTokens, {
+      token_hash: hashOfToken(token),
+      kind: { in: ['access', 'personal'] },
+      ...unexpired,
+    });
+    const agent = stored && (await findOne(this.#database, tables.agents, { id: stored.agent_id, ...unexpired }));
+    return agent
+      ? {
+          id: agent.id,
+          name: agent.name,
+          kind: agent.kind,
+          appId: agent.app_id,
+          access: agent.access,
+          personId: agent.person_id,
+          providerId: agent.provider,
+          userId: agent.user_id,
+          workspaceId: agent.workspace_id,
+          tokenExpiresAt: stored.expires_at,
+        }
+      : null;
   }
 
   async end(agentId: string): Promise<void> {
@@ -152,48 +140,51 @@ export class AgentTokens {
 
   async #createAgent(
     { personId, providerId, userId, workspaceId }: AgentOwner,
-    { kind, appId, name, access, expiresAt }: { kind: string; appId: string | null; name: string; access: AgentAccess; expiresAt: number },
-  ): Promise<string> {
-    const id = randomUUID();
-    await write(this.#database, 'DELETE FROM agent_tokens WHERE expires_at < ?', Date.now());
-    await write(this.#database, 'DELETE FROM agents WHERE expires_at < ?', Date.now());
-    await write(
-      this.#database,
-      `INSERT INTO agents (id, person_id, provider, user_id, workspace_id, kind, app_id, name, access, created_at, used_at, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
-      id,
-      personId,
-      providerId,
-      userId,
-      workspaceId,
+    {
       kind,
       appId,
       name,
       access,
-      Date.now(),
       expiresAt,
-    );
+    }: { kind: 'app' | 'token'; appId: string | null; name: string; access: AgentAccess; expiresAt: number },
+  ): Promise<string> {
+    const id = randomUUID();
+    await this.#database.remove(tables.agentTokens, { expires_at: { below: Date.now() } });
+    await this.#database.remove(tables.agents, { expires_at: { below: Date.now() } });
+    await this.#database.insert(tables.agents, {
+      id,
+      person_id: personId,
+      provider: providerId,
+      user_id: userId,
+      workspace_id: workspaceId,
+      kind,
+      app_id: appId,
+      name,
+      access,
+      created_at: Date.now(),
+      used_at: null,
+      expires_at: expiresAt,
+    });
     return id;
   }
 }
 
 async function issue(queries: Queries, agentId: string, kind: TokenKind, expiresAt: number, grant: string | null = null): Promise<string> {
   const token = `${PREFIX[kind]}${newToken()}`;
-  await write(
-    queries,
-    'INSERT INTO agent_tokens (token_hash, agent_id, kind, grant_data, expires_at, used_at) VALUES (?, ?, ?, ?, ?, NULL)',
-    hashOfToken(token),
-    agentId,
+  await queries.insert(tables.agentTokens, {
+    token_hash: hashOfToken(token),
+    agent_id: agentId,
     kind,
-    grant,
-    expiresAt,
-  );
+    grant_data: grant,
+    expires_at: expiresAt,
+    used_at: null,
+  });
   return token;
 }
 
 async function issuePair(queries: Queries, agentId: string, access: AgentAccess): Promise<IssuedTokens> {
   const refreshExpiresAt = Date.now() + REFRESH_TOKEN_MS;
-  await write(queries, 'UPDATE agents SET expires_at = ? WHERE id = ?', refreshExpiresAt, agentId);
+  await queries.update(tables.agents, { id: agentId }, { expires_at: refreshExpiresAt });
   return {
     accessToken: await issue(queries, agentId, 'access', Date.now() + ACCESS_TOKEN_SECONDS * 1_000),
     refreshToken: await issue(queries, agentId, 'refresh', refreshExpiresAt),
@@ -201,18 +192,17 @@ async function issuePair(queries: Queries, agentId: string, access: AgentAccess)
   };
 }
 
-function findToken(queries: Queries, token: string, kind: TokenKind): Promise<z.infer<typeof storedTokenRow> | undefined> {
-  const sql = `SELECT t.agent_id, a.app_id, t.grant_data, a.access, t.expires_at, t.used_at
-    FROM agent_tokens t JOIN agents a ON a.id = t.agent_id WHERE t.token_hash = ? AND t.kind = ?`;
-  return readRow(queries, storedTokenRow, sql, hashOfToken(token), kind);
+async function findToken(queries: Queries, token: string, kind: TokenKind): Promise<StoredToken | null> {
+  const stored = await findOne(queries, tables.agentTokens, { token_hash: hashOfToken(token), kind });
+  const agent = stored && (await findOne(queries, tables.agents, { id: stored.agent_id }));
+  return agent ? { ...stored, app_id: agent.app_id, access: agent.access } : null;
 }
 
 async function markUsed(queries: Queries, token: string): Promise<boolean> {
-  const sql = 'UPDATE agent_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL';
-  return (await write(queries, sql, Date.now(), hashOfToken(token))) === 1;
+  return (await queries.update(tables.agentTokens, { token_hash: hashOfToken(token), used_at: null }, { used_at: Date.now() })) === 1;
 }
 
 async function endAgent(queries: Queries, agentId: string): Promise<void> {
-  await write(queries, 'DELETE FROM agent_tokens WHERE agent_id = ?', agentId);
-  await write(queries, 'DELETE FROM agents WHERE id = ?', agentId);
+  await queries.remove(tables.agentTokens, { agent_id: agentId });
+  await queries.remove(tables.agents, { id: agentId });
 }

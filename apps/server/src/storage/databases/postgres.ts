@@ -1,7 +1,9 @@
 import { Pool, types } from 'pg';
 import type { ClientBase } from 'pg';
-import type { DatabaseKind, Queries } from '../database.ts';
-import { schema } from '../schema.ts';
+import type { DatabaseKind } from '../database.ts';
+import { sqlQueries } from '../sql/queries.ts';
+import type { Statements } from '../sql/queries.ts';
+import { schema } from '../sql/schema.ts';
 
 const SCHEMA_LOCK = 4_800;
 
@@ -13,12 +15,12 @@ export const postgres: DatabaseKind = {
     const pool = new Pool({ connectionString: url, keepAlive: true });
     pool.on('error', (error) => console.warn(`a database connection was lost: ${error.message}`));
 
-    async function transaction<T>(work: (queries: Queries) => Promise<T>): Promise<T> {
+    async function inTransaction<T>(work: (statements: Statements) => Promise<T>): Promise<T> {
       const client = await pool.connect();
       let lost: Error | undefined;
       try {
         await client.query('BEGIN');
-        const result = await work(queriesOf(client));
+        const result = await work(statementsOf(client));
         await client.query('COMMIT');
         return result;
       } catch (error) {
@@ -31,15 +33,19 @@ export const postgres: DatabaseKind = {
       }
     }
 
-    await transaction(async (queries) => {
-      await queries.rows('SELECT pg_advisory_xact_lock(?)', [SCHEMA_LOCK]);
-      await queries.write(schema({ tableOptions: '' }), []);
+    await inTransaction(async (statements) => {
+      await statements.rows('SELECT pg_advisory_xact_lock(?)', [SCHEMA_LOCK]);
+      await statements.write(schema({ tableOptions: '' }), []);
     });
-    return { ...queriesOf(pool), transaction, close: () => pool.end() };
+    return {
+      ...sqlQueries(statementsOf(pool)),
+      transaction: (work) => inTransaction((statements) => work(sqlQueries(statements))),
+      close: () => pool.end(),
+    };
   },
 };
 
-function queriesOf(client: Pool | ClientBase): Queries {
+function statementsOf(client: Pool | ClientBase): Statements {
   const run = (sql: string, parameters: readonly unknown[]) =>
     parameters.length === 0 ? client.query(sql) : client.query(numbered(sql), [...parameters]);
   return {

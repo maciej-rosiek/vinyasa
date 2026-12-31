@@ -9,7 +9,7 @@ How the parts work together: [How it works](architecture.md). Commands and rules
 | `packages/core/src/` | The model, the commands, the contract between browser and server, rich text |
 | `apps/server/src/providers/` | The port to a task tracker, and one folder for each |
 | `apps/server/src/sync/` | The mirror, who sees what, the jobs that sync, the execution of commands |
-| `apps/server/src/storage/` | The database port, SQLite and Postgres, the encryption of tokens |
+| `apps/server/src/storage/` | The database port, the tables, SQLite, Postgres and MongoDB, the encryption of tokens |
 | `apps/server/src/agents/` | The MCP server for coding agents, its tools, and the OAuth server that gives them access |
 | `packages/lists/src/` | What a list shows, for the browser and for agents: filters, grouping, ordering, search, inherited fields, dates |
 | `apps/server/src/auth/`, `mail/`, `config/`, `api/` | Sign-in, mail, settings, HTTP and WebSocket |
@@ -44,7 +44,26 @@ Records that are already in a database do not have a new field until the next sy
 
 Add it to the schema in `packages/lists/src/display.ts` with a default. Saved views are stored in this format, so old ones must stay readable.
 
+**A new table or column**
+
+1. Add it to `apps/server/src/storage/tables.ts`. That is all for MongoDB.
+2. Add it to `sql/schema.ts` for SQLite and Postgres. `CREATE TABLE IF NOT EXISTS` does not change a table that exists.
+3. When it is not found by its key, add an index: in `sql/schema.ts`, and in `INDEXES` of `databases/mongo.ts`.
+
 **Another task tracker**: [Add a provider](architecture.md#add-a-provider). Another sign-in method, mail service or database: one file and one line in the list next to it.
+
+## Test with another database
+
+The tests use SQLite. A change in `storage/` must also pass on the others:
+
+```sh
+docker run -d --rm --name test-postgres -p 5432:5432 -e POSTGRES_PASSWORD=test postgres:18.6
+TEST_DATABASE=postgres://postgres:test@127.0.0.1:5432/postgres bun run test apps/server
+
+docker run -d --rm --name test-mongo -p 27017:27017 --ulimit nofile=64000:64000 --tmpfs /data/db mongo:8.3.13 --replSet rs0 --bind_ip_all
+docker exec test-mongo mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+TEST_DATABASE='mongodb://127.0.0.1:27017/?directConnection=true' bun run test apps/server
+```
 
 ## Good to know
 

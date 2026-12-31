@@ -2,8 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { StatementSync } from 'node:sqlite';
-import type { DatabaseKind, Queries } from '../database.ts';
-import { schema } from '../schema.ts';
+import type { DatabaseKind } from '../database.ts';
+import { serialQueue } from '../serial-queue.ts';
+import { sqlQueries } from '../sql/queries.ts';
+import type { Statements } from '../sql/queries.ts';
+import { schema } from '../sql/schema.ts';
 
 export const sqlite: DatabaseKind = {
   schemes: ['sqlite'],
@@ -13,16 +16,18 @@ export const sqlite: DatabaseKind = {
     const connection = new DatabaseSync(path);
     connection.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY;');
     connection.exec(schema({ tableOptions: ' WITHOUT ROWID' }));
-    const queries = queriesOf(connection);
+    const statements = statementsOf(connection);
     const oneAtATime = serialQueue();
     return {
-      rows: (sql, parameters) => oneAtATime(() => queries.rows(sql, parameters)),
-      write: (sql, parameters) => oneAtATime(() => queries.write(sql, parameters)),
+      ...sqlQueries({
+        rows: (sql, parameters) => oneAtATime(() => statements.rows(sql, parameters)),
+        write: (sql, parameters) => oneAtATime(() => statements.write(sql, parameters)),
+      }),
       transaction: (work) =>
         oneAtATime(async () => {
           connection.exec('BEGIN IMMEDIATE');
           try {
-            const result = await work(queries);
+            const result = await work(sqlQueries(statements));
             connection.exec('COMMIT');
             return result;
           } catch (error) {
@@ -35,24 +40,15 @@ export const sqlite: DatabaseKind = {
   },
 };
 
-function queriesOf(connection: DatabaseSync): Queries {
-  const statements = new Map<string, StatementSync>();
+function statementsOf(connection: DatabaseSync): Statements {
+  const prepared = new Map<string, StatementSync>();
   const prepare = (sql: string) => {
-    const statement = statements.get(sql) ?? connection.prepare(sql);
-    statements.set(sql, statement);
+    const statement = prepared.get(sql) ?? connection.prepare(sql);
+    prepared.set(sql, statement);
     return statement;
   };
   return {
     rows: async (sql, parameters) => prepare(sql).all(...parameters),
     write: async (sql, parameters) => Number(prepare(sql).run(...parameters).changes),
-  };
-}
-
-function serialQueue(): <T>(work: () => Promise<T>) => Promise<T> {
-  let last: Promise<unknown> = Promise.resolve();
-  return (work) => {
-    const result = last.then(work);
-    last = result.catch(() => undefined);
-    return result;
   };
 }

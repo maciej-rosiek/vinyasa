@@ -1,9 +1,8 @@
 import { isTemporaryId, positionAmongSiblings, positionBetween } from '@vinyasa/core';
 import type { Command, CommandEnvelope, CommandOf, CommandOutcome, Favorite, RecordLine, Task, TaskCommand } from '@vinyasa/core';
-import { z } from 'zod';
 import { ProviderError } from '../providers/port.ts';
-import { readRow, write } from '../storage/index.ts';
-import type { Database } from '../storage/index.ts';
+import { findOne, tables } from '../storage/index.ts';
+import type { Database, RowOf } from '../storage/index.ts';
 import type { Accounts } from './accounts.ts';
 import type { Member } from './member.ts';
 import type { RecordKey } from './records.ts';
@@ -14,7 +13,6 @@ import { removeTasks, taskRecords, writeTasks } from './task-writer.ts';
 import { refreshTask, refreshTaskDetails } from './workspace-sync.ts';
 
 const MAX_PARENTS = 8;
-const outcomeRow = z.object({ created_id: z.string().nullable() });
 
 interface Effect {
   createdId: string | null;
@@ -129,27 +127,33 @@ export class CommandRunner {
     }
   }
 
-  #finishedCommand({ replica, userId }: Member, commandId: string): Promise<z.infer<typeof outcomeRow> | undefined> {
-    const sql = 'SELECT created_id FROM command_outcomes WHERE replica = ? AND user_id = ? AND command_id = ?';
-    return readRow(this.#database, outcomeRow, sql, replica.id, userId, commandId);
+  #finishedCommand({ replica, userId }: Member, commandId: string): Promise<RowOf<typeof tables.commandOutcomes> | undefined> {
+    return findOne(this.#database, tables.commandOutcomes, { replica: replica.id, user_id: userId, command_id: commandId });
   }
 
   async #createdFrom({ replica, userId }: Member, temporaryId: string): Promise<string | null> {
-    const sql = 'SELECT created_id FROM command_outcomes WHERE replica = ? AND user_id = ? AND temporary_id = ?';
-    return (await readRow(this.#database, outcomeRow, sql, replica.id, userId, temporaryId))?.created_id ?? null;
+    const outcome = await findOne(this.#database, tables.commandOutcomes, {
+      replica: replica.id,
+      user_id: userId,
+      temporary_id: temporaryId,
+    });
+    return outcome?.created_id ?? null;
   }
 
   async #remember({ replica, userId }: Member, commandId: string, command: Command, createdId: string | null): Promise<void> {
-    await write(
-      this.#database,
-      `INSERT INTO command_outcomes (replica, user_id, command_id, created_id, temporary_id, created_at) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (replica, user_id, command_id) DO UPDATE SET created_id = excluded.created_id`,
-      replica.id,
-      userId,
-      commandId,
-      createdId,
-      temporaryIdOf(command),
-      Date.now(),
+    await this.#database.upsert(
+      tables.commandOutcomes,
+      [
+        {
+          replica: replica.id,
+          user_id: userId,
+          command_id: commandId,
+          created_id: createdId,
+          temporary_id: temporaryIdOf(command),
+          created_at: Date.now(),
+        },
+      ],
+      ['created_id'],
     );
   }
 
