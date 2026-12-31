@@ -20,12 +20,12 @@ Vinyasa reads environment variables, or a `.env` file in the folder where it sta
 | --- | --- |
 | not set | SQLite, in the file `vinyasa.db` in `DATA`. Nothing to install, right for most teams |
 | `postgres://user:password@host:5432/vinyasa` | Postgres 14 or newer, also hosted. Add `?sslmode=require` when the server needs TLS |
-| `mongodb://user:password@host:27017/vinyasa` | MongoDB 7 or newer, also `mongodb+srv://` and Atlas. It must be a replica set, one member is enough |
+| `mongodb://user:password@host:27017/vinyasa` | MongoDB 7 or newer, also `mongodb+srv://`. It must be a replica set, one member is enough |
 | `sqlite:/path/to/file.db` | SQLite in another file |
 
-For MongoDB, without a name in the address the database is `vinyasa`. Add `?authSource=admin` when the user was created in `admin`. The user needs the role `readWrite` on the database of Vinyasa.
+For MongoDB, without a name in the address the database is `vinyasa`. Add `?authSource=admin` when the user was created in `admin`. The user needs the role `readWrite` on the database of Vinyasa. The tests run on MongoDB itself. Services that only speak its protocol, such as Amazon DocumentDB and Azure Cosmos DB, are not tested.
 
-Vinyasa creates its tables when it starts. With `DATABASE_URL`, `SECRET` must be set too, because the key file does not move with the database.
+Vinyasa creates its tables when it starts. With `DATABASE_URL`, `SECRET` must be set too, because the key file does not move with the database. Make one with `openssl rand -base64 32` and keep it as long as the database.
 
 Changing the database does not copy the data. The issues are synced again. People sign in again, and their saved views, favorites and project settings start empty.
 

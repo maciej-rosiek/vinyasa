@@ -65,6 +65,7 @@ The code and the app use the same words for all trackers.
 | Everybody uses their own account in the tracker, there is no bot account | Names, permissions and private projects stay right |
 | Sign-in is separate from the connection to the tracker | An organization has its own identity service |
 | Providers, sign-in methods, mail services and databases are adapters | Each organization has others. Asana is only the first provider |
+| The database port has no SQL. It offers a few operations on typed tables | An organization runs the database that it already has, also one without SQL, and a feature is written once |
 | A shared view is open for everybody to filter and sort. Changes stay with the person until they press **Save for everyone** | People can look around without breaking the view of the team |
 | The owner of a view chooses if others may change it too | Both kinds of teams exist |
 | Tables are a layout of the same issues, not a spreadsheet of its own | Every cell syncs back |

@@ -48,7 +48,7 @@ For an agent, "today" in a filter is the day of the server. Set `TZ`, for exampl
 
 ## Database
 
-The data is in one SQLite file in the volume `vinyasa`. That is right for most teams. To use Postgres or MongoDB, set `DATABASE_URL` and `SECRET`, see [Database](configuration.md#database).
+The data is in one SQLite file in the volume `vinyasa`. That is right for most teams. To use Postgres or MongoDB, set `DATABASE_URL` and `SECRET`, see [Database](configuration.md#database). The volume is not needed then: leave out `-v vinyasa:/data`.
 
 ## Backup
 
