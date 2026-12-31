@@ -24,6 +24,7 @@ export interface TreeState {
   toggled: ReadonlySet<string>;
   loaded: ReadonlySet<string>;
   found: SearchMatches | null;
+  folded: Branch | null;
 }
 
 export const toggledTrees: SharedValue<ReadonlySet<string>> = new SharedValue<ReadonlySet<string>>(
@@ -72,11 +73,12 @@ export function treeRows(
   { id: groupId, tasks }: TaskGroup,
   store: Store,
   display: Display,
-  { toggled: toggledIds, loaded, found }: TreeState,
+  { toggled: toggledIds, loaded, found, folded }: TreeState,
 ): TreeRow[] {
   if (display.subIssues !== 'nested') {
     return tasks.map((task) => ({ task, groupId, toggleId: task.id, isContext: false, depth: 0, branch: null, isLoading: false }));
   }
+  const isExpandedAtFirst = folded === null ? display.expandsSubIssues : folded === 'expanded';
   const listedIds = new Set(tasks.map(({ id }) => id));
   const rowsOf = (task: Task, ownGroupId: string, depth: number): TreeRow[] => {
     const row = { task, groupId: ownGroupId, toggleId: task.id, isContext: false, depth };
@@ -85,7 +87,7 @@ export function treeRows(
     }
     const known = sortedChildren(store, task.id);
     const matching = found === null ? [] : known.filter(({ id }) => found.shownBelowIds.has(id));
-    const isExpanded = (found === null ? display.expandsSubIssues : matching.length > 0) !== toggledIds.has(task.id);
+    const isExpanded = (found === null ? isExpandedAtFirst : matching.length > 0) !== toggledIds.has(task.id);
     const children = !isExpanded ? [] : matching.length > 0 ? matching : known;
     const isLoading = isExpanded && matching.length === 0 && children.length < task.childCount && !loaded.has(task.id);
     return [
@@ -104,7 +106,7 @@ export function treeRows(
       return rowsOf(task, groupId, depth);
     }
     const toggleId = `${contextGroupId}/${task.id}`;
-    const isExpanded = !toggledIds.has(toggleId);
+    const isExpanded = (folded !== 'collapsed') !== toggledIds.has(toggleId);
     return [
       { task, groupId: contextGroupId, toggleId, isContext: true, depth, branch: isExpanded ? 'expanded' : 'collapsed', isLoading: false },
       ...(isExpanded ? children.flatMap((child) => rowsBelowContext(child, depth + 1)) : []),

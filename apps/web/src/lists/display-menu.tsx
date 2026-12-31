@@ -5,9 +5,11 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, IconButton } from '../ui/button.tsx';
 import { Popover } from '../ui/popover.tsx';
+import { usePageKey } from '../ui/scroll-memory.ts';
 import { Select } from '../ui/select.tsx';
 import type { Choice } from '../ui/select.tsx';
 import { directionLabel, sortedBy } from './columns.ts';
+import { changeFolding } from './folding.ts';
 import { describeField } from './fields.tsx';
 import { availableShownFields, defaultFields } from './shown-fields.ts';
 import { toggledTrees } from './trees.ts';
@@ -59,6 +61,7 @@ export function DisplayMenu(props: DisplayMenuProps) {
 }
 
 function DisplayOptions({ display, context, hasPriority, isChanged, onChange, onReset }: DisplayMenuProps) {
+  const pageKey = usePageKey();
   const isProject = context.projectId !== null;
   const groupings: Choice<Grouping>[] = [
     ...GROUPINGS.filter((value) => value !== 'none' && (!isProject || value !== 'project')).map((value) => choiceOf(value, context)),
@@ -155,6 +158,7 @@ function DisplayOptions({ display, context, hasPriority, isChanged, onChange, on
             isOn={display.expandsSubIssues}
             onChange={(expandsSubIssues) => {
               toggledTrees.set(new Set());
+              changeFolding(pageKey, () => ({ trees: null, toggledTrees: [] }));
               onChange({ expandsSubIssues });
             }}
           />

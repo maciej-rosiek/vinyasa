@@ -24,6 +24,10 @@ An issue with sub-issues has an arrow in front of it, in lists and tables. Click
 
 The display options have **Expand all sub-issues**, and a choice between sub-issues under their parent, as separate issues, or hidden. When the parent of a sub-issue is not in the same group, for example because another person has it, it is shown there as a pale row with only the sub-issues that belong to the group. Its arrow hides them. Such a row does not count in the group, and selecting all issues leaves it out. When you filter, an open sub-issue that does not match is pale.
 
+### Expand and collapse everything
+
+Two buttons at the top of a list or table work on all of it, one level per click. **Collapse** closes all sub-issues first, and then all groups. **Expand** opens all groups first, and then all sub-issues. The tooltip says what the next click does. This changes only what you see now, not the display options of the list or the view.
+
 ### Search in a list
 
 `Ctrl F` searches the list that is open. It looks at everything a row can show: the title, the ID, the status, the priority, the person, the labels, the project, the due date and the fields of the project. With several words, all of them must match: `high alex`. It does not look at descriptions and comments.
@@ -129,6 +133,7 @@ You can keep reading and changing issues. Your changes wait on your computer and
 | `J`, `K` | Move down and up |
 | `Enter` | Open the issue |
 | `→`, `←` | Show and hide the sub-issues |
+| `Shift →`, `Shift ←` | Expand and collapse everything, one level at a time |
 | `X` | Select the issue |
 | `Shift J`, `Shift K` | Select more |
 | `Alt ↑`, `Alt ↓` | Move up or down |

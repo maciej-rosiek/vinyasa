@@ -30,6 +30,7 @@ import { dropTasks, isArrangeable } from './drop.ts';
 import { FilterBar } from './filter-bar.tsx';
 import { AddFilterMenu } from './filter-menu.tsx';
 import type { AddingFilter } from './filter-menu.tsx';
+import { FoldButtons } from './fold-buttons.tsx';
 import { SearchField, useListQuery } from './search-field.tsx';
 import { SelectionBar } from './selection-bar.tsx';
 import { shownFieldsOf } from './shown-fields.ts';
@@ -39,6 +40,8 @@ import type { TaskCollectionProps } from './task-list.tsx';
 import { useSubIssues } from './use-sub-issues.ts';
 
 const TASK_KINDS = ['task', 'project', 'user', 'label'] as const;
+
+const NO_GROUPS: TaskGroup[] = [];
 
 export interface TaskScreenProps {
   source: TaskSource;
@@ -147,6 +150,9 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
     <>
       <ScreenHeader title={title} url={project?.url}>
         {extra}
+        {display.layout !== 'board' && !isEmpty && (
+          <FoldButtons groups={display.groupBy === 'none' ? NO_GROUPS : groups} isSearching={found !== null} />
+        )}
         <SearchField query={query} isLoading={isLoadingSubIssues} onChange={setQuery} />
         <IconButton
           ref={setFilterButton}

@@ -2,17 +2,16 @@ import type { Display, SearchMatches, TaskGroup } from '@vinyasa/lists';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import type { Range } from '@tanstack/react-virtual';
 import { ChevronRight, Plus } from 'lucide-react';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { z } from 'zod';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { IconButton } from '../ui/button.tsx';
 import { useQuery } from '../replica/index.ts';
 import { highlighted } from '../tasks/targets.ts';
 import { useShared, useSharedValue } from '../ui/keyed-state.ts';
 import { usePageKey, useScrollMemory } from '../ui/scroll-memory.ts';
-import { keptInTab } from '../ui/storage.ts';
 import { useShortcuts } from '../ui/shortcuts.ts';
 import { dropTarget } from './drag.ts';
 import type { DragStart } from './drag.ts';
+import { changeFolding, shownTrees, toggledIn, useFolding } from './folding.ts';
 import { GroupMark } from './group-mark.tsx';
 import type { ShownFields } from './shown-fields.ts';
 import { ROW_HEIGHT, TaskRow } from './task-row.tsx';
@@ -32,10 +31,6 @@ import { useListKeys } from './use-list-keys.ts';
 
 const HEADER_HEIGHT = 36;
 const OVERSCAN = 12;
-
-const collapsedOnPage: Map<string, string[]> = new Map(
-  keptInTab('collapsed', z.array(z.tuple([z.string(), z.array(z.string())])), () => [...collapsedOnPage]),
-);
 
 export interface TaskCollectionProps {
   groups: TaskGroup[];
@@ -67,10 +62,20 @@ export function TaskList({
   const top = table === null ? 0 : TABLE_HEADER_HEIGHT;
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageKey = usePageKey();
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set(collapsedOnPage.get(pageKey)));
+  const folding = useFolding(pageKey);
+  const collapsed = useMemo(() => new Set(folding.closedGroups), [folding.closedGroups]);
+  const folded = found === null ? folding.trees : null;
 
-  const toggled = useSharedValue(found === null ? toggledTrees : toggledFoundTrees);
-  const onToggle = found === null ? toggleTree : toggleFoundTree;
+  const toggledOutside = useSharedValue(found === null ? toggledTrees : toggledFoundTrees);
+  const toggled = useMemo(
+    () => (folded === null ? toggledOutside : new Set(folding.toggledTrees)),
+    [folded, toggledOutside, folding.toggledTrees],
+  );
+  const toggleFolded = useCallback(
+    (toggleId: string) => changeFolding(pageKey, ({ toggledTrees: ids }) => ({ toggledTrees: toggledIn(ids, toggleId) })),
+    [pageKey],
+  );
+  const onToggle = found !== null ? toggleFoundTree : folded === null ? toggleTree : toggleFolded;
   const loaded = useSharedValue(loadedTrees);
   const hasToggles = useMemo(() => hasTrees(display, groups), [display, groups]);
 
@@ -86,7 +91,7 @@ export function TaskList({
       const matchingIds = new Set(groups.flatMap(({ tasks }) => tasks.map(({ id }) => id)));
       const isFiltered = display.filters.rules.length > 0;
       const addTasks = (group: TaskGroup) =>
-        treeRows(group, store, display, { toggled, loaded, found }).forEach((row) => {
+        treeRows(group, store, display, { toggled, loaded, found, folded }).forEach((row) => {
           if (row.isContext) {
             places.set(`${row.groupId}/${row.task.id}`, ids.length);
           } else if (!positions.has(row.task.id)) {
@@ -127,8 +132,13 @@ export function TaskList({
         placeOfContext: places,
       };
     },
-    [groups, collapsed, hasHeaders, display, toggled, loaded, found],
+    [groups, collapsed, hasHeaders, display, toggled, loaded, found, folded],
   );
+
+  useEffect(() => {
+    const branches = new Set(entries.map((entry) => (entry.kind === 'task' ? entry.row.branch : null)));
+    shownTrees.set({ hasExpanded: branches.has('expanded'), hasCollapsed: branches.has('collapsed') });
+  }, [entries]);
 
   const place = useScrollMemory(scrollRef, `${pageKey}/${display.layout}`, (rows) => {
     const tops = new Map<string, number>();
@@ -218,14 +228,7 @@ export function TaskList({
     }
   }, [columns, titleWidth]);
 
-  const toggle = (groupId: string) => {
-    const next = new Set(collapsed);
-    if (!next.delete(groupId)) {
-      next.add(groupId);
-    }
-    collapsedOnPage.set(pageKey, [...next]);
-    setCollapsed(next);
-  };
+  const toggle = (groupId: string) => changeFolding(pageKey, ({ closedGroups }) => ({ closedGroups: toggledIn(closedGroups, groupId) }));
 
   return (
     <div

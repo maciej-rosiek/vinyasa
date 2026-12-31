@@ -827,3 +827,27 @@ test('sub-issues in another group than their parent are shown below it', async (
   await expect(rowOf(app, first)).toBeHidden();
   await expect(rowOf(app, second)).toBeHidden();
 });
+
+test('two buttons collapse and expand the whole list, level by level', async ({ app, stack }) => {
+  // given
+  const parent = stack.taskIn('In Progress');
+  const child = stack.world.createTask(parent.createdById, { name: 'Pack the bags' }, { parentId: parent.gid });
+  await expect(rowOf(app, parent).getByRole('button', { name: 'Show the sub-issues' })).toBeVisible();
+
+  // when
+  await app.getByRole('button', { name: 'Expand all sub-issues' }).click();
+
+  // then
+  await expect(rowOf(app, child)).toBeVisible();
+  await expect(app.getByRole('button', { name: 'Expand all groups' })).toBeDisabled();
+  await app.getByRole('button', { name: 'Collapse all sub-issues' }).click();
+  await expect(rowOf(app, child)).toBeHidden();
+  await app.getByRole('button', { name: 'Collapse all groups' }).click();
+  await expect(app.getByRole('row')).toHaveCount(0);
+  await app.reload();
+  await app.getByRole('button', { name: 'Expand all groups' }).click();
+  await rowOf(app, parent).getByRole('button', { name: 'Show the sub-issues' }).click();
+  await expect(rowOf(app, child)).toBeVisible();
+  await app.keyboard.press('Shift+ArrowLeft');
+  await expect(rowOf(app, child)).toBeHidden();
+});

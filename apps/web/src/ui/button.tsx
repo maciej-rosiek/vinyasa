@@ -6,7 +6,7 @@ const VARIANTS = {
   ghost: 'text-ink-muted hover:bg-active hover:text-ink aria-pressed:bg-active aria-pressed:text-ink',
 };
 
-const ICON_SHAPE = `inline-flex size-7 shrink-0 items-center justify-center rounded-md ${VARIANTS.ghost}`;
+const ICON_SHAPE = `inline-flex size-7 shrink-0 items-center justify-center rounded-md disabled:pointer-events-none disabled:opacity-40 ${VARIANTS.ghost}`;
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: keyof typeof VARIANTS;
