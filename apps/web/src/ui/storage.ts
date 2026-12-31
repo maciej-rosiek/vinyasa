@@ -37,6 +37,13 @@ export function keptInTab<Schema extends z.ZodType>(
   }
 }
 
+export function storedChoice<Choice extends string>(key: string, choices: readonly Choice[], fallback: Choice): SharedValue<Choice> {
+  const stored = readStored(key);
+  const shared = new SharedValue(choices.find((choice) => choice === stored) ?? fallback);
+  shared.subscribe(() => writeStored(key, shared.value));
+  return shared;
+}
+
 export function storedFlag(key: string, fallback: boolean): SharedValue<boolean> {
   const stored = readStored(key);
   const shared = new SharedValue(stored === null ? fallback : stored === '1');

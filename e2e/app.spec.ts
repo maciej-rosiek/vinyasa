@@ -113,7 +113,8 @@ test('code can be copied and wrapped, in the full width of the issue', async ({ 
   await code.hover();
   await app.getByRole('button', { name: 'Copy the code' }).click();
   await app.getByRole('button', { name: 'Wrap long lines' }).click();
-  await app.getByRole('button', { name: 'Use the full width' }).click();
+  await app.getByRole('button', { name: 'Width: narrow, change to wide' }).click();
+  await app.getByRole('button', { name: 'Width: wide, change to full width' }).click();
 
   // then
   expect(await app.evaluate(() => navigator.clipboard.readText())).toBe(`# first\n${command}`);
@@ -121,7 +122,7 @@ test('code can be copied and wrapped, in the full width of the issue', async ({ 
   expect((await code.boundingBox())?.width).toBeGreaterThan(narrowWidth);
   await app.reload();
   await expect(code).toHaveAttribute('data-wrapped', 'true');
-  await expect(app.getByRole('button', { name: 'Use the full width' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(app.getByRole('button', { name: 'Width: full width, change to narrow' })).toBeVisible();
 });
 
 test('selected sub-issues are dragged together, and undo puts them back', async ({ app, stack }) => {
