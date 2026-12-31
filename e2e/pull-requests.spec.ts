@@ -77,3 +77,20 @@ test('the title, the description, the labels and the reviewers of a pull request
   await expect.poll(() => pullRequest.labels.length).toBe(1);
   await expect.poll(() => pullRequest.requested.has('tom-becker')).toBe(true);
 });
+
+test('the header stays in place when the tab changes', async ({ app, stack }) => {
+  // given
+  await connect(app, stack);
+  const pullRequest = waitingForMe(stack);
+  await app.goto(`${stack.url}/review/${pullRequest.repository.name}/${pullRequest.number}`);
+  const parts = [app.getByRole('tab', { name: 'Changes' }), app.getByRole('button', { name: 'Review', exact: true })];
+  await expect(app.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  const before = await Promise.all(parts.map((part) => part.boundingBox()));
+
+  // when
+  await app.getByRole('tab', { name: 'Changes' }).click();
+  await expect(app.getByRole('region', { name: 'src/ui/dialog.tsx' })).toBeVisible();
+
+  // then
+  expect(await Promise.all(parts.map((part) => part.boundingBox()))).toEqual(before);
+});

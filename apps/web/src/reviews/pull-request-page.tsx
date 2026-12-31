@@ -3,6 +3,7 @@ import type { PullRequest, PullRequestDetails, PullRequestState } from '@vinyasa
 import { STAGE_LABEL } from '@vinyasa/lists';
 import { Copy, Ellipsis, GitPullRequestClosed, GitPullRequestDraft, Pencil } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useLocation } from 'wouter';
 import { Notice } from '../lists/task-screen.tsx';
 import { useQuery, useReplica } from '../replica/index.ts';
@@ -67,7 +68,7 @@ export function PullRequestPage({ address, tab }: { address: PullRequestAddress;
   );
 }
 
-function Header({ pullRequest, children }: { pullRequest: PullRequest; children?: React.ReactNode }) {
+function Header({ pullRequest, tabs, children }: { pullRequest: PullRequest; tabs?: ReactNode; children?: ReactNode }) {
   const { session } = useReplica();
   return (
     <ScreenHeader
@@ -80,6 +81,7 @@ function Header({ pullRequest, children }: { pullRequest: PullRequest; children?
             <StageIcon stage={stageOf(pullRequest)} />
           </span>
           <span className="truncate">{referenceOf(pullRequest)}</span>
+          <span className="ml-2 shrink-0 max-md:hidden">{tabs}</span>
         </>
       }
     >
@@ -102,17 +104,16 @@ function LoadedPage({ details, tab }: { details: PullRequestDetails; tab: Review
   );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <Header pullRequest={pullRequest}>
-        <span className="mr-2 max-md:hidden">{tabs}</span>
-        <span className="mr-1 flex gap-2">
-          <ReviewButton details={details} act={act} />
-          <MergeButton details={details} act={act} />
-        </span>
+      <Header pullRequest={pullRequest} tabs={tabs}>
         {tab === 'overview' && (
           <span className="max-md:hidden">
             <IssueWidthButton />
           </span>
         )}
+        <span className="mr-1 flex gap-2">
+          <ReviewButton details={details} act={act} />
+          <MergeButton details={details} act={act} />
+        </span>
         <MoreActions details={details} act={act} />
       </Header>
       <div className="flex h-10 shrink-0 items-center border-b border-line px-3 md:hidden">{tabs}</div>
