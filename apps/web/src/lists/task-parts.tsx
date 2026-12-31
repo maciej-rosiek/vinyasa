@@ -1,9 +1,21 @@
 import { isClosed } from '@vinyasa/core';
 import type { Label, Property, Task } from '@vinyasa/core';
-import { PRIORITY_LABEL, dayLabel, dueState, optionIdsOf, primaryProjectId, progressOf, statusOf, valueOf } from '@vinyasa/lists';
+import {
+  PRIORITY_LABEL,
+  dayLabel,
+  dueState,
+  isFilled,
+  keyPropertiesOf,
+  optionIdsOf,
+  primaryProjectId,
+  progressOf,
+  statusLabelOf,
+  statusOf,
+  valueOf,
+} from '@vinyasa/lists';
 import { CalendarDays } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
-import { useQuery, useRecord } from '../replica/index.ts';
+import { useQuery, useRecord, useStore } from '../replica/index.ts';
 import { openPicker } from '../pickers/picker-state.ts';
 import type { PickerKind } from '../pickers/picker-state.ts';
 import { Dot, ProjectMark } from '../pickers/options.tsx';
@@ -19,14 +31,21 @@ export function PickerButton(props: {
   kind: PickerKind;
   taskId: string;
   projectId?: string | null;
+  propertyId?: string;
   label: string;
   children: ReactNode;
   className?: string;
 }) {
-  const { kind, taskId, projectId, label, children, className = '' } = props;
+  const { kind, taskId, projectId, propertyId, label, children, className = '' } = props;
   const open = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
-    openPicker({ kind, taskIds: idsWithSelection(taskId), anchor: event.currentTarget, projectId });
+    openPicker({
+      kind,
+      taskIds: idsWithSelection(taskId),
+      anchor: event.currentTarget,
+      projectId,
+      ...(propertyId === undefined ? {} : { propertyId }),
+    });
   };
   return (
     <button
@@ -47,13 +66,14 @@ export function PickerButton(props: {
 export function TaskStatus({ task, projectId, isCell = false }: { task: Task; projectId: string | null; isCell?: boolean }) {
   const shownIn = projectId ?? primaryProjectId(task);
   const project = useRecord('project', shownIn);
+  const store = useStore();
   const status = statusOf(task, shownIn);
   return (
     <PickerButton
       kind="status"
       taskId={task.id}
       projectId={shownIn}
-      label={`Status: ${status.name}`}
+      label={`${statusLabelOf(store, task, shownIn)}: ${status.name}`}
       className={isCell ? CELL_BUTTON : 'size-5'}
     >
       <StatusIcon kind={status.kind} progress={progressOf(status, project?.statuses ?? [])} />
@@ -143,12 +163,12 @@ export function TaskDueDate({ task }: { task: Task }) {
   );
 }
 
+const CHIP =
+  'inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-2 text-mini whitespace-nowrap text-ink-muted';
+
 export function Chip({ children, title }: { children: ReactNode; title?: string }) {
   return (
-    <span
-      title={title}
-      className="inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-2 text-mini whitespace-nowrap text-ink-muted"
-    >
+    <span title={title} className={CHIP}>
       {children}
     </span>
   );
@@ -171,21 +191,55 @@ export function TaskProperty({ task, property }: { task: Task; property: Propert
       return property.options
         .filter(({ id }) => chosenIds.includes(id))
         .map(({ id, name, color }) => (
-          <Chip key={id} title={`${property.name}: ${name}`}>
+          <PropertyChip key={id} task={task} property={property} text={name}>
             <Dot color={color} />
-            <span className="max-w-28 truncate">{name}</span>
-          </Chip>
+            <span className="max-w-36 truncate">{name}</span>
+          </PropertyChip>
         ));
     }
     case 'people':
-      return <TextChip name={property.name} text={names.join(', ')} />;
+      return <PropertyChip task={task} property={property} text={names.join(', ')} />;
     case 'date':
-      return <TextChip name={property.name} text={`${property.name} ${dayLabel(String(value))}`} />;
+      return <PropertyChip task={task} property={property} text={`${property.name} ${dayLabel(String(value))}`} />;
     case 'number':
       return <TextChip name={property.name} text={`${property.name} ${value}`} />;
     default:
       return <TextChip name={property.name} text={String(value)} />;
   }
+}
+
+function PropertyChip(props: { task: Task; property: Property; text: string; children?: ReactNode }) {
+  const { task, property, text, children = <span className="max-w-36 truncate">{text}</span> } = props;
+  return (
+    <PickerButton
+      kind="property"
+      taskId={task.id}
+      propertyId={property.id}
+      label={`${property.name}: ${text}`}
+      className={`${CHIP} hover:bg-active hover:text-ink`}
+    >
+      {children}
+    </PickerButton>
+  );
+}
+
+export function EmptyKeyProperties({ task, properties }: { task: Task; properties: readonly Property[] }) {
+  const store = useStore();
+  const available = keyPropertiesOf(store, [task]);
+  return available
+    .filter(({ id }) => properties.some((property) => property.id === id) && !isFilled(task.properties[id]))
+    .map((property) => (
+      <PickerButton
+        key={property.id}
+        kind="property"
+        taskId={task.id}
+        propertyId={property.id}
+        label={`${property.name}: none`}
+        className={`${CHIP} border-dashed text-ink-faint hover:bg-active hover:text-ink`}
+      >
+        {property.name}
+      </PickerButton>
+    ));
 }
 
 export function TextChip({ name, text }: { name: string; text: string }) {

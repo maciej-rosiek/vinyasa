@@ -1,5 +1,5 @@
 import type { Property, Task } from '@vinyasa/core';
-import { dayLabel, shortDate } from '@vinyasa/lists';
+import { dayLabel, hasField, shortDate } from '@vinyasa/lists';
 import type { ColumnField, PropertyField } from '@vinyasa/lists';
 import type { ReactNode } from 'react';
 import type { PickerKind } from '../pickers/picker-state.ts';
@@ -98,12 +98,7 @@ function CreatorCell({ userId }: { userId: string | null }) {
 }
 
 function PropertyCell({ task, property }: { task: Task; property: Property }) {
-  const isAvailable = useQuery(
-    ['project'],
-    (store) =>
-      task.placements.some(({ projectId }) => store.get('project', projectId)?.properties.some(({ id }) => id === property.id) === true),
-    [task.placements, property.id],
-  );
+  const isAvailable = useQuery(['project'], (store) => hasField(store, task, property.id), [task, property.id]);
   return isAvailable ? (
     <div
       className="flex h-full w-full min-w-0 items-center px-2"

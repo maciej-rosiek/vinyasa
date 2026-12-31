@@ -1,9 +1,10 @@
 import type { Task } from '@vinyasa/core';
-import { KIND_ORDER, STATUS_KIND_LABEL, commonProjectId, fieldProjectIds, statusOf, statusesOf } from '@vinyasa/lists';
+import { KIND_ORDER, STATUS_KIND_LABEL, commonProjectId, commonStatusLabel, fieldProjectIds, statusOf, statusesOf } from '@vinyasa/lists';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
-import { useQuery } from '../replica/index.ts';
+import { useQuery, useStore } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
+import { PropertyPicker } from '../tasks/property-editor.tsx';
 import { StatusIcon } from '../ui/icons.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { Menu } from '../ui/menu.tsx';
@@ -51,6 +52,8 @@ function TaskPicker({ opened }: { opened: OpenedPicker }) {
       return <DayPicker {...shared} tasks={tasks} field={opened.kind} />;
     case 'estimate':
       return <EstimatePicker {...shared} tasks={tasks} />;
+    case 'property':
+      return opened.propertyId === undefined ? null : <PropertyPicker {...shared} tasks={tasks} propertyId={opened.propertyId} />;
     case 'actions':
       return <TaskActionsMenu {...shared} tasks={tasks} />;
   }
@@ -72,6 +75,7 @@ function StatusPicker({ tasks, projectId: scopedProjectId, ...menu }: PickerProp
   const actions = useActions();
   const projectId = scopedProjectId === undefined ? commonProjectId(tasks) : scopedProjectId;
   const statuses = useQuery(['project'], (store) => (projectId === undefined ? null : statusesOf(store, projectId)), [projectId]);
+  const placeholder = `Change ${commonStatusLabel(useStore(), tasks, projectId ?? undefined).toLowerCase()}...`;
   if (projectId === undefined || statuses === null) {
     const kind = common(tasks, ({ statusKind }) => statusKind);
     const options = KIND_ORDER.map((candidate) => ({
@@ -84,7 +88,7 @@ function StatusPicker({ tasks, projectId: scopedProjectId, ...menu }: PickerProp
       <Menu
         {...menu}
         options={options}
-        placeholder="Change status..."
+        placeholder={placeholder}
         shortcut="S"
         onChoose={(id) => {
           const chosen = KIND_ORDER.find((candidate) => candidate === id);
@@ -100,7 +104,7 @@ function StatusPicker({ tasks, projectId: scopedProjectId, ...menu }: PickerProp
     <Menu
       {...menu}
       options={statusOptions(statuses, currentId)}
-      placeholder="Change status..."
+      placeholder={placeholder}
       shortcut="S"
       onChoose={(id) => actions.setStatus(idsOf(tasks), projectId, id)}
     />

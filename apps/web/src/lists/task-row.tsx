@@ -73,7 +73,7 @@ export const TaskRow = memo(function TaskRow({
       )}
       <span className="flex-1" />
       <span className="flex shrink-0 items-center gap-1.5 max-md:hidden">
-        <TaskFacts task={task} fields={fields} />
+        <TaskFacts task={task} fields={fields} isActive={isHighlighted} />
       </span>
       {shown.has('assignee') && <TaskAssignee task={task} />}
       {shown.has('updated') && <RowDate label="Last updated" instant={task.updatedAt} />}

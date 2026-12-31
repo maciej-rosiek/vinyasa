@@ -29,6 +29,7 @@ Asana does not confirm the email addresses of people. With a restricted `SIGNUP_
 | --- | --- |
 | Task, subtask | Issue, sub-issue |
 | Section, or a status field | Status. Its kind (backlog, started, done...) comes from its name |
+| A status field next to sections that are a workflow | A field shown in every list. The status is called Section then |
 | Custom field "Priority" | Priority |
 | Number field for points or an estimate | Estimate |
 | Tag | Label |

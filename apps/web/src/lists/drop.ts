@@ -92,7 +92,7 @@ function explainOrder(projectId: string | null, onArrangeable: () => void): void
   }
   showToast({
     title: 'The display options sort this list',
-    detail: 'You can arrange issues by hand when they are grouped by status only, in manual order.',
+    detail: 'You can arrange issues by hand in their default groups, in manual order.',
     action: { label: 'Use the manual order', run: onArrangeable },
   });
 }

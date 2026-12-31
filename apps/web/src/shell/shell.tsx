@@ -1,3 +1,4 @@
+import { keyPropertiesOf } from '@vinyasa/lists';
 import { useEffect } from 'react';
 import { Redirect, Route, Switch, useLocation } from 'wouter';
 import { AgentsPage } from '../agents/agents-page.tsx';
@@ -69,6 +70,7 @@ function useGlobalShortcuts(): void {
   useShortcuts({
     c: () => openComposer(path.startsWith('/project/') ? { projectId: path.split('/')[2] ?? null } : {}),
     s: pick('status'),
+    'shift+s': pickKeyProperty,
     p: pick('priority'),
     a: pick('assignee'),
     l: pick('labels'),
@@ -92,6 +94,18 @@ function useGlobalShortcuts(): void {
     'g p': () => navigate('/projects'),
     'g a': () => navigate('/all'),
   });
+
+  function pickKeyProperty(): void {
+    const taskIds = targetIds();
+    const [property] = keyPropertiesOf(
+      store,
+      taskIds.flatMap((id) => store.get('task', id) ?? []),
+    );
+    if (property) {
+      const anchor = anchorOfTask(taskIds.length > 1 ? undefined : taskIds[0], 'property');
+      openPicker({ kind: 'property', taskIds, anchor, propertyId: property.id });
+    }
+  }
 
   function openInProvider(): void {
     const [id, ...others] = targetIds();

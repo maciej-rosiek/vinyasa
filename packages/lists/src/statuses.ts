@@ -2,6 +2,9 @@ import { PERSONAL_STATUSES } from '@vinyasa/core';
 import type { Status, StatusKind, Task } from '@vinyasa/core';
 import type { Records } from './records.ts';
 
+export const STATUS_LABEL = 'Status';
+export const PROGRESS_LABEL = 'Progress';
+
 export const KIND_ORDER: readonly StatusKind[] = ['triage', 'started', 'unstarted', 'backlog', 'completed', 'canceled'];
 
 export function primaryProjectId(task: Task): string | null {

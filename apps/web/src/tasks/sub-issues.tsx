@@ -1,12 +1,12 @@
 import { isClosed, positionAmongSiblings } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
-import { neighborsAtDrop, neighborsToward } from '@vinyasa/lists';
+import { keyPropertiesOf, neighborsAtDrop, neighborsToward } from '@vinyasa/lists';
 import type { Neighbors } from '@vinyasa/lists';
 import { useEffect, useMemo } from 'react';
 import { useLocation } from 'wouter';
 import { startDrag } from '../lists/drag.ts';
 import type { DragStart } from '../lists/drag.ts';
-import { TaskAssignee, TaskStatus } from '../lists/task-parts.tsx';
+import { TaskAssignee, TaskProperty, TaskStatus } from '../lists/task-parts.tsx';
 import { DropLine, SelectBox, taskItemHandlers, useTaskItem } from '../lists/task-row.tsx';
 import { useQuery } from '../replica/index.ts';
 import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
@@ -77,6 +77,7 @@ interface SubIssueProps {
 function SubIssue({ task, groupId, onOpen, onDrop }: SubIssueProps) {
   const { id } = task;
   const { isSelected, isDragged, edge } = useTaskItem(id, groupId);
+  const keyProperties = useQuery(['project'], (store) => keyPropertiesOf(store, [task]), [task]);
   return (
     <div
       {...taskItemHandlers(id, onOpen)}
@@ -97,6 +98,9 @@ function SubIssue({ task, groupId, onOpen, onDrop }: SubIssueProps) {
       <span data-title className="min-w-0 flex-1 truncate">
         {task.title}
       </span>
+      {keyProperties.map((property) => (
+        <TaskProperty key={property.id} task={task} property={property} />
+      ))}
       <TaskAssignee task={task} />
       <OpenInProviderOnHover url={task.url} className="absolute -right-6" />
     </div>

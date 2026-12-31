@@ -1,6 +1,6 @@
-import type { Property, PropertyType } from '@vinyasa/core';
+import type { PropertyType } from '@vinyasa/core';
 import { isPropertyField } from '@vinyasa/lists';
-import type { ColumnField, FilterField, PropertyField, ShownField } from '@vinyasa/lists';
+import type { ColumnField, FilterField, ListContext, PropertyField, ShownField } from '@vinyasa/lists';
 import {
   AlignLeft,
   CalendarCheck,
@@ -61,7 +61,10 @@ const PROPERTY_ICONS: Record<PropertyType, ReactNode> = {
   readOnly: <AlignLeft size={SIZE} />,
 };
 
-export function describeField(field: AnyField, properties: ReadonlyMap<PropertyField, Property>): FieldDescription {
+export function describeField(field: AnyField, { properties, statusLabel }: ListContext): FieldDescription {
+  if (field === 'status') {
+    return { ...FIXED_FIELDS.status, label: statusLabel };
+  }
   if (!isPropertyField(field)) {
     return FIXED_FIELDS[field];
   }

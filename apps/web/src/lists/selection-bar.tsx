@@ -1,5 +1,7 @@
-import { ArrowDownToLine, ArrowUpToLine, CircleDashed, Command, SignalHigh, Tag, UserRound, X } from 'lucide-react';
+import { commonStatusLabel, keyPropertiesOf } from '@vinyasa/lists';
+import { ArrowDownToLine, ArrowUpToLine, CircleDashed, CircleDot, Command, SignalHigh, Tag, UserRound, X } from 'lucide-react';
 import type { MouseEvent } from 'react';
+import { useStore } from '../replica/index.ts';
 import { openPicker } from '../pickers/picker-state.ts';
 import type { PickerKind } from '../pickers/picker-state.ts';
 import { arrangement, clearSelection, selectedIds, selection } from '../tasks/targets.ts';
@@ -7,11 +9,13 @@ import { Button, IconButton } from '../ui/button.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
 
 export function SelectionBar() {
+  const store = useStore();
   const selected = useSharedValue(selection);
   const arranged = useSharedValue(arrangement);
   if (selected.size === 0) {
     return null;
   }
+  const tasks = [...selected].flatMap((id) => store.get('task', id) ?? []);
   const open = (kind: PickerKind) => (event: MouseEvent<HTMLButtonElement>) =>
     openPicker({ kind, taskIds: selectedIds(), anchor: event.currentTarget });
   return (
@@ -21,8 +25,17 @@ export function SelectionBar() {
       aria-label="Selected issues"
     >
       <span className="px-2 font-medium whitespace-nowrap tabular-nums">{selected.size} selected</span>
+      {keyPropertiesOf(store, tasks).map(({ id, name }) => (
+        <Button
+          key={id}
+          variant="ghost"
+          onClick={({ currentTarget }) => openPicker({ kind: 'property', taskIds: selectedIds(), anchor: currentTarget, propertyId: id })}
+        >
+          <CircleDot size={14} /> {name}
+        </Button>
+      ))}
       <Button variant="ghost" onClick={open('status')}>
-        <CircleDashed size={14} /> Status
+        <CircleDashed size={14} /> {commonStatusLabel(store, tasks)}
       </Button>
       <Button variant="ghost" onClick={open('assignee')}>
         <UserRound size={14} /> Assignee

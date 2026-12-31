@@ -1,9 +1,11 @@
 import type { Task } from '@vinyasa/core';
+import { commonStatusLabel, fieldOf, keyPropertiesOf } from '@vinyasa/lists';
 import {
   ArrowDownToLine,
   ArrowUpToLine,
   CalendarDays,
   CircleDashed,
+  CircleDot,
   Copy,
   ExternalLink,
   Folder,
@@ -37,12 +39,19 @@ const SIZE = 15;
 
 export function TaskActionsMenu({ tasks, anchor }: { tasks: Task[] } & Pick<MenuProps, 'anchor'>) {
   const actions = useActions();
-  const { session } = useReplica();
+  const { session, store } = useReplica();
   const [first] = tasks;
   const arranged = arrangement.value;
+  const keyProperties = keyPropertiesOf(store, tasks);
   const canMove = arranged !== null && tasks.every(({ id }) => arranged.taskIds.includes(id));
   const options: MenuOption[] = [
-    { id: 'status', label: 'Status', icon: <CircleDashed size={SIZE} />, hint: 'S' },
+    ...keyProperties.map(({ id, name }, index) => ({
+      id: fieldOf({ id }),
+      label: name,
+      icon: <CircleDot size={SIZE} />,
+      hint: index === 0 ? 'Shift S' : '',
+    })),
+    { id: 'status', label: commonStatusLabel(store, tasks), icon: <CircleDashed size={SIZE} />, hint: 'S' },
     { id: 'assignee', label: 'Assignee', icon: <UserRound size={SIZE} />, hint: 'A' },
     { id: 'priority', label: 'Priority', icon: <SignalHigh size={SIZE} />, hint: 'P' },
     { id: 'labels', label: 'Labels', icon: <Tag size={SIZE} />, hint: 'L' },
@@ -64,9 +73,10 @@ export function TaskActionsMenu({ tasks, anchor }: { tasks: Task[] } & Pick<Menu
   ];
 
   function choose(id: string): void {
-    const submenu = SUBMENUS[id];
+    const property = keyProperties.find((candidate) => fieldOf(candidate) === id);
+    const submenu = property ? 'property' : SUBMENUS[id];
     if (submenu) {
-      queueMicrotask(() => openedPicker.set({ kind: submenu, taskIds: tasks.map((task) => task.id), anchor }));
+      queueMicrotask(() => openedPicker.set({ kind: submenu, taskIds: tasks.map((task) => task.id), anchor, propertyId: property?.id }));
       return;
     }
     if (id === 'top' || id === 'bottom') {

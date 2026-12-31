@@ -1,5 +1,5 @@
 import type { Property, PropertyValue, Task } from '@vinyasa/core';
-import { fieldsOf } from '@vinyasa/lists';
+import { fieldsOf, isFilled, keyPropertiesOf } from '@vinyasa/lists';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useState } from 'react';
 import { useQuery } from '../replica/index.ts';
@@ -10,12 +10,15 @@ import { Group } from './task-properties.tsx';
 
 const showsEmptyFields = storedFlag('empty-fields', false);
 
-function isFilled(value: PropertyValue | undefined): boolean {
-  return value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0);
-}
-
 export function CustomProperties({ task }: { task: Task }) {
-  const properties = useQuery(['project', 'task'], (store) => fieldsOf(store, task), [task]);
+  const properties = useQuery(
+    ['project', 'task'],
+    (store) => {
+      const keyIds = new Set(keyPropertiesOf(store, [task]).map(({ id }) => id));
+      return fieldsOf(store, task).filter(({ id }) => !keyIds.has(id));
+    },
+    [task],
+  );
   const showsEmpty = useSharedValue(showsEmptyFields);
   const [changedIds, setChangedIds] = useState<ReadonlySet<string>>(new Set());
   const available = properties.filter(({ id, type }) => type !== 'readOnly' || isFilled(task.properties[id]));

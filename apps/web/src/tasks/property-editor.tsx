@@ -1,12 +1,11 @@
 import type { Property, PropertyValue, Task } from '@vinyasa/core';
-import { dayLabel, fieldsOf } from '@vinyasa/lists';
+import { dayLabel, fieldsOf, hasField, valueOf } from '@vinyasa/lists';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Dot, NONE, dayOptions, typedDayOptions, useUserOptions } from '../pickers/options.tsx';
 import { useQuery, useStore } from '../replica/index.ts';
-import type { Store } from '../replica/index.ts';
 import { Menu } from '../ui/menu.tsx';
-import type { MenuOption } from '../ui/menu.tsx';
+import type { MenuOption, MenuProps } from '../ui/menu.tsx';
 import { useActions } from './actions.ts';
 import { idsWithSelection } from './targets.ts';
 
@@ -19,14 +18,8 @@ export interface PropertyEditorProps {
 }
 
 export function PropertyEditor({ task, property, value, emptyLabel = 'Empty', onChanged }: PropertyEditorProps) {
-  const actions = useActions();
-  const store = useStore();
   const [anchor, setAnchor] = useState<Element | null>(null);
-  const targets = () => idsWithProperty(store, idsWithSelection(task.id), property.id);
-  const change = (next: PropertyValue) => {
-    onChanged?.();
-    actions.update(targets(), { properties: { [property.id]: next } });
-  };
+  const { change, toggle } = usePropertyChange(() => idsWithSelection(task.id), property, onChanged);
   if (property.type === 'number' || property.type === 'text') {
     return <TypedValue key={String(value)} property={property} value={value} emptyLabel={emptyLabel} onChange={change} />;
   }
@@ -47,10 +40,7 @@ export function PropertyEditor({ task, property, value, emptyLabel = 'Empty', on
           property={property}
           value={value}
           onChange={change}
-          onToggle={(optionId, on) => {
-            onChanged?.();
-            actions.setPropertyOption(targets(), property.id, optionId, on);
-          }}
+          onToggle={toggle}
           onClose={() => setAnchor(null)}
         />
       )}
@@ -58,11 +48,43 @@ export function PropertyEditor({ task, property, value, emptyLabel = 'Empty', on
   );
 }
 
-function idsWithProperty(store: Store, taskIds: string[], propertyId: string): string[] {
-  return taskIds.filter((id) => {
-    const task = store.get('task', id);
-    return task && fieldsOf(store, task).some((property) => property.id === propertyId);
-  });
+export function PropertyPicker({
+  tasks,
+  propertyId,
+  ...menu
+}: Pick<MenuProps, 'anchor' | 'onClose'> & { tasks: Task[]; propertyId: string }) {
+  const property = useQuery(['project'], (store) => tasks.flatMap((task) => fieldsOf(store, task)).find(({ id }) => id === propertyId), [
+    tasks,
+    propertyId,
+  ]);
+  return property ? <OpenedProperty {...menu} tasks={tasks} property={property} /> : null;
+}
+
+function OpenedProperty({ tasks, property, ...menu }: Pick<MenuProps, 'anchor' | 'onClose'> & { tasks: Task[]; property: Property }) {
+  const { change, toggle } = usePropertyChange(() => tasks.map(({ id }) => id), property);
+  const values = tasks.map((task) => valueOf(task, property));
+  const isCommon = new Set(values.map(String)).size === 1;
+  return <PropertyMenu {...menu} property={property} value={isCommon ? values[0] : undefined} onChange={change} onToggle={toggle} />;
+}
+
+function usePropertyChange(targets: () => string[], { id: propertyId }: Property, onChanged?: () => void) {
+  const actions = useActions();
+  const store = useStore();
+  const available = () =>
+    targets().filter((id) => {
+      const task = store.get('task', id);
+      return task !== undefined && hasField(store, task, propertyId);
+    });
+  return {
+    change(value: PropertyValue) {
+      onChanged?.();
+      actions.update(available(), { properties: { [propertyId]: value } });
+    },
+    toggle(optionId: string, on: boolean) {
+      onChanged?.();
+      actions.setPropertyOption(available(), propertyId, optionId, on);
+    },
+  };
 }
 
 function TypedValue({
@@ -136,9 +158,9 @@ function PropertyDisplay({ property, value, emptyLabel }: { property: Property; 
 }
 
 function PropertyMenu(props: {
-  anchor: Element;
+  anchor: MenuProps['anchor'];
   property: Property;
-  value: PropertyValue;
+  value: PropertyValue | undefined;
   onChange(value: PropertyValue): void;
   onToggle(optionId: string, on: boolean): void;
   onClose(): void;

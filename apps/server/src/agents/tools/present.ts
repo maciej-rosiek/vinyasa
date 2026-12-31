@@ -1,14 +1,16 @@
 import type { Property, PropertyValue, Task } from '@vinyasa/core';
-import { PRIORITY_LABEL, fieldsOf, statusOf, valueOf } from '@vinyasa/lists';
+import { PRIORITY_LABEL, fieldsOf, keyPropertiesOf, statusOf, valueOf } from '@vinyasa/lists';
 import type { Records } from '@vinyasa/lists';
 
 export function summaryOf(records: Records, task: Task, projectId?: string) {
   const userName = (id: string | null) => (id === null ? undefined : (records.get('user', id)?.name ?? id));
+  const keyFields = filledFields(records, task, keyPropertiesOf(records, [task]));
   return withoutEmpty({
     id: task.id,
     key: task.key ?? undefined,
     title: task.title,
     status: statusOf(task, projectId).name,
+    keyFields: Object.keys(keyFields).length === 0 ? undefined : keyFields,
     assignee: userName(task.assigneeId),
     priority: task.priority === 0 ? undefined : PRIORITY_LABEL[task.priority],
     estimate: task.estimate ?? undefined,
@@ -21,9 +23,9 @@ export function summaryOf(records: Records, task: Task, projectId?: string) {
   });
 }
 
-export function filledFields(records: Records, task: Task): Record<string, unknown> {
+export function filledFields(records: Records, task: Task, fields = fieldsOf(records, task)): Record<string, unknown> {
   return Object.fromEntries(
-    fieldsOf(records, task).flatMap((property) => {
+    fields.flatMap((property) => {
       const value = valueOf(task, property);
       return value === null ? [] : [[property.name, readableValue(records, property, value)]];
     }),

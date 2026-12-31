@@ -5,6 +5,7 @@ import type { AsanaProject, FieldDefinition, Named } from './schemas.ts';
 
 const SECTIONS = 'sections';
 const NOTHING = 'none';
+const SECTION_LABEL = 'Section';
 export const DONE_STATUS: Status = { id: 'done', name: 'Done', kind: 'completed' };
 export const EMPTY_FIELD_STATUS: Status = { id: 'none', name: 'No status', kind: 'backlog' };
 
@@ -34,6 +35,7 @@ export function layoutOf(asana: AsanaProject, sections: Named[], settings: Recor
   const estimateField = chosenField(numbers, settings.estimate, () => numbers.find(({ name }) => ESTIMATE_FIELD.test(name)));
   const hidden = new Set([statusField?.gid, priorityField?.gid, estimateField?.gid]);
   const priority = priorityField ? priorityFieldOf(priorityField) : null;
+  const separateStatusFields = statusField ? [] : selects.filter(({ gid, name }) => STATUS_FIELD.test(name) && !hidden.has(gid));
   return {
     statusFieldId: statusField?.gid ?? null,
     priorityField: priority,
@@ -43,6 +45,9 @@ export function layoutOf(asana: AsanaProject, sections: Named[], settings: Recor
       statuses: statusField ? fieldStatuses(statusField) : sectionStatuses(sections),
       properties: fields.filter((field) => !hidden.has(field.gid) && !isTaskKey(field)).map(propertyOf),
       statusField: statusField ? propertyOf(statusField) : null,
+      ...(separateStatusFields.length > 0
+        ? { statusLabel: SECTION_LABEL, keyPropertyIds: separateStatusFields.map(({ gid }) => gid) }
+        : {}),
       priorities: priority?.levels.map((level) => level.priority) ?? [],
       hasEstimate: estimateField !== undefined,
       settings: [

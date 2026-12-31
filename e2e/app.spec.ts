@@ -1,4 +1,5 @@
 import type { Locator } from '@playwright/test';
+import type { FieldObject } from '@vinyasa/fake-asana';
 import { expect, rowOf, test } from './stack.ts';
 
 test('the keyboard moves an issue, and undo brings it back', async ({ app, stack }) => {
@@ -752,4 +753,54 @@ test('a sub-issue without a project has the fields of the project of its parent'
 
   // then
   await expect.poll(() => stack.world.tasks.get(child.gid)?.fieldValues[priority?.gid ?? '']).toBe(optionOf(priority, 'Urgent'));
+});
+
+test('a status field next to a workflow of sections is shown and changed in the list', async ({ page, stack }) => {
+  // given
+  const status: FieldObject = {
+    gid: stack.world.newId(),
+    name: 'Status',
+    type: 'enum',
+    options: [
+      { gid: stack.world.newId(), name: 'In development', color: 'orange' },
+      { gid: stack.world.newId(), name: 'Waiting for QA', color: 'purple' },
+    ],
+  };
+  const [development, waiting] = status.options;
+  stack.world.fields.set(status.gid, status);
+  stack.project.fieldIds.push(status.gid);
+  const parent = stack.taskIn('In Progress');
+  const inDevelopment = { [status.gid]: development?.gid ?? '' };
+  Object.assign(parent.fieldValues, inDevelopment);
+  const child = stack.world.createTask(
+    parent.createdById,
+    { name: 'Check the status of a sub-issue', fieldValues: inDevelopment },
+    { parentId: parent.gid },
+  );
+  await page.goto(stack.url);
+  await page.getByRole('button', { name: 'Open the demo workspace' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByText(stack.project.name).click();
+  const row = rowOf(page, parent);
+  await expect(row.getByRole('button', { name: 'Section: In Progress' })).toBeVisible();
+
+  // when
+  await row.getByRole('button', { name: 'Status: In development' }).click();
+  await page.keyboard.type('waiting');
+  await page.keyboard.press('Enter');
+  await expect(row.getByRole('button', { name: 'Status: Waiting for QA' })).toBeVisible();
+  await row.getByRole('button', { name: 'Show the sub-issues' }).click();
+  await rowOf(page, child).getByRole('button', { name: 'Status: In development' }).hover();
+  await page.keyboard.press('Shift+S');
+  await page.keyboard.type('empty');
+  await page.keyboard.press('Enter');
+
+  // then
+  await expect.poll(() => parent.fieldValues[status.gid]).toBe(waiting?.gid);
+  await expect.poll(() => child.fieldValues[status.gid] ?? null).toBeNull();
+  expect(stack.sectionOf(parent)).toBe('In Progress');
+  await expect(rowOf(page, child).getByRole('button', { name: 'Status: none' })).toBeVisible();
+  await row.click();
+  const properties = page.getByRole('complementary', { name: 'Properties' });
+  await expect(properties.getByRole('button', { name: 'Status: Waiting for QA' })).toBeVisible();
+  await expect(properties.getByRole('button', { name: 'Section' })).toHaveText('In ProgressSection');
 });

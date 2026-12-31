@@ -1,13 +1,23 @@
 import { isClosed } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
-import { PRIORITY_LABEL, dayLabel, dueState, fieldProjectIds, primaryProjectId, progressOf, statusOf } from '@vinyasa/lists';
-import { CalendarDays, CalendarRange, Gauge, Plus } from 'lucide-react';
+import {
+  PRIORITY_LABEL,
+  dayLabel,
+  dueState,
+  fieldProjectIds,
+  keyPropertiesOf,
+  primaryProjectId,
+  progressOf,
+  statusLabelOf,
+  statusOf,
+} from '@vinyasa/lists';
+import { CalendarDays, CalendarRange, CircleDot, Gauge, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { LabelChip } from '../lists/task-parts.tsx';
-import { ProjectMark } from '../pickers/options.tsx';
+import { Dot, ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
 import type { PickerKind } from '../pickers/picker-state.ts';
-import { useQuery, useRecord } from '../replica/index.ts';
+import { useQuery, useRecord, useStore } from '../replica/index.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { PriorityIcon, StatusIcon } from '../ui/icons.tsx';
 import { ResizablePanel, panelSize } from '../ui/resizable-panel.tsx';
@@ -24,6 +34,9 @@ export function TaskProperties({ task }: { task: Task }) {
     task,
   ]);
   const [project] = projects;
+  const store = useStore();
+  const keyProperties = keyPropertiesOf(store, [task]);
+  const statusLabel = statusLabelOf(store, task, projectId);
   const isInherited = projectId === null;
   const status = statusOf(task, projectId);
   const isLate = task.dueOn !== null && !isClosed(task.statusKind) && dueState(task.dueOn) === 'overdue';
@@ -36,11 +49,29 @@ export function TaskProperties({ task }: { task: Task }) {
     >
       <aside aria-label="Properties" className="flex flex-col gap-5 px-4 py-6 md:h-full md:overflow-y-auto">
         <Group title="Properties">
+          {keyProperties.map(({ id, name, options }) => {
+            const chosen = options.find((option) => option.id === task.properties[id]);
+            return (
+              <PropertyButton
+                key={id}
+                kind="property"
+                task={task}
+                propertyId={id}
+                label={`${name}: ${chosen?.name ?? 'none'}`}
+                name={name}
+                icon={chosen ? <Dot color={chosen.color} /> : <CircleDot size={15} />}
+                isEmpty={!chosen}
+              >
+                {chosen?.name ?? `Set ${name.toLowerCase()}`}
+              </PropertyButton>
+            );
+          })}
           <PropertyButton
             kind="status"
             task={task}
             projectId={projectId}
-            label="Status"
+            label={statusLabel}
+            name={keyProperties.length > 0 ? statusLabel : undefined}
             icon={<StatusIcon kind={status.kind} progress={progressOf(status, project?.statuses ?? [])} />}
           >
             {status.name}
@@ -125,24 +156,31 @@ function PropertyButton(props: {
   kind: PickerKind;
   task: Task;
   projectId?: string | null;
+  propertyId?: string;
   label: string;
+  name?: string | undefined;
   icon: ReactNode;
   isEmpty?: boolean;
   children: ReactNode;
 }) {
-  const { kind, task, projectId, label, icon, isEmpty = false, children } = props;
+  const { kind, task, projectId, propertyId, label, name, icon, isEmpty = false, children } = props;
   return (
     <button
       type="button"
       data-picker={kind}
       aria-label={label}
-      onClick={(event) => openPicker({ kind, taskIds: [task.id], anchor: event.currentTarget, projectId })}
+      onClick={(event) => openPicker({ kind, taskIds: [task.id], anchor: event.currentTarget, projectId, propertyId })}
       className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-active ${isEmpty ? 'text-ink-faint' : ''}`}
     >
       <span className="flex w-4.5 shrink-0 justify-center">{icon}</span>
       <span className="truncate">{children}</span>
+      {name !== undefined && <FieldName>{name}</FieldName>}
     </button>
   );
+}
+
+function FieldName({ children }: { children: ReactNode }) {
+  return <span className="ml-auto shrink-0 text-mini text-ink-faint">{children}</span>;
 }
 
 function AddButton({ kind, task, label }: { kind: PickerKind; task: Task; label: string }) {

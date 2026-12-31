@@ -196,7 +196,7 @@ function FieldToggles({
               onClick={() => onChange({ fields: isShown ? shown.filter((own) => own !== field) : [...shown, field] })}
               className={`h-6 max-w-full truncate rounded-md border px-2 text-mini ${isShown ? 'border-line-strong bg-active text-ink' : 'border-line text-ink-faint hover:text-ink'}`}
             >
-              {describeField(field, context.properties).label}
+              {describeField(field, context).label}
             </button>
           );
         })}
@@ -212,14 +212,14 @@ function choiceOf<Value extends Grouping | Ordering>(value: Value, context: List
   if (value === 'none') {
     return { value, label: 'No grouping' };
   }
-  return { value, ...describeField(value, context.properties) };
+  return { value, ...describeField(value, context) };
 }
 
 function DirectionButton(props: { orderBy: Ordering; isReversed: boolean; context: ListContext; onChange(isReversed: boolean): void }) {
   const { orderBy, isReversed, context, onChange } = props;
   const direction = sortedBy({ orderBy, isReversed }, orderBy) ?? 'ascending';
   return (
-    <IconButton label={`${directionLabel(orderBy, direction, context.properties)}, reverse`} onClick={() => onChange(!isReversed)}>
+    <IconButton label={`${directionLabel(orderBy, direction, context)}, reverse`} onClick={() => onChange(!isReversed)}>
       {direction === 'ascending' ? <ArrowUpNarrowWide size={14} /> : <ArrowDownNarrowWide size={14} />}
     </IconButton>
   );

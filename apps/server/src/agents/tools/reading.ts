@@ -9,16 +9,16 @@ import {
   defaultDisplayOf,
   findTasks,
   groupTasks,
+  listContextOf,
   hasListedAncestor,
   parseDisplay,
-  propertiesIn,
   rangeOf,
   sortedChildren,
   sourceFrom,
   tasksFrom,
   visibleTasks,
 } from '@vinyasa/lists';
-import type { Condition, Display, ListContext, TaskGroup, TaskSource } from '@vinyasa/lists';
+import type { Condition, Display, TaskGroup, TaskSource } from '@vinyasa/lists';
 import { z } from 'zod';
 import { ProviderError } from '../../providers/port.ts';
 import { toMarkdown } from '../markdown.ts';
@@ -220,6 +220,7 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
           health: project.health,
           trackerUrl: project.url,
           statuses: project.statuses.map(({ name, kind }) => ({ name, kind })),
+          statusesAreCalled: project.statusLabel,
           priorities: project.priorities.map((priority) => PRIORITY_LABEL[priority]),
           hasEstimate: project.hasEstimate,
           fields: project.properties.map(({ name, type, options }) =>
@@ -283,7 +284,7 @@ async function listIssues(bench: Workbench, input: ListInput) {
   const { records, member } = bench;
   const { source, display, view } = await chosenList(bench, input);
   const projectId = source.kind === 'project' ? source.projectId : null;
-  const context: ListContext = { projectId, userId: member.userId, properties: propertiesIn(records, projectId) };
+  const context = listContextOf(records, projectId, member.userId);
   const shown = input.includeClosed || input.status !== undefined ? { ...display, closed: 'all' as const } : display;
   const conditions = conditionsOf(bench, input, projectId);
   const listed = visibleTasks(tasksFrom(records, source, member.userId), shown, context);

@@ -40,7 +40,8 @@ const SHORTCUTS: [string, [string, string][]][] = [
   [
     'Issues',
     [
-      ['S', 'Status'],
+      ['S', 'Status, or the section of a project with a status field'],
+      ['Shift S', 'Status field of the project'],
       ['P', 'Priority'],
       ['A', 'Assignee'],
       ['I', 'Assign to me'],

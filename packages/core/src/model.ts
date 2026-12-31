@@ -72,7 +72,9 @@ export interface Project {
   health: ProjectHealth | null;
   url: string;
   statuses: Status[];
+  statusLabel?: string;
   properties: Property[];
+  keyPropertyIds?: string[];
   statusField: Property | null;
   priorities: Priority[];
   hasEstimate: boolean;

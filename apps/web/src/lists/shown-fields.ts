@@ -8,8 +8,8 @@ export interface ShownFields {
   hasKeys: boolean;
 }
 
-export function defaultFields({ layout }: Display, { projectId }: ListContext, hasPriority: boolean): ShownField[] {
-  return SHOWN_FIELDS.filter((field) => {
+export function defaultFields({ layout }: Display, { projectId, keyFields }: ListContext, hasPriority: boolean): ShownField[] {
+  const fixed = SHOWN_FIELDS.filter((field) => {
     switch (field) {
       case 'priority':
         return hasPriority;
@@ -26,11 +26,13 @@ export function defaultFields({ layout }: Display, { projectId }: ListContext, h
         return true;
     }
   });
+  return [...fixed, ...keyFields];
 }
 
 export function shownFieldsOf(display: Display, context: ListContext, hasPriority: boolean, hasKeys: boolean): ShownFields {
   const shown = new Set(display.fields ?? defaultFields(display, context, hasPriority));
-  const properties = [...context.properties].filter(([field]) => shown.has(field)).map(([, property]) => property);
+  const ordered = new Set([...context.keyFields, ...context.properties.keys()]);
+  const properties = [...ordered].filter((field) => shown.has(field)).flatMap((field) => context.properties.get(field) ?? []);
   return { shown, properties, hasKeys };
 }
 

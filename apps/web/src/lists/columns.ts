@@ -1,4 +1,3 @@
-import type { Property } from '@vinyasa/core';
 import {
   COLUMN_FIELDS,
   MAX_COLUMN_PX,
@@ -33,11 +32,12 @@ export function columnOf(field: ColumnField): Column {
   return { field, width: fixed ? WIDTHS[fixed] : PROPERTY_WIDTH };
 }
 
-export function columnsOf({ columns }: Display, projectId: string | null, hasPriority: boolean): Column[] {
+export function columnsOf({ columns }: Display, { projectId, keyFields }: ListContext, hasPriority: boolean): Column[] {
   if (columns !== null) {
     return columns;
   }
-  const fields: ColumnField[] = ['assignee', 'due', ...(hasPriority ? ['priority' as const] : []), 'label'];
+  const keyColumns = projectId !== null || keyFields.length === 1 ? keyFields : [];
+  const fields: ColumnField[] = [...keyColumns, 'assignee', 'due', ...(hasPriority ? ['priority' as const] : []), 'label'];
   return [...fields, ...(projectId === null ? ['project' as const] : [])].map(columnOf);
 }
 
@@ -82,8 +82,8 @@ export function sortingBy(orderBy: Ordering, direction: SortDirection): Pick<Dis
   return { orderBy, isReversed: (direction === 'descending') !== isNewestFirst(orderBy) };
 }
 
-export function directionLabel(ordering: Ordering, direction: SortDirection, properties: ReadonlyMap<string, Property>): string {
-  const [ascending, descending] = directionLabels(ordering, properties);
+export function directionLabel(ordering: Ordering, direction: SortDirection, context: ListContext): string {
+  const [ascending, descending] = directionLabels(ordering, context);
   return direction === 'ascending' ? ascending : descending;
 }
 
@@ -93,7 +93,7 @@ const DATES: DirectionLabels = ['Earliest first', 'Latest first'];
 const NAMES: DirectionLabels = ['A to Z', 'Z to A'];
 const NUMBERS: DirectionLabels = ['Lowest first', 'Highest first'];
 
-function directionLabels(ordering: Ordering, properties: ReadonlyMap<string, Property>): DirectionLabels {
+function directionLabels(ordering: Ordering, { properties, statusLabel }: ListContext): DirectionLabels {
   switch (ordering) {
     case 'due':
     case 'start':
@@ -109,7 +109,7 @@ function directionLabels(ordering: Ordering, properties: ReadonlyMap<string, Pro
       return NUMBERS;
     case 'status':
     case 'manual':
-      return ['First status first', 'Last status first'];
+      return [`First ${statusLabel.toLowerCase()} first`, `Last ${statusLabel.toLowerCase()} first`];
     default:
       switch (properties.get(ordering)?.type) {
         case 'date':

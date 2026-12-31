@@ -90,7 +90,7 @@ export function TableHeader({ columns, display, context, onDisplay }: TableSetup
           onPointerDown={(event) => startColumnDrag(event, index, (to) => onDisplay({ columns: movedColumn(columns, index, to) }))}
         >
           <HeaderButton
-            label={describeField(field, context.properties).label}
+            label={describeField(field, context).label}
             field={field}
             display={display}
             context={context}
@@ -128,7 +128,7 @@ export function TableHeader({ columns, display, context, onDisplay }: TableSetup
           placeholder="Show columns..."
           options={fields.map((field) => ({
             id: field,
-            ...describeField(field, context.properties),
+            ...describeField(field, context),
             section: isPropertyField(field) ? 'Fields' : 'Issue',
             checked: columns.some((column) => column.field === field),
           }))}
@@ -170,7 +170,7 @@ function HeaderButton({ label, field, display, context, options, className = '',
         ].map(({ id, icon }) => ({
           id,
           icon,
-          label: directionLabel(ordering, id === 'ascending' ? 'ascending' : 'descending', context.properties),
+          label: directionLabel(ordering, id === 'ascending' ? 'ascending' : 'descending', context),
           section: 'Sort',
           checked: direction === id,
         }));

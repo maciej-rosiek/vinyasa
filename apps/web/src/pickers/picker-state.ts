@@ -1,13 +1,24 @@
 import { SharedValue } from '../ui/keyed-state.ts';
 import type { Anchor } from '../ui/popover.tsx';
 
-export type PickerKind = 'status' | 'priority' | 'assignee' | 'labels' | 'project' | 'dueOn' | 'startOn' | 'estimate' | 'actions';
+export type PickerKind =
+  | 'status'
+  | 'priority'
+  | 'assignee'
+  | 'labels'
+  | 'project'
+  | 'dueOn'
+  | 'startOn'
+  | 'estimate'
+  | 'property'
+  | 'actions';
 
 export interface OpenedPicker {
   kind: PickerKind;
   taskIds: string[];
   anchor: Anchor;
   projectId?: string | null;
+  propertyId?: string;
 }
 
 export const openedPicker = new SharedValue<OpenedPicker | null>(null);

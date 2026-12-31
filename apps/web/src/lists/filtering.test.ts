@@ -19,7 +19,7 @@ import type { Condition, Display, Filter, FilterField } from '@vinyasa/lists';
 import { describe, expect, test } from 'vite-plus/test';
 import { typedValueOptions } from './typed-values.ts';
 
-const CONTEXT = { projectId: null, userId: 'ada', properties: new Map() };
+const CONTEXT = { projectId: null, userId: 'ada', properties: new Map(), keyFields: [], statusLabel: 'Status' };
 
 const TASKS = [
   task('urgent', { priority: 1, assigneeId: 'ada', dueOn: inDays(3), estimate: 8 }),

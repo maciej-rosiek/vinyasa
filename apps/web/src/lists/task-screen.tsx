@@ -3,14 +3,14 @@ import type { Task } from '@vinyasa/core';
 import {
   NO_FILTER,
   groupTasks,
+  listContextOf,
   isDefaultDisplay,
   neighborsToward,
-  propertiesIn,
   searchTasks,
   tasksFrom,
   visibleTasks,
 } from '@vinyasa/lists';
-import type { Direction, Display, ListContext, TaskGroup, TaskSource } from '@vinyasa/lists';
+import type { Direction, Display, TaskGroup, TaskSource } from '@vinyasa/lists';
 import type { ReactNode } from 'react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
@@ -60,11 +60,7 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
   const [isDisplaying, setDisplaying] = useState(false);
   const projectId = source.kind === 'project' ? source.projectId : null;
   const project = useRecord('project', projectId);
-  const context = useQuery(
-    ['project'],
-    (store): ListContext => ({ projectId, userId: session.userId, properties: propertiesIn(store, projectId) }),
-    [projectId, session.userId],
-  );
+  const context = useQuery(['project'], (store) => listContextOf(store, projectId, session.userId), [projectId, session.userId]);
   const [query, setQuery] = useListQuery();
   const wanted = useDeferredValue(query.trim());
   const { groups, listed, total, hiddenClosed, hasKeys, found } = useQuery(
@@ -87,7 +83,7 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
   );
   const { isLoading: isLoadingSubIssues } = useSubIssues(listed, query !== '' && display.subIssues !== 'hidden');
   const hasPriority = project === undefined || project.priorities.length > 0;
-  const columns = useMemo(() => columnsOf(display, projectId, hasPriority), [display.columns, projectId, hasPriority]);
+  const columns = useMemo(() => columnsOf(display, context, hasPriority), [display.columns, context, hasPriority]);
 
   const fields = useMemo(() => shownFieldsOf(display, context, hasPriority, hasKeys), [display, context, hasPriority, hasKeys]);
 

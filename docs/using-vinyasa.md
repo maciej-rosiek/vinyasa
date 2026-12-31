@@ -95,6 +95,8 @@ The sidebar has the projects that you own or are a member of, and your favorites
 
 The settings of a project choose which of its fields hold the status, the priority and the estimate. They apply to everybody.
 
+Some projects have two things that look like a status: the sections that their issues move through, and a field named Status. There the round icon and the default groups are the **section**, and the **Status** field is a colored label in each row, card and sub-issue. Click it to change it, or press `Shift S`. An issue without a status shows an empty label when you point at its row. With several issues selected, the change applies to all of them that have the field. In lists across projects, the built-in groups are called **Progress**, so that they are not mistaken for that field.
+
 ## Inbox
 
 The inbox tells you what happened on your issues. Open a notification to see the issue next to it.
@@ -141,7 +143,8 @@ You can keep reading and changing issues. Your changes wait on your computer and
 
 | On an issue | |
 | --- | --- |
-| `S` | Status |
+| `S` | Status, or the section in a project with a separate status field |
+| `Shift S` | The status field of such a project |
 | `P` | Priority |
 | `A` | Assignee |
 | `I` | Assign to me |

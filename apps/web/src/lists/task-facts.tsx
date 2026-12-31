@@ -1,16 +1,25 @@
 import type { Task } from '@vinyasa/core';
-import { dayLabel } from '@vinyasa/lists';
+import { dayLabel, isFilled } from '@vinyasa/lists';
 import { useRecord } from '../replica/index.ts';
 import type { ShownFields } from './shown-fields.ts';
-import { Estimate, TaskDueDate, TaskLabels, TaskProject, TaskProperty, TextChip } from './task-parts.tsx';
+import { EmptyKeyProperties, Estimate, TaskDueDate, TaskLabels, TaskProject, TaskProperty, TextChip } from './task-parts.tsx';
 
-export function TaskFacts({ task, fields: { shown, properties } }: { task: Task; fields: ShownFields }) {
+interface TaskFactsProps {
+  task: Task;
+  fields: ShownFields;
+  isActive?: boolean;
+}
+
+export function TaskFacts({ task, fields: { shown, properties }, isActive = false }: TaskFactsProps) {
   const creator = useRecord('user', shown.has('creator') ? task.creatorId : null);
   return (
     <>
-      {properties.map((property) => (
-        <TaskProperty key={property.id} task={task} property={property} />
-      ))}
+      {isActive && <EmptyKeyProperties task={task} properties={properties} />}
+      {properties
+        .filter(({ id }) => isFilled(task.properties[id]))
+        .map((property) => (
+          <TaskProperty key={property.id} task={task} property={property} />
+        ))}
       {shown.has('label') && <TaskLabels task={task} />}
       {shown.has('project') && <TaskProject task={task} />}
       {shown.has('start') && task.startOn !== null && <TextChip name="Start date" text={`Starts ${dayLabel(task.startOn)}`} />}

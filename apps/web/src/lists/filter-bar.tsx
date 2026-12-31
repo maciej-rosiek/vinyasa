@@ -129,7 +129,7 @@ function FilterChip({
   const [operatorAnchor, setOperatorAnchor] = useState<Element | null>(null);
   const { field, operator, values } = condition;
   const known = useValueOptions(context)(field);
-  const { label, icon } = describeField(field, context.properties);
+  const { label, icon } = describeField(field, context);
   const chosen = values.map(
     (value) => known.find(({ id }) => id === value) ?? { id: value, label: labelOfTyped(field, value, context), icon: undefined },
   );

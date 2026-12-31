@@ -1,5 +1,5 @@
 import { isEmptyDocument } from '@vinyasa/core';
-import { PRIORITY_LABEL, dayLabel, progressOf, statusesOf } from '@vinyasa/lists';
+import { PRIORITY_LABEL, STATUS_LABEL, dayLabel, progressOf, statusesOf } from '@vinyasa/lists';
 import { CalendarDays, CornerDownRight, Tag } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -133,7 +133,7 @@ function Composer({ defaults }: { defaults: Partial<NewTask> }) {
               </>
             }
             options={statusOptions(statuses, status.id)}
-            placeholder="Status..."
+            placeholder={`${project?.statusLabel ?? STATUS_LABEL}...`}
             onChoose={(statusId) => change({ statusId })}
           />
         )}

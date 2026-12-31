@@ -71,6 +71,7 @@ The code and the app use the same words for all trackers.
 | Tables are a layout of the same issues, not a spreadsheet of its own | Every cell syncs back |
 | A filter joins conditions with "and" or "or", and a group of conditions always joins the other way | Covers real questions without an editor for nested brackets |
 | A sub-issue without a project has the fields of the project of its nearest parent | The tracker does the same |
+| When a project has both a workflow of sections and a field named Status, the lists group by section and show the field in every row | The tracker shows both, and people mean the field when they say status |
 | Development and tests run against a simulated Asana | Nobody needs an account, and the real client and sync code run |
 | Coding agents get their access from Vinyasa, after a person approved it. The identity service of the organization only signs people in | Agents must follow the permissions of the person in the tracker, and nobody has to register each agent there |
 | An agent works as a person, never as itself | The same reason as for the missing bot account |
@@ -89,7 +90,7 @@ The code and the app use the same words for all trackers.
 
 - Sub-groups on a board are not aligned as rows across the columns.
 - Long lists of labels are cut off in tables.
-- The menu of actions for selected issues has no fields of the project. They change through the cells of a table.
+- The menu of actions for selected issues has only the status field of the project. The other fields change through their labels in a row or the cells of a table.
 - Screen readers do not announce a move with the arrow keys.
 - The header of a shared view with unsaved changes is crowded.
 - A sub-issue without a project has only the statuses To do and Done of its own, also when its project uses a status field. That field is shown among its fields.

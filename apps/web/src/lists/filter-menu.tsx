@@ -76,7 +76,7 @@ export function AddFilterMenu(props: {
       )
       .toSorted((left, right) => closenessOf(left, text) - closenessOf(right, text));
     const typed = fields.flatMap((field) => {
-      const name = describeField(field, context.properties).label.toLowerCase();
+      const name = describeField(field, context).label.toLowerCase();
       const isNamed = text.toLowerCase().startsWith(`${name} `);
       const kind = fieldKind(field, context);
       if (kind !== 'day' && !(kind === 'number' && isNamed)) {
@@ -90,7 +90,7 @@ export function AddFilterMenu(props: {
     return [...found.slice(0, MAX_SUGGESTIONS), contains].map(({ field, value, label, icon }) => {
       const id = `${field}/${value}`;
       suggestions.set(id, { field, operator: 'is', values: [value] });
-      const described = describeField(field, context.properties);
+      const described = describeField(field, context);
       return { id, label, icon: icon ?? described.icon, hint: field === 'title' ? undefined : described.label };
     });
   };
@@ -103,7 +103,7 @@ export function AddFilterMenu(props: {
       placeholder={place.kind === 'top' ? 'Filter by...' : 'Add to the group...'}
       shortcut="F"
       options={[
-        ...fields.map((id) => ({ id, ...describeField(id, context.properties) })),
+        ...fields.map((id) => ({ id, ...describeField(id, context) })),
         ...(place.kind === 'top' && filter.rules.length > 0
           ? [{ id: NEW_GROUP, label: 'Group of conditions', icon: <Parentheses size={14} />, separated: true }]
           : []),
@@ -142,7 +142,7 @@ export function ConditionMenu(props: {
   const [isCustom, setCustom] = useState(false);
   const known = useValueOptions(context)(field);
   const kind = fieldKind(field, context);
-  const { label } = describeField(field, context.properties);
+  const { label } = describeField(field, context);
   const typed = values
     .filter((value) => !known.some(({ id }) => id === value))
     .map((value) => ({ id: value, label: labelOfTyped(field, value, context) }));
