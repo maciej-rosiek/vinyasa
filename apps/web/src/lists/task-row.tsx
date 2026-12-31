@@ -5,7 +5,7 @@ import { memo } from 'react';
 import type { MouseEvent, PointerEvent } from 'react';
 import { useRecord, useReplica } from '../replica/index.ts';
 import { openPicker } from '../pickers/picker-state.ts';
-import { highlighted, idsWithSelection, selectRange, selection, toggleSelected } from '../tasks/targets.ts';
+import { highlighted, hoveredGroupId, idsWithSelection, selectRange, selection, toggleSelected } from '../tasks/targets.ts';
 import { OpenInProviderOnHover } from '../shell/open-in-provider.tsx';
 import { useShared } from '../ui/keyed-state.ts';
 import { drag, dropTarget, startDrag } from './drag.ts';
@@ -28,6 +28,7 @@ export interface TaskItemProps {
 
 export const TaskRow = memo(function TaskRow({
   fields,
+  toggleId,
   depth,
   branch,
   isLoading,
@@ -51,7 +52,15 @@ export const TaskRow = memo(function TaskRow({
     >
       <DropLine edge={edge} />
       <SelectBox id={id} isSelected={isSelected} />
-      <TreeToggle task={task} depth={depth} branch={branch} isLoading={isLoading} hasToggles={hasToggles} onToggle={onToggle} />
+      <TreeToggle
+        task={task}
+        toggleId={toggleId}
+        depth={depth}
+        branch={branch}
+        isLoading={isLoading}
+        hasToggles={hasToggles}
+        onToggle={onToggle}
+      />
       {shown.has('key') && hasKeys && <span className="min-w-17 shrink-0 max-md:hidden text-ink-faint tabular-nums">{task.key}</span>}
       <TaskStatus task={task} projectId={projectId} />
       <span data-title className="min-w-0 truncate font-medium">
@@ -63,7 +72,7 @@ export const TaskRow = memo(function TaskRow({
           <span className="truncate">{parent.title}</span>
         </span>
       )}
-      {shown.has('subIssues') && <TreeCount task={task} branch={branch} onToggle={onToggle} />}
+      {shown.has('subIssues') && <TreeCount task={task} toggleId={toggleId} branch={branch} onToggle={onToggle} />}
       {shown.has('priority') && (
         <span
           className={`flex shrink-0 ${task.priority === 0 ? 'opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100' : ''}`}
@@ -115,6 +124,7 @@ export function useTaskRow({ task: { id }, groupId, onOpen, onDrop }: TaskItemPr
     onPointerEnter() {
       if (drag.value === null) {
         highlighted.set(id);
+        hoveredGroupId.set(groupId);
         void replica.prepareTask(id);
       }
     },

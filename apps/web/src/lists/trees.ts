@@ -13,6 +13,8 @@ export type Branch = 'expanded' | 'collapsed';
 export interface TreeRow {
   task: Task;
   groupId: string;
+  toggleId: string;
+  isContext: boolean;
   depth: number;
   branch: Branch | null;
   isLoading: boolean;
@@ -30,22 +32,22 @@ export const toggledTrees: SharedValue<ReadonlySet<string>> = new SharedValue<Re
 export const toggledFoundTrees = new SharedValue<ReadonlySet<string>>(new Set());
 export const loadedTrees = new SharedValue<ReadonlySet<string>>(new Set());
 
-export function toggleTree(taskId: string): void {
-  toggledTrees.set(toggled(toggledTrees.value, taskId));
+export function toggleTree(toggleId: string): void {
+  toggledTrees.set(toggled(toggledTrees.value, toggleId));
 }
 
-export function toggleFoundTree(taskId: string): void {
-  toggledFoundTrees.set(toggled(toggledFoundTrees.value, taskId));
+export function toggleFoundTree(toggleId: string): void {
+  toggledFoundTrees.set(toggled(toggledFoundTrees.value, toggleId));
 }
 
 export function foldFoundTrees(): void {
   toggledFoundTrees.set(new Set());
 }
 
-function toggled(ids: ReadonlySet<string>, taskId: string): ReadonlySet<string> {
+function toggled(ids: ReadonlySet<string>, toggleId: string): ReadonlySet<string> {
   const next = new Set(ids);
-  if (!next.delete(taskId)) {
-    next.add(taskId);
+  if (!next.delete(toggleId)) {
+    next.add(toggleId);
   }
   return next;
 }
@@ -59,7 +61,11 @@ export function isTreeGroup(groupId: string): boolean {
 }
 
 export function hasTrees({ subIssues, layout }: Display, groups: TaskGroup[]): boolean {
-  return subIssues === 'nested' && layout !== 'board' && groups.some(({ tasks }) => tasks.some(({ childCount }) => childCount > 0));
+  return (
+    subIssues === 'nested' &&
+    layout !== 'board' &&
+    groups.some(({ tasks }) => tasks.some(({ childCount, parentId }) => childCount > 0 || parentId !== null))
+  );
 }
 
 export function treeRows(
@@ -69,12 +75,13 @@ export function treeRows(
   { toggled: toggledIds, loaded, found }: TreeState,
 ): TreeRow[] {
   if (display.subIssues !== 'nested') {
-    return tasks.map((task) => ({ task, groupId, depth: 0, branch: null, isLoading: false }));
+    return tasks.map((task) => ({ task, groupId, toggleId: task.id, isContext: false, depth: 0, branch: null, isLoading: false }));
   }
   const listedIds = new Set(tasks.map(({ id }) => id));
   const rowsOf = (task: Task, ownGroupId: string, depth: number): TreeRow[] => {
+    const row = { task, groupId: ownGroupId, toggleId: task.id, isContext: false, depth };
     if (task.childCount === 0 || depth === MAX_DEPTH) {
-      return [{ task, groupId: ownGroupId, depth, branch: null, isLoading: false }];
+      return [{ ...row, branch: null, isLoading: false }];
     }
     const known = sortedChildren(store, task.id);
     const matching = found === null ? [] : known.filter(({ id }) => found.shownBelowIds.has(id));
@@ -82,9 +89,50 @@ export function treeRows(
     const children = !isExpanded ? [] : matching.length > 0 ? matching : known;
     const isLoading = isExpanded && matching.length === 0 && children.length < task.childCount && !loaded.has(task.id);
     return [
-      { task, groupId: ownGroupId, depth, branch: isExpanded ? 'expanded' : 'collapsed', isLoading },
+      { ...row, branch: isExpanded ? 'expanded' : 'collapsed', isLoading },
       ...children.flatMap((child) => rowsOf(child, `${TREE_GROUP}${groupId}/${task.id}`, depth + 1)),
     ];
   };
-  return tasks.filter((task) => !hasListedAncestor(store, task, listedIds)).flatMap((task) => rowsOf(task, groupId, 0));
+  const { roots, childrenOfContext } = withContext(
+    tasks.filter((task) => !hasListedAncestor(store, task, listedIds)),
+    store,
+  );
+  const contextGroupId = `${TREE_GROUP}context/${groupId}`;
+  const rowsBelowContext = (task: Task, depth: number): TreeRow[] => {
+    const children = childrenOfContext.get(task.id);
+    if (!children) {
+      return rowsOf(task, groupId, depth);
+    }
+    const toggleId = `${contextGroupId}/${task.id}`;
+    const isExpanded = !toggledIds.has(toggleId);
+    return [
+      { task, groupId: contextGroupId, toggleId, isContext: true, depth, branch: isExpanded ? 'expanded' : 'collapsed', isLoading: false },
+      ...(isExpanded ? children.flatMap((child) => rowsBelowContext(child, depth + 1)) : []),
+    ];
+  };
+  return roots.flatMap((task) => rowsBelowContext(task, 0));
+}
+
+function withContext(tasks: Task[], store: Store): { roots: Task[]; childrenOfContext: ReadonlyMap<string, Task[]> } {
+  const roots: Task[] = [];
+  const childrenOfContext = new Map<string, Task[]>();
+  for (const listed of tasks) {
+    let task = listed;
+    let parent = parentOf(task, store);
+    while (parent && !childrenOfContext.has(parent.id)) {
+      childrenOfContext.set(parent.id, [task]);
+      task = parent;
+      parent = parentOf(task, store);
+    }
+    if (parent) {
+      childrenOfContext.get(parent.id)?.push(task);
+    } else {
+      roots.push(task);
+    }
+  }
+  return { roots, childrenOfContext };
+}
+
+function parentOf({ parentId }: Task, store: Store): Task | undefined {
+  return parentId === null ? undefined : store.get('task', parentId);
 }

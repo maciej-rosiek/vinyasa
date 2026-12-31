@@ -1,8 +1,14 @@
 import { useEffect } from 'react';
 import { useShortcuts } from '../ui/shortcuts.ts';
-import { clearSelection, highlighted, selection, steppedToTask, toggleSelected, visibleTaskIds } from '../tasks/targets.ts';
+import { clearSelection, highlighted, hoveredGroupId, selection, steppedToTask, toggleSelected, visibleTaskIds } from '../tasks/targets.ts';
 
-export function useListKeys(taskIds: readonly string[], { onOpen, reveal }: { onOpen(id: string): void; reveal(id: string): void }): void {
+interface ListKeys {
+  placeOfContext?: ReadonlyMap<string, number>;
+  onOpen(id: string): void;
+  reveal(id: string): void;
+}
+
+export function useListKeys(taskIds: readonly string[], { placeOfContext, onOpen, reveal }: ListKeys): void {
   useEffect(() => {
     visibleTaskIds.set(taskIds);
   }, [taskIds]);
@@ -19,7 +25,9 @@ export function useListKeys(taskIds: readonly string[], { onOpen, reveal }: { on
 
   function move(step: number, isExtending: boolean): void {
     const current = highlighted.value === null ? -1 : taskIds.indexOf(highlighted.value);
-    const next = taskIds[current < 0 ? 0 : Math.min(taskIds.length - 1, Math.max(0, current + step))];
+    const place = placeOfContext?.get(`${hoveredGroupId.value}/${highlighted.value}`);
+    const target = place === undefined ? (current < 0 ? 0 : current + step) : step > 0 ? place : place - 1;
+    const next = taskIds[Math.min(taskIds.length - 1, Math.max(0, target))];
     if (next === undefined) {
       return;
     }
@@ -28,6 +36,7 @@ export function useListKeys(taskIds: readonly string[], { onOpen, reveal }: { on
       selection.set(new Set([...selection.value, ...ids]));
     }
     highlighted.set(next);
+    hoveredGroupId.set(null);
     reveal(next);
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();

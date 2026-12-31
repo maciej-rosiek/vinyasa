@@ -5,6 +5,7 @@ const NOTHING: ReadonlySet<string> = new Set();
 
 export const selection = new SharedValue<ReadonlySet<string>>(NOTHING);
 export const highlighted = new SharedValue<string | null>(null);
+export const hoveredGroupId = new SharedValue<string | null>(null);
 export const openedTask = new SharedValue<string | null>(null);
 export const steppedToTask = new SharedValue<string | null>(null);
 export const visibleTaskIds = new SharedValue<readonly string[]>([]);

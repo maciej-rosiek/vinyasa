@@ -9,15 +9,24 @@ import type { Branch } from './trees.ts';
 const INDENT_PX = 22;
 
 export interface TreePlace {
+  toggleId: string;
   depth: number;
   branch: Branch | null;
   isLoading: boolean;
   hasToggles: boolean;
   isDimmed: boolean;
-  onToggle(taskId: string): void;
+  onToggle(toggleId: string): void;
 }
 
-export function TreeToggle({ task, depth, branch, isLoading, hasToggles, onToggle }: Omit<TreePlace, 'isDimmed'> & { task: Task }) {
+export function TreeToggle({
+  task,
+  toggleId,
+  depth,
+  branch,
+  isLoading,
+  hasToggles,
+  onToggle,
+}: Omit<TreePlace, 'isDimmed'> & { task: Task }) {
   const replica = useReplica();
   useEffect(() => {
     if (isLoading) {
@@ -42,7 +51,7 @@ export function TreeToggle({ task, depth, branch, isLoading, hasToggles, onToggl
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
-            onToggle(task.id);
+            onToggle(toggleId);
           }}
           className="flex size-5 items-center justify-center rounded text-ink-faint hover:bg-active hover:text-ink"
         >
@@ -56,7 +65,7 @@ export function TreeToggle({ task, depth, branch, isLoading, hasToggles, onToggl
   );
 }
 
-export function TreeCount({ task, branch, onToggle }: { task: Task } & Pick<TreePlace, 'branch' | 'onToggle'>) {
+export function TreeCount({ task, toggleId, branch, onToggle }: { task: Task } & Pick<TreePlace, 'toggleId' | 'branch' | 'onToggle'>) {
   if (task.childCount === 0) {
     return null;
   }
@@ -70,7 +79,7 @@ export function TreeCount({ task, branch, onToggle }: { task: Task } & Pick<Tree
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
-        onToggle(task.id);
+        onToggle(toggleId);
       }}
       className="flex shrink-0 rounded-full hover:bg-active"
     >

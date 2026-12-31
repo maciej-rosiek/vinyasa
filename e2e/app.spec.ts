@@ -804,3 +804,26 @@ test('a status field next to a workflow of sections is shown and changed in the 
   await expect(properties.getByRole('button', { name: 'Status: Waiting for QA' })).toBeVisible();
   await expect(properties.getByRole('button', { name: 'Section' })).toHaveText('In ProgressSection');
 });
+
+test('sub-issues in another group than their parent are shown below it', async ({ app, stack }) => {
+  // given
+  const parent = stack.taskIn('In Progress');
+  const todo = stack.project.sections.find(({ name }) => name === 'Todo');
+  const createChild = (name: string) =>
+    stack.world.createTask(parent.createdById, { name }, { parentId: parent.gid, projectId: stack.project.gid, sectionId: todo?.gid });
+
+  // when
+  const [first, second] = [createChild('Pack the bags'), createChild('Water the plants')];
+
+  // then
+  const pale = rowOf(app, parent).and(app.locator('[data-group-id^="tree/context"]'));
+  await expect(rowOf(app, second)).toBeVisible();
+  await expect(pale).toHaveCount(1);
+  await expect(rowOf(app, parent)).toHaveCount(2);
+  await pale.hover();
+  await app.keyboard.press('ArrowDown');
+  await expect(app.locator('[role=row][data-highlighted]')).toHaveAttribute('data-task-id', new RegExp(`${first.gid}|${second.gid}`));
+  await pale.getByRole('button', { name: 'Hide the sub-issues' }).click();
+  await expect(rowOf(app, first)).toBeHidden();
+  await expect(rowOf(app, second)).toBeHidden();
+});

@@ -289,6 +289,7 @@ export const TableRow = memo(function TableRow({
   columns,
   context,
   hasKeys,
+  toggleId,
   depth,
   branch,
   isLoading,
@@ -311,13 +312,21 @@ export const TableRow = memo(function TableRow({
       <DropLine edge={edge} />
       <div className={`${TITLE_CELL} z-10 gap-2 pr-9 pl-2`} style={{ backgroundImage, ...TITLE_STYLE }}>
         <SelectBox id={task.id} isSelected={isSelected} />
-        <TreeToggle task={task} depth={depth} branch={branch} isLoading={isLoading} hasToggles={hasToggles} onToggle={onToggle} />
+        <TreeToggle
+          task={task}
+          toggleId={toggleId}
+          depth={depth}
+          branch={branch}
+          isLoading={isLoading}
+          hasToggles={hasToggles}
+          onToggle={onToggle}
+        />
         {hasKeys && <span className="min-w-16 shrink-0 text-ink-faint tabular-nums">{task.key}</span>}
         <TaskStatus task={task} projectId={projectId} />
         <span data-title className="min-w-0 truncate font-medium" title={task.title}>
           {task.title}
         </span>
-        <TreeCount task={task} branch={branch} onToggle={onToggle} />
+        <TreeCount task={task} toggleId={toggleId} branch={branch} onToggle={onToggle} />
         <OpenInProviderOnHover url={task.url} className="absolute right-1.5" />
       </div>
       {columns.map(({ field }, index) => (

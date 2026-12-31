@@ -74,7 +74,7 @@ export function TaskList({
   const loaded = useSharedValue(loadedTrees);
   const hasToggles = useMemo(() => hasTrees(display, groups), [display, groups]);
 
-  const { entries, headers, subheaders, taskIds, entryOfTask } = useQuery(
+  const { entries, headers, subheaders, taskIds, entryOfTask, placeOfContext } = useQuery(
     ['task'],
     (store) => {
       const flat: Entry[] = [];
@@ -82,18 +82,21 @@ export function TaskList({
       const subheaderIndexes: number[] = [];
       const ids: string[] = [];
       const positions = new Map<string, number>();
+      const places = new Map<string, number>();
       const matchingIds = new Set(groups.flatMap(({ tasks }) => tasks.map(({ id }) => id)));
       const isFiltered = display.filters.rules.length > 0;
       const addTasks = (group: TaskGroup) =>
         treeRows(group, store, display, { toggled, loaded, found }).forEach((row) => {
-          if (!positions.has(row.task.id)) {
+          if (row.isContext) {
+            places.set(`${row.groupId}/${row.task.id}`, ids.length);
+          } else if (!positions.has(row.task.id)) {
             positions.set(row.task.id, flat.length);
             ids.push(row.task.id);
           }
           flat.push({
             kind: 'task',
             row,
-            isDimmed: found === null ? isFiltered && !matchingIds.has(row.task.id) : !found.matchedIds.has(row.task.id),
+            isDimmed: row.isContext || (found === null ? isFiltered && !matchingIds.has(row.task.id) : !found.matchedIds.has(row.task.id)),
           });
         });
       for (const group of groups) {
@@ -115,7 +118,14 @@ export function TaskList({
           }
         }
       }
-      return { entries: flat, headers: headerIndexes, subheaders: subheaderIndexes, taskIds: ids, entryOfTask: positions };
+      return {
+        entries: flat,
+        headers: headerIndexes,
+        subheaders: subheaderIndexes,
+        taskIds: ids,
+        entryOfTask: positions,
+        placeOfContext: places,
+      };
     },
     [groups, collapsed, hasHeaders, display, toggled, loaded, found],
   );
@@ -171,7 +181,7 @@ export function TaskList({
       virtualizer.scrollToIndex(index, { align: 'auto' });
     }
   };
-  useListKeys(taskIds, { onOpen, reveal });
+  useListKeys(taskIds, { onOpen, reveal, placeOfContext });
 
   const highlightedRow = () => {
     const entry = highlighted.value === null ? undefined : entries[entryOfTask.get(highlighted.value) ?? -1];
@@ -181,14 +191,14 @@ export function TaskList({
     arrowright: () => {
       const row = highlightedRow();
       if (row?.branch === 'collapsed') {
-        onToggle(row.task.id);
+        onToggle(row.toggleId);
       }
     },
     arrowleft: () => {
       const row = highlightedRow();
       if (row?.branch === 'expanded') {
-        onToggle(row.task.id);
-      } else if (row && row.depth > 0 && row.task.parentId !== null) {
+        onToggle(row.toggleId);
+      } else if (row && row.depth > 0 && row.task.parentId !== null && entryOfTask.has(row.task.parentId)) {
         highlighted.set(row.task.parentId);
         reveal(row.task.parentId);
       }
@@ -253,8 +263,20 @@ export function TaskList({
                 </div>
               );
             }
-            const { task, groupId, depth, branch, isLoading } = entry.row;
-            const shared = { task, groupId, depth, branch, isLoading, hasToggles, isDimmed: entry.isDimmed, onToggle, onOpen, onDrop };
+            const { task, groupId, toggleId, depth, branch, isLoading } = entry.row;
+            const shared = {
+              task,
+              groupId,
+              toggleId,
+              depth,
+              branch,
+              isLoading,
+              hasToggles,
+              isDimmed: entry.isDimmed,
+              onToggle,
+              onOpen,
+              onDrop,
+            };
             const ownProjectId = task.placements.some((placement) => placement.projectId === projectId) ? projectId : null;
             return (
               <div key={key} className="absolute top-0 left-0 w-full" style={{ transform: `translateY(${start - top}px)` }}>
