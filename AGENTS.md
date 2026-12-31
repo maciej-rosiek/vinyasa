@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun 1.5+, a Bun workspace: the server in `apps/server/` (Hono, SQLite or Postgres), the web app in `apps/web/` (React), the homepage in `apps/site/` (static files without a build), the shared types in `packages/core/`, the logic of lists for the browser and for agents in `packages/lists/`, a simulated Asana in `packages/fake-asana/`. Bun runs the `.ts` files directly.
+Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun 1.5+, a Bun workspace: the server in `apps/server/` (Hono, SQLite or Postgres), the web app in `apps/web/` (React), the homepage in `apps/site/` (static files without a build), the documentation website in `apps/docs/` (VitePress over `docs/`), the shared types in `packages/core/`, the logic of lists for the browser and for agents in `packages/lists/`, a simulated Asana in `packages/fake-asana/`. Bun runs the `.ts` files directly.
 
 ## Read first
 
@@ -20,6 +20,7 @@ When a change makes one of them wrong, correct it in the same commit. A new deci
 | `bun run test:browser` | Browser tests. Once before: `bunx playwright install --only-shell chromium` |
 | `TEST_POSTGRES=postgres://... bun run test` | The server tests against Postgres. Each test makes its own database and drops it |
 | `bun run test:contract` | Checks requests and the simulation against the OpenAPI description of Asana. Needs the network |
+| `bun run dev:docs` | The documentation website with hot reload |
 | `bunx vp fmt` | Format |
 
 `bun run test` runs the tests, with Vitest. `bun test` and `bun build` are other tools of Bun, do not use them here.
@@ -49,5 +50,7 @@ Finished work that passes `bun run verify` and `bun run test:browser` goes strai
 ## Docs
 
 The README has one screenshot and one diagram, from `apps/site/pictures/`. More pictures go on the homepage.
+
+`docs/` is also the documentation website, https://vinyasa-org.github.io/vinyasa/docs/. A new page gets a line in `docs/README.md` and in the sidebar of `apps/docs/.vitepress/config.ts`. A link to a file outside `docs/` must be a full GitHub address: a link that leads nowhere fails the build. `vue` is a dependency of the root too, because the pages in `docs/` resolve it from there.
 
 The README and the general docs speak of the task tracker. What is special to one belongs into `docs/providers/`. A new setting goes into [docs/configuration.md](docs/configuration.md) and `.env.example`. A change that a person sees goes into [docs/using-vinyasa.md](docs/using-vinyasa.md).

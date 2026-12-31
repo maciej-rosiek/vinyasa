@@ -8,6 +8,8 @@ data
 .github
 docs
 apps/site
+apps/docs/*
+!apps/docs/package.json
 e2e
 contract
 test-results

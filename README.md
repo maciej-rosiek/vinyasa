@@ -10,8 +10,8 @@
 
 <p align="center">
   <a href="https://vinyasa-org.github.io/vinyasa/">Homepage</a> ·
-  <a href="docs/README.md">Documentation</a> ·
-  <a href="docs/getting-started.md">Try the demo</a>
+  <a href="https://vinyasa-org.github.io/vinyasa/docs/">Documentation</a> ·
+  <a href="https://vinyasa-org.github.io/vinyasa/docs/getting-started">Try the demo</a>
 </p>
 
 <picture>
@@ -41,7 +41,7 @@ Your organization keeps its task tracker as the place where the work lives. Viny
   <img src="apps/site/pictures/how-it-works-light.svg" alt="You change an issue and see it at once. Vinyasa sends the change to your task tracker in the background, and brings the changes of others back to you." />
 </picture>
 
-Your browser has a copy of your issues, so everything you do shows at once. Vinyasa passes your changes on to the task tracker, with your own account, and brings you what others change there. [More about it](docs/architecture.md)
+Your browser has a copy of your issues, so everything you do shows at once. Vinyasa passes your changes on to the task tracker, with your own account, and brings you what others change there. [More about it](https://vinyasa-org.github.io/vinyasa/docs/architecture)
 
 ## Try it
 
@@ -60,19 +60,19 @@ Open <http://localhost:4800> and choose "Open the demo workspace". It has 2,000 
 
 | Task tracker | |
 | --- | --- |
-| Asana | Works. [Set it up](docs/providers/asana.md) |
-| Jira and others | Not there yet. [Add one](docs/architecture.md#add-a-provider) |
+| Asana | Works. [Set it up](https://vinyasa-org.github.io/vinyasa/docs/providers/asana) |
+| Jira and others | Not there yet. [Add one](https://vinyasa-org.github.io/vinyasa/docs/architecture#add-a-provider) |
 
 ## Documentation
 
 | Page | What is in it |
 | --- | --- |
-| [Getting started](docs/getting-started.md) | The demo, and your own workspace on your computer |
-| [Using Vinyasa](docs/using-vinyasa.md) | Lists, views, projects, the inbox and all shortcuts |
-| [Coding agents](docs/agents.md) | An MCP server, so that agents can work with your issues |
-| [Run it for your organization](docs/hosting.md) | A server for everybody, sign-in, updates, backups, limits |
-| [Settings](docs/configuration.md) | Every setting |
-| [How it works](docs/architecture.md) | For people who want to change the code |
+| [Getting started](https://vinyasa-org.github.io/vinyasa/docs/getting-started) | The demo, and your own workspace on your computer |
+| [Using Vinyasa](https://vinyasa-org.github.io/vinyasa/docs/using-vinyasa) | Lists, views, projects, the inbox and all shortcuts |
+| [Coding agents](https://vinyasa-org.github.io/vinyasa/docs/agents) | An MCP server, so that agents can work with your issues |
+| [Run it for your organization](https://vinyasa-org.github.io/vinyasa/docs/hosting) | A server for everybody, sign-in, updates, backups, limits |
+| [Settings](https://vinyasa-org.github.io/vinyasa/docs/configuration) | Every setting |
+| [How it works](https://vinyasa-org.github.io/vinyasa/docs/architecture) | For people who want to change the code |
 
 ## Contributing
 

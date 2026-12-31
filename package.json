@@ -14,13 +14,15 @@
     "dev": "bun scripts/dev.ts",
     "start": "bun apps/server/src/main.ts",
     "build": "vp build apps/web",
-    "check": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/lists && tsc --noEmit -p packages/fake-asana && tsc --noEmit -p apps/server && tsc --noEmit -p apps/web && tsc --noEmit -p contract && tsc --noEmit -p e2e",
+    "dev:docs": "bun run --cwd apps/docs dev",
+    "build:docs": "bun run --cwd apps/docs build",
+    "check": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/lists && tsc --noEmit -p packages/fake-asana && tsc --noEmit -p apps/server && tsc --noEmit -p apps/web && tsc --noEmit -p apps/docs && tsc --noEmit -p contract && tsc --noEmit -p e2e",
     "lint": "vp lint",
     "fmt": "vp fmt",
     "test": "vp test run",
     "test:browser": "bun run build && playwright test -c e2e",
     "test:contract": "vp -C contract test run",
-    "verify": "bun run check && bun run lint && bun run test && bun run build",
+    "verify": "bun run check && bun run lint && bun run test && bun run build && bun run build:docs",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
@@ -32,6 +34,7 @@
     "ajv": "8.21.0",
     "typescript": "7.1.2",
     "vite-plus": "1.12.0",
+    "vue": "3.5.48",
     "yaml": "2.9.1"
   },
   "engines": {

@@ -1,6 +1,6 @@
 # Development
 
-How the parts work together: [How it works](architecture.md). Commands and rules: [AGENTS.md](../AGENTS.md).
+How the parts work together: [How it works](architecture.md). Commands and rules: [AGENTS.md](https://github.com/vinyasa-org/vinyasa/blob/main/AGENTS.md).
 
 ## Where things are
 

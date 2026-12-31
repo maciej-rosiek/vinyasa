@@ -5,7 +5,7 @@ for (const input of themes.querySelectorAll('input')) {
   input.addEventListener('change', () => {
     document.documentElement.dataset.theme = input.value;
     try {
-      localStorage.setItem('vinyasa.theme', input.value);
+      localStorage.setItem('vitepress-theme-appearance', input.value);
     } catch {
       return;
     }

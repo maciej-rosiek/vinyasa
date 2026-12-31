@@ -1,0 +1,68 @@
+:root {
+  --bg: #fff;
+  --surface: #f6f6f7;
+  --panel: #fff;
+  --ink: #1c1c1f;
+  --muted: #5f6068;
+  --line: #e4e4e8;
+  --edge: #85868f;
+  --accent: #5058cf;
+  --button: #5058cf;
+  --tint: #5b62d614;
+}
+
+.dark {
+  --bg: #0a0a0b;
+  --surface: #151517;
+  --panel: #111113;
+  --ink: #e6e6ea;
+  --muted: #9b9ca5;
+  --line: #26262a;
+  --edge: #75767f;
+  --accent: #8b91f5;
+  --button: #5d64dc;
+  --tint: #7078f02b;
+}
+
+:root,
+.dark {
+  --vp-c-bg: var(--bg);
+  --vp-c-bg-alt: var(--bg);
+  --vp-c-bg-elv: var(--panel);
+  --vp-c-bg-soft: var(--surface);
+  --vp-c-border: var(--line);
+  --vp-c-divider: var(--line);
+  --vp-c-gutter: var(--line);
+  --vp-c-text-1: var(--ink);
+  --vp-c-text-2: var(--muted);
+  --vp-c-text-3: var(--edge);
+  --vp-c-brand-1: var(--accent);
+  --vp-c-brand-2: var(--accent);
+  --vp-c-brand-3: var(--button);
+  --vp-c-brand-soft: var(--tint);
+  --vp-code-color: var(--ink);
+  --vp-code-bg: var(--surface);
+  --vp-code-block-bg: var(--surface);
+  --vp-local-search-highlight-bg: var(--tint);
+  --vp-local-search-highlight-text: var(--accent);
+}
+
+.VPNavBarTitle .title {
+  gap: 2px;
+}
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  letter-spacing: -0.02em;
+}
+
+.vp-doc tr,
+.vp-doc tr:nth-child(2n) {
+  background: none;
+}
+
+.vp-doc th {
+  background: var(--surface);
+  color: var(--muted);
+}
