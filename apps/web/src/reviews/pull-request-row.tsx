@@ -11,7 +11,7 @@ import { CheckIcon, OPINION_LABEL, OpinionIcon, StageIcon } from './stage-icon.t
 
 const MAX_REVIEWERS = 4;
 
-export function PullRequestRow({ pullRequest, hasIssues = true }: { pullRequest: PullRequest; hasIssues?: boolean }) {
+export function PullRequestRow({ pullRequest }: { pullRequest: PullRequest }) {
   const { title, author, checks, reviewers, taskIds, updatedAt } = pullRequest;
   return (
     <Link
@@ -24,13 +24,13 @@ export function PullRequestRow({ pullRequest, hasIssues = true }: { pullRequest:
       <StageIcon stage={stageOf(pullRequest)} />
       <span className="min-w-0 truncate font-medium">{title}</span>
       <span className="shrink-0 text-ink-faint tabular-nums max-md:hidden">{referenceOf(pullRequest)}</span>
-      {hasIssues && <IssueKeys taskIds={taskIds} />}
+      <IssueKeys taskIds={taskIds} />
       <span className="flex-1" />
       <span className="flex w-4 shrink-0 justify-center">{checks !== null && <CheckIcon state={checks} />}</span>
-      <span className={`flex shrink-0 justify-end max-md:hidden ${hasIssues ? 'w-24' : ''}`}>
+      <span className="flex w-24 shrink-0 justify-end max-md:hidden">
         <DiffStat {...pullRequest} />
       </span>
-      <span className={`flex shrink-0 items-center justify-end gap-1.5 max-md:hidden ${hasIssues ? 'w-24' : ''}`}>
+      <span className="flex w-24 shrink-0 items-center justify-end gap-1.5 max-md:hidden">
         {reviewers.slice(0, MAX_REVIEWERS).map((reviewer) => (
           <span key={reviewer.login} title={`${reviewer.name}: ${OPINION_LABEL[reviewer.state]}`} className="relative">
             <CodeAvatar user={reviewer} />

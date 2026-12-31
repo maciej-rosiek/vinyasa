@@ -18,6 +18,7 @@ import { Dot, ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
 import type { PickerKind } from '../pickers/picker-state.ts';
 import { useQuery, useRecord, useStore } from '../replica/index.ts';
+import { LinkedPullRequests } from '../reviews/linked-pull-requests.tsx';
 import { Avatar } from '../ui/avatar.tsx';
 import { PriorityIcon, StatusIcon } from '../ui/icons.tsx';
 import { ResizablePanel, panelSize } from '../ui/resizable-panel.tsx';
@@ -48,6 +49,7 @@ export function TaskProperties({ task }: { task: Task }) {
       className="relative w-full shrink-0 border-line max-md:order-first max-md:border-b md:w-(--panel-width) md:max-w-[60%] md:border-l"
     >
       <aside aria-label="Properties" className="flex flex-col gap-5 px-4 py-6 md:h-full md:overflow-y-auto">
+        <LinkedPullRequests key={task.id} taskId={task.id} />
         <Group title="Properties">
           {keyProperties.map(({ id, name, options }) => {
             const chosen = options.find((option) => option.id === task.properties[id]);

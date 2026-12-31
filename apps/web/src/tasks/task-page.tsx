@@ -11,7 +11,6 @@ import { ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
 import { useQuery, useRecord, useReplica } from '../replica/index.ts';
 import { RichTextEditor, RichTextView } from '../rich-text/index.tsx';
-import { LinkedPullRequests } from '../reviews/linked-pull-requests.tsx';
 import { BackLink } from '../shell/back-link.tsx';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
@@ -138,7 +137,6 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
               </Button>
             </div>
             <SubIssues parentId={task.id} />
-            <LinkedPullRequests taskId={task.id} />
             <Attachments taskId={task.id} onFiles={upload} />
             <ActivityFeed task={task} />
           </article>

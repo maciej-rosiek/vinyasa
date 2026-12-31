@@ -111,7 +111,7 @@ The inbox tells you what happened on your issues. Open a notification to see the
 
 ## Pull requests
 
-When your organization has set up a code host such as [GitHub](code-hosts/github.md), pull requests that link to an issue appear on it: as a small label in lists, tables and boards, and as a section on the issue. Open **Reviews** once and connect your own account. You see only the repositories that this account can read.
+When your organization has set up a code host such as [GitHub](code-hosts/github.md), pull requests that link to an issue appear on it: as a small label in lists, tables and boards, and at the top of the panel at the right of the issue, together with those of its sub-issues. Open **Reviews** once and connect your own account. You see only the repositories that this account can read.
 
 **Reviews** has two pages. **For you** shows what waits for your review, and your own open pull requests. **All open** shows the rest, by repository.
 
