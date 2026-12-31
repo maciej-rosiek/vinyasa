@@ -3,13 +3,13 @@ import { afterEach, beforeEach, expect, test } from 'vite-plus/test';
 import { Browser } from './testing/browser.ts';
 import { startFakeGitHub, startFakeOpenIdIssuer, startFakeResend } from './testing/fake-identity-servers.ts';
 import type { FakeServer } from './testing/fake-identity-servers.ts';
+import { freePort } from './testing/free-port.ts';
 import { startHarness } from './testing/harness.ts';
 import type { Harness } from './testing/harness.ts';
 import { smallWorld } from './testing/small-world.ts';
 
 const GRACE = { subject: '77', email: 'grace@example.com', emailVerified: true, name: 'Grace Hopper' };
 
-let port = 48_917;
 let origin = '';
 let harness: Harness | undefined;
 let servers: FakeServer[] = [];
@@ -27,9 +27,9 @@ afterEach(async () => {
 });
 
 async function start(environment: Record<string, string>): Promise<void> {
-  port += 1;
+  const port = await freePort();
   origin = `http://127.0.0.1:${port}`;
-  harness = await startHarness(smallWorld().world, { PORT: String(port), ORIGIN: origin, ...environment });
+  harness = await startHarness(smallWorld().world, { PORT: port, ORIGIN: origin, ...environment });
 }
 
 async function session(from: Browser = browser): Promise<SessionAnswer> {

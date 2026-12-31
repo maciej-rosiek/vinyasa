@@ -1,5 +1,6 @@
 import { plainDocument, projectSource, textOf } from '@vinyasa/core';
 import { afterEach, describe, expect, test } from 'vite-plus/test';
+import { freePort } from './testing/free-port.ts';
 import { startHarness } from './testing/harness.ts';
 import type { Harness } from './testing/harness.ts';
 import { smallWorld } from './testing/small-world.ts';
@@ -263,7 +264,7 @@ describe('inbox', () => {
       assignedMs: 600_000,
       projectListMs: 600_000,
     };
-    const port = '48890';
+    const port = await freePort();
     harness = await startHarness(world, { PORT: port, ORIGIN: `http://127.0.0.1:${port}`, WEBHOOKS: '1' }, slow);
     const client = await harness.signIn(ada.token);
     await client.join([roadmap.gid]);

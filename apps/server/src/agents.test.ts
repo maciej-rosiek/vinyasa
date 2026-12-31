@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { Browser } from './testing/browser.ts';
 import { startFakeOpenIdIssuer, startFakeResend } from './testing/fake-identity-servers.ts';
 import type { FakeOpenIdIssuer } from './testing/fake-identity-servers.ts';
+import { freePort } from './testing/free-port.ts';
 import { startHarness } from './testing/harness.ts';
 import type { Harness } from './testing/harness.ts';
 import { smallWorld } from './testing/small-world.ts';
@@ -16,7 +17,6 @@ const issue = z.looseObject({ id: z.string(), title: z.string() });
 const created = z.object({ created: z.array(issue), problems: z.array(z.unknown()).optional() });
 const read = issue.extend({ subIssues: z.array(issue).default([]), description: z.string().default('') });
 
-let port = 47_917;
 let origin = '';
 let harness: Harness | undefined;
 let issuer: FakeOpenIdIssuer | undefined;
@@ -39,11 +39,11 @@ afterEach(async () => {
 });
 
 async function start(environment: Record<string, string> = {}): Promise<void> {
-  port += 1;
+  const port = await freePort();
   origin = `http://127.0.0.1:${port}`;
   issuer = await startFakeOpenIdIssuer('vinyasa', ADA);
   harness = await startHarness(small.world, {
-    PORT: String(port),
+    PORT: port,
     ORIGIN: origin,
     OPENID_OKTA_ISSUER: issuer.url,
     OPENID_OKTA_ID: 'vinyasa',
