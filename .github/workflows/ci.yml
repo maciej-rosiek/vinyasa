@@ -55,8 +55,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Start MongoDB as a replica set
         run: |
-          docker run -d --name mongo -p 27017:27017 --ulimit nofile=64000:64000 --tmpfs /data/db mongo:8.3.13 --replSet rs0 --bind_ip_all
-          timeout 60 sh -c 'until docker exec mongo mongosh --quiet --eval "rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })"; do sleep 1; done'
+          docker run -d --name mongo -p 27017:27017 --ulimit nofile=64000:64000 mongo:8.3.13 --replSet rs0 --bind_ip_all
+          timeout 30 sh -c 'until docker exec mongo mongosh --quiet --eval "rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })"; do sleep 1; done' || { docker logs mongo; exit 1; }
       - run: bun run test apps/server
         env:
           TEST_DATABASE: mongodb://127.0.0.1:27017/?directConnection=true
