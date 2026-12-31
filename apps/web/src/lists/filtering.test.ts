@@ -10,6 +10,7 @@ import {
   parseDisplay,
   period,
   rangeOf,
+  groupTasks,
   toDay,
   visibleTasks,
   withOtherJoiner,
@@ -17,6 +18,7 @@ import {
 } from '@vinyasa/lists';
 import type { Condition, Display, Filter, FilterField } from '@vinyasa/lists';
 import { describe, expect, test } from 'vite-plus/test';
+import { Store } from '../replica/store.ts';
 import { typedValueOptions } from './typed-values.ts';
 
 const CONTEXT = { projectId: null, userId: 'ada', properties: new Map(), keyFields: [], statusLabel: 'Status' };
@@ -107,6 +109,25 @@ describe('the filter of a list', () => {
       filters: { match: 'all', rules: [{ field: 'due', operator: 'isNot', values: [nextDays(7)] }] },
     });
   });
+});
+
+test('the order of the issues is also the order of the groups of people, with nobody at the end', () => {
+  // given
+  const store = new Store({ userId: 'ada', userName: 'ada' });
+  store.receive(['ada', 'grace', 'tom'].map((id) => ({ kind: 'user', id, revision: 1, data: { id, name: id, email: null, photo: null } })));
+  const updated = (title: string, assigneeId: string | null, day: number) =>
+    task(title, { assigneeId, updatedAt: `2026-01-0${day}T10:00:00.000Z` });
+  const tasks = [updated('old', 'ada', 1), updated('new', 'tom', 5), updated('newest', null, 9), updated('newer', 'grace', 6)];
+  const display: Display = { ...PROJECT_DISPLAY, groupBy: 'assignee', orderBy: 'updated', emptyGroups: false };
+  const labelsOf = (changes: Partial<Display>) => groupTasks(tasks, { ...display, ...changes }, CONTEXT, store).map(({ label }) => label);
+
+  // when
+  const newestFirst = labelsOf({});
+
+  // then
+  expect(newestFirst).toEqual(['grace', 'tom', 'ada', 'No assignee']);
+  expect(labelsOf({ isReversed: true })).toEqual(['ada', 'tom', 'grace', 'No assignee']);
+  expect(labelsOf({ layout: 'board' })).toEqual(['ada', 'grace', 'tom', 'No assignee']);
 });
 
 function nearestDay(month: number, day: number): string {

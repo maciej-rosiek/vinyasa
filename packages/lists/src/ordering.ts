@@ -25,6 +25,13 @@ export function comparisonOf(display: Display, context: ListContext, records: Re
   return (left, right) => first(left, right) || second(left, right) || compareAge(left, right);
 }
 
+export function groupComparisonOf(display: Display, context: ListContext, records: Records): Comparison {
+  const { orderBy, isReversed, thenBy, isThenReversed } = display;
+  const first = comparisonBy(orderBy, isReversed, context, records);
+  const second = thenBy === null ? () => 0 : comparisonBy(thenBy, isThenReversed, context, records);
+  return (left, right) => first(left, right) || second(left, right);
+}
+
 function comparisonBy(orderBy: Ordering, isReversed: boolean, context: ListContext, records: Records): Comparison {
   const keys = new Map<string, SortKey>();
   const read = sortKeyOf(orderBy, context, records);

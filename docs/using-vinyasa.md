@@ -45,6 +45,10 @@ Press `F` and type what you look for: `urgent`, `me`, the name of a label, or a 
 - "Me" means the person who looks at the list, so a shared view fits everyone.
 - A filter by a completed status shows all completed issues, even when the display options hide them.
 
+### Order
+
+The **Ordering** of a list or table sorts the issues in each group, and also the groups of people, projects and labels: with "Last updated", the person whose issue changed last comes first. With "Title", these groups go by their names. Groups with an order of their own, such as sections, priorities and due dates, keep it, unless you order by the same field. The group without a value is always last, and the columns of a board stay where they are.
+
 ### Tables
 
 In the table layout, the `+` at the end of the header adds and removes columns. Click the name of a column to sort or group by it, or to hide it. Drag the name to move the column, and drag its edge to change the width. A double click on the edge brings the usual width back. Click a cell to change its value: when the issue is selected, all selected issues change.
@@ -71,7 +75,7 @@ Select issues with `X`, `Shift J`, `Shift K` or `Ctrl A`. Every shortcut for an 
 
 The panel at the right shows the fields that have a value. **Show empty fields** below them brings up the others.
 
-The arrows button at the top of an issue lets the text use the full width. A block of code has buttons to copy it and to wrap its long lines. A click on an image shows it in full size: the arrow keys go to the next one, a click zooms in, and `Esc` closes it. Drag the edge of a side panel to resize it, and double-click the edge to reset it. Vinyasa remembers all of this in your browser.
+The width button at the top of an issue switches between narrow, wide and full width. A block of code has buttons to copy it and to wrap its long lines. A click on an image shows it in full size: the arrow keys go to the next one, a click zooms in, and `Esc` closes it. Drag the edge of a side panel to resize it, and double-click the edge to reset it. Vinyasa remembers all of this in your browser.
 
 ### Tables in a description
 

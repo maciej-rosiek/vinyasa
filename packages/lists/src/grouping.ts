@@ -3,7 +3,7 @@ import type { Priority, Property, PropertyOption, Status, StatusKind, Task } fro
 import { inDays } from './dates.ts';
 import type { Display, Grouping } from './display.ts';
 import { PRIORITY_LABEL, STATUS_KIND_LABEL, byName } from './labels.ts';
-import { comparisonOf } from './ordering.ts';
+import { comparisonOf, groupComparisonOf } from './ordering.ts';
 import { optionIdsOf } from './properties.ts';
 import type { ListContext } from './properties.ts';
 import type { Records } from './records.ts';
@@ -30,6 +30,7 @@ export interface TaskGroup {
 
 type Level = Pick<Display, 'layout'> & { groupBy: Grouping };
 
+const GROUPINGS_WITHOUT_ORDER: readonly Grouping[] = ['assignee', 'project', 'label'];
 const PRIORITIES: Priority[] = [1, 2, 3, 4, 0];
 const DUE_LABELS = {
   overdue: 'Overdue',
@@ -42,7 +43,9 @@ const DUE_LABELS = {
 
 export function groupTasks(tasks: Task[], display: Display, context: ListContext, records: Records): TaskGroup[] {
   const { layout, subGroupBy } = display;
-  const groups = splitInto(tasks.toSorted(comparisonOf(display, context, records)), display, context, records).filter(
+  const split = (own: Task[], groupBy: Grouping) =>
+    inOrderOf(display, groupBy, splitInto(own, { layout, groupBy }, context, records), groupComparisonOf(display, context, records));
+  const groups = split(tasks.toSorted(comparisonOf(display, context, records)), display.groupBy).filter(
     (group) => group.tasks.length > 0 || display.emptyGroups || showsEveryColumn(display),
   );
   if (!hasSubgroups(display)) {
@@ -50,10 +53,34 @@ export function groupTasks(tasks: Task[], display: Display, context: ListContext
   }
   return groups.map((group) => ({
     ...group,
-    subgroups: splitInto(group.tasks, { layout, groupBy: subGroupBy }, context, records)
+    subgroups: split(group.tasks, subGroupBy)
       .filter((subgroup) => subgroup.tasks.length > 0)
       .map((subgroup) => ({ ...subgroup, id: `${group.id}/${subgroup.id}` })),
   }));
+}
+
+function inOrderOf(
+  { layout, orderBy, isReversed }: Display,
+  groupBy: Grouping,
+  groups: TaskGroup[],
+  compare: (left: Task, right: Task) => number,
+): TaskGroup[] {
+  const isOrdered = GROUPINGS_WITHOUT_ORDER.includes(groupBy) || orderBy === groupBy;
+  if (layout === 'board' || orderBy === 'manual' || !isOrdered) {
+    return groups;
+  }
+  const isLast = ({ id }: TaskGroup) => id === 'none';
+  return groups.toSorted((left, right) => {
+    const [first] = left.tasks;
+    const [second] = right.tasks;
+    if (!first || !second) {
+      return Number(!first) - Number(!second);
+    }
+    if (isLast(left) || isLast(right)) {
+      return Number(isLast(left)) - Number(isLast(right));
+    }
+    return orderBy === 'title' ? left.label.localeCompare(right.label) * (isReversed ? -1 : 1) : compare(first, second);
+  });
 }
 
 export function showsEveryColumn({ layout, groupBy }: Display): boolean {
