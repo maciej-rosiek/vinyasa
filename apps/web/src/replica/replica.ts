@@ -4,7 +4,18 @@ import { ReplicaDatabase } from './database.ts';
 import { Store } from './store.ts';
 import type { PendingCommand } from './store.ts';
 
-const EAGER_KINDS: RecordKind[] = ['user', 'team', 'label', 'project', 'view', 'favorite', 'notification', 'task'];
+const EAGER_KINDS: RecordKind[] = [
+  'user',
+  'team',
+  'label',
+  'project',
+  'view',
+  'favorite',
+  'notification',
+  'task',
+  'pullRequest',
+  'reviewRequests',
+];
 const LAZY_KINDS: ReadonlySet<RecordKind> = new Set(['description', 'thread']);
 const RECONNECT_MIN_MS = 500;
 const RECONNECT_MAX_MS = 15_000;
@@ -14,6 +25,7 @@ export type ConnectionState = 'connecting' | 'online' | 'offline';
 
 export interface ReplicaEvents {
   refused(command: Command, message: string): void;
+  sessionChanged(): void;
   signedOut(): void;
 }
 
@@ -186,6 +198,8 @@ export class Replica {
       const message: LiveMessage = JSON.parse(data);
       if (message.type === 'signedOut') {
         this.#events.signedOut();
+      } else if (message.type === 'sessionChanged') {
+        this.#events.sessionChanged();
       } else {
         void this.#pull();
       }

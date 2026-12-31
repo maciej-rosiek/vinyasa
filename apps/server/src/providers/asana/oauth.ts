@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Credentials, OAuthSupport } from '../port.ts';
+import type { OAuthCredentials, RefreshingOAuth } from '../port.ts';
 import { ProviderError } from '../port.ts';
 
 const EXPIRY_MARGIN_MS = 60_000;
@@ -12,13 +12,7 @@ export interface AsanaOAuthOptions {
   clientSecret: string;
 }
 
-type OAuthCredentials = Extract<Credentials, { kind: 'oauth' }>;
-
-export interface AsanaOAuth extends OAuthSupport {
-  refresh(credentials: OAuthCredentials): Promise<OAuthCredentials>;
-}
-
-export function asanaOAuth({ loginUrl, clientId, clientSecret }: AsanaOAuthOptions): AsanaOAuth {
+export function asanaOAuth({ loginUrl, clientId, clientSecret }: AsanaOAuthOptions): RefreshingOAuth {
   async function requestToken(parameters: Record<string, string>, previousRefreshToken: string): Promise<OAuthCredentials> {
     const response = await fetch(`${loginUrl}/-/oauth_token`, {
       method: 'POST',

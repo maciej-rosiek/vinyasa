@@ -33,6 +33,10 @@ Put a reverse proxy with HTTPS in front of port 4800. It must pass WebSockets, o
 
 Pass all paths to Vinyasa. [Coding agents](agents.md) use `/mcp`, `/oauth` and `/.well-known`, and a sign-in page in front of these paths would lock them out.
 
+## Pull requests
+
+Optional: [GitHub](code-hosts/github.md) shows pull requests on issues. An owner of your GitHub organization registers and installs an app. Everybody then connects their own account, so nobody sees a repository that they cannot read on GitHub.
+
 ## Coding agents
 
 People can connect agents that work under their name. This is on by default. Before you open it to everybody, decide:

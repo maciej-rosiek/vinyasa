@@ -24,7 +24,8 @@ Some things to try:
 2. Press `Ctrl K` and type a word from any issue.
 3. Press `X` on a few issues, then `A` to give them all to one person.
 4. Press `Ctrl Z` to take it back.
-5. Press `Ctrl Shift B` to see the list as a board, and drag a card.
+5. Open **Reviews**, connect the simulated GitHub, and review and merge a pull request.
+6. Press `Ctrl Shift B` to see the list as a board, and drag a card.
 
 ## Your own workspace
 

@@ -1,9 +1,24 @@
+import { PULL_REQUEST_STAGES } from '@vinyasa/core';
 import type { Property } from '@vinyasa/core';
-import { ANY, CLOSED, KIND_ORDER, ME, NONE, OPEN, OVERDUE, STATUS_KIND_LABEL, TODAY, lastDays, nextDays } from '@vinyasa/lists';
+import {
+  ANY,
+  CLOSED,
+  KIND_ORDER,
+  ME,
+  NONE,
+  OPEN,
+  OVERDUE,
+  STAGE_LABEL,
+  STATUS_KIND_LABEL,
+  TODAY,
+  lastDays,
+  nextDays,
+} from '@vinyasa/lists';
 import type { FilterField, ListContext } from '@vinyasa/lists';
 import { CircleCheck, CircleDashed, SlidersHorizontal, UserRound } from 'lucide-react';
 import { Dot, priorityOptions, statusOptions, useLabelOptions, useProjectOptions, useUserOptions } from '../pickers/options.tsx';
 import { useQuery } from '../replica/index.ts';
+import { StageIcon } from '../reviews/stage-icon.tsx';
 import { StatusIcon } from '../ui/icons.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
 import { labelOfDay } from './typed-values.ts';
@@ -58,6 +73,11 @@ export function useValueOptions(context: ListContext): (field: FilterField) => M
           ...['1', '2', '3', '5', '8'].map((points) => ({ id: points, label: points })),
           CUSTOM_OPTION,
           ...presence('Has an estimate', 'No estimate'),
+        ];
+      case 'pullRequest':
+        return [
+          ...PULL_REQUEST_STAGES.map((stage) => ({ id: stage, label: STAGE_LABEL[stage], icon: <StageIcon stage={stage} /> })),
+          ...presence('Has a pull request', 'No pull request'),
         ];
       case 'title':
         return [];

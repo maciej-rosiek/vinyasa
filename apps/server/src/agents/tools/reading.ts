@@ -22,7 +22,7 @@ import type { Condition, Display, TaskGroup, TaskSource } from '@vinyasa/lists';
 import { z } from 'zod';
 import { ProviderError } from '../../providers/port.ts';
 import { toMarkdown } from '../markdown.ts';
-import { filledFields, summaryOf, withoutEmpty } from './present.ts';
+import { filledFields, pullRequestOf, summaryOf, withoutEmpty } from './present.ts';
 import { answering } from './results.ts';
 import { ToolProblem, named } from './workbench.ts';
 import type { Workbench } from './workbench.ts';
@@ -89,7 +89,8 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
     'get_issue',
     {
       title: 'Read an issue',
-      description: 'Everything about one issue: description, fields, comments, sub-issues in their order, blockers and attachments.',
+      description:
+        'Everything about one issue: description, fields, comments, sub-issues in their order, blockers, attachments and the pull requests that the person can see.',
       inputSchema: z.object({ issue: issueReference }),
       annotations: READ_ONLY,
     },
@@ -119,6 +120,7 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
           description: description ? toMarkdown(description.body) : '',
           descriptionIsReadOnly: description?.editable === false ? true : undefined,
           subIssues: sortedChildren(records, task.id).map((child) => summaryOf(records, child)),
+          pullRequests: records.pullRequestsOf(task.id).map(pullRequestOf),
           blockedBy: related(thread?.blockedByIds),
           blocks: related(thread?.blockingIds),
           attachments: (thread?.attachments ?? []).map(({ name }) => name),
@@ -284,7 +286,7 @@ async function listIssues(bench: Workbench, input: ListInput) {
   const { records, member } = bench;
   const { source, display, view } = await chosenList(bench, input);
   const projectId = source.kind === 'project' ? source.projectId : null;
-  const context = listContextOf(records, projectId, member.userId);
+  const context = listContextOf(records, projectId, member.userId, true);
   const shown = input.includeClosed || input.status !== undefined ? { ...display, closed: 'all' as const } : display;
   const conditions = conditionsOf(bench, input, projectId);
   const listed = visibleTasks(tasksFrom(records, source, member.userId), shown, context);

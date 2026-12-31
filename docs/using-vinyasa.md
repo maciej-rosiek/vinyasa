@@ -109,6 +109,21 @@ Some projects have two things that look like a status: the sections that their i
 
 The inbox tells you what happened on your issues. Open a notification to see the issue next to it.
 
+## Pull requests
+
+When your organization has set up a code host such as [GitHub](code-hosts/github.md), pull requests that link to an issue appear on it: as a small label in lists, tables and boards, and as a section on the issue. Open **Reviews** once and connect your own account. You see only the repositories that this account can read.
+
+**Reviews** has two pages. **For you** shows what waits for your review, and your own open pull requests. **All open** shows the rest, by repository.
+
+A pull request has two pages too:
+
+- **Overview** has the description, the discussion and the commits. At the right are the reviewers, the checks, the labels, the assignees and the branches. With the rights for it, you change them there, and also the title and the description. Your own comments have buttons to edit and delete them.
+- **Changes** has the files, in one column or side by side. Point at a line and press the `+` to comment on it. **Comment now** sends it alone. **Add to review** keeps it as a draft in your browser until you send the review.
+
+**Review** sends your drafts with a comment, an approval or a request for changes. The merge button offers the methods that the repository allows. When merging is not possible, it says why: conflicts, an outdated branch, or rules that are not met. The `...` menu turns a pull request into a draft, closes it and opens it again.
+
+The filter and the display options have **Pull request**, for example to find all issues whose pull request is in review.
+
 ## Coding agents
 
 An agent such as Claude Code can find, create, change and reorder issues for you. Click the name of the workspace and open **Connected agents** to connect one, to see what agents changed, and to disconnect them. [More about it](agents.md)
@@ -127,6 +142,7 @@ You can keep reading and changing issues. Your changes wait on your computer and
 | `C` | New issue |
 | `G` then `I` | Inbox |
 | `G` then `M` | My issues |
+| `G` then `R` | Reviews |
 | `G` then `P` | Projects |
 | `G` then `A` | All issues |
 | `[` | Show or hide the sidebar |
@@ -163,3 +179,10 @@ You can keep reading and changing issues. Your changes wait on your computer and
 | `Shift E` | Estimate |
 | `O` | Open in the task tracker |
 | `Delete` | Delete |
+
+| On a pull request | |
+| --- | --- |
+| `1`, `2` | Overview, changes |
+| `J`, `K` | Next and previous file |
+| `V` | Mark the file as viewed |
+| `Esc` | Go back |

@@ -6,7 +6,20 @@ import { keyOf, parseRecord, readGrants, readStored } from './records.ts';
 import type { RecordKey } from './records.ts';
 import { projectScope } from './scopes.ts';
 
-const PULL_ORDER: RecordKind[] = ['user', 'team', 'label', 'project', 'view', 'favorite', 'notification', 'task', 'description', 'thread'];
+const PULL_ORDER: RecordKind[] = [
+  'user',
+  'team',
+  'label',
+  'project',
+  'view',
+  'favorite',
+  'notification',
+  'task',
+  'description',
+  'thread',
+  'pullRequest',
+  'reviewRequests',
+];
 
 export class Replica {
   readonly id: string;
@@ -44,6 +57,16 @@ export class Replica {
   async read<Kind extends RecordKind>(kind: Kind, id: string): Promise<RecordTypes[Kind] | null> {
     const data = (await readStored(this.#database, this.id, [{ kind, id }])).get(keyOf({ kind, id }))?.data;
     return data ? parseRecord<Kind>(data) : null;
+  }
+
+  async readIn<Kind extends RecordKind>(kind: Kind, scopes: readonly string[]): Promise<RecordTypes[Kind][]> {
+    const entries = await this.#database.find(tables.entries, { replica: this.id, kind, active: 1, scope: { in: scopes } });
+    const stored = await readStored(
+      this.#database,
+      this.id,
+      entries.map(({ id }) => ({ kind, id })),
+    );
+    return [...stored.values()].flatMap(({ data }) => (data === null ? [] : [parseRecord<Kind>(data)]));
   }
 
   async isShared(kind: RecordKind, id: string): Promise<boolean> {

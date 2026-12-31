@@ -43,6 +43,10 @@ export default defineConfig({
         items: [{ text: 'Asana', link: '/providers/asana' }],
       },
       {
+        text: 'Pull requests',
+        items: [{ text: 'GitHub', link: '/code-hosts/github' }],
+      },
+      {
         text: 'Change it',
         items: [
           { text: 'What we are building', link: '/product' },

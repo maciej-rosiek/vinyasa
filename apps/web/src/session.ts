@@ -40,6 +40,7 @@ export function useSession(): { view: SessionView; replica: Replica | null; relo
     }
     const next = new Replica(session, {
       refused: (command, message) => showToast({ title: REFUSED_TITLE[command.type] ?? 'The change was not saved', detail: message }),
+      sessionChanged: () => void reload(),
       signedOut: () => {
         remember(null);
         void reload();

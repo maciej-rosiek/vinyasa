@@ -1,6 +1,19 @@
 import type { SearchResult } from '@vinyasa/core';
 import { byName, findTasks, matches } from '@vinyasa/lists';
-import { CircleUserRound, Folder, Inbox, Keyboard, Layers, ListTodo, Moon, PanelLeft, SquarePen, Sun, Undo2 } from 'lucide-react';
+import {
+  CircleUserRound,
+  Folder,
+  GitPullRequest,
+  Inbox,
+  Keyboard,
+  Layers,
+  ListTodo,
+  Moon,
+  PanelLeft,
+  SquarePen,
+  Sun,
+  Undo2,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useLocation } from 'wouter';
@@ -124,6 +137,7 @@ function CommandMenu() {
 function useCommands(): Entry[] {
   const [, navigate] = useLocation();
   const actions = useActions();
+  const { session } = useReplica();
   return useMemo(() => {
     const targets = targetIds();
     const section = 'Commands';
@@ -150,6 +164,7 @@ function useCommands(): Entry[] {
       { id: 'create', section, label: 'Create new issue', icon: <SquarePen size={SIZE} />, hint: 'C', run: () => openComposer() },
       go('/inbox', 'Go to inbox', <Inbox size={SIZE} />, 'G I'),
       go('/my-issues', 'Go to my issues', <CircleUserRound size={SIZE} />, 'G M'),
+      ...(session.codeHost ? [go('/reviews', 'Go to reviews', <GitPullRequest size={SIZE} />, 'G R')] : []),
       go('/projects', 'Go to projects', <Folder size={SIZE} />, 'G P'),
       go('/all', 'Go to all issues', <ListTodo size={SIZE} />, 'G A'),
       { id: 'undo', section, label: 'Undo the last change', icon: <Undo2 size={SIZE} />, hint: 'Ctrl Z', run: () => actions.undo() },
@@ -165,7 +180,7 @@ function useCommands(): Entry[] {
       },
       { id: 'help', section, label: 'Keyboard shortcuts', icon: <Keyboard size={SIZE} />, hint: '?', run: () => helpIsOpen.set(true) },
     ];
-  }, [navigate, actions]);
+  }, [navigate, actions, session]);
 }
 
 function useFoundViews(query: string): Entry[] {

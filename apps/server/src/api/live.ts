@@ -61,6 +61,7 @@ function connect(engine: SyncEngine, member: Member, socket: WebSocket): void {
         send({ type: 'changed' });
       }, COALESCE_MS);
     },
+    sessionChanged: () => send({ type: 'sessionChanged' }),
     signedOut: () => {
       send({ type: 'signedOut' });
       socket.close();

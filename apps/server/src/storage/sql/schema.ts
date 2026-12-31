@@ -9,6 +9,15 @@ export function schema({ tableOptions }: { tableOptions: string }): string {
     PRIMARY KEY (provider, user_id)
   )${tableOptions};
 
+  CREATE TABLE IF NOT EXISTS code_accounts (
+    host TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    profile TEXT NOT NULL,
+    credentials TEXT NOT NULL,
+    PRIMARY KEY (host, provider, user_id)
+  )${tableOptions};
+
   CREATE TABLE IF NOT EXISTS people (
     id TEXT PRIMARY KEY,
     email TEXT NOT NULL,
@@ -152,6 +161,13 @@ export function schema({ tableOptions }: { tableOptions: string }): string {
     webhook_key TEXT,
     webhook_secret TEXT,
     PRIMARY KEY (replica, project_id)
+  )${tableOptions};
+
+  CREATE TABLE IF NOT EXISTS repository_syncs (
+    replica TEXT NOT NULL,
+    repository_id TEXT NOT NULL,
+    cursor TEXT NOT NULL,
+    PRIMARY KEY (replica, repository_id)
   )${tableOptions};
 
   CREATE TABLE IF NOT EXISTS project_settings (

@@ -21,7 +21,7 @@ An app with a published description shows the host that it belongs to. Another a
 | Tool | What it does |
 | --- | --- |
 | `search_issues` | Finds issues by words in the title or by key, also old completed ones |
-| `get_issue` | Description, fields, comments, sub-issues in their order, blockers |
+| `get_issue` | Description, fields, comments, sub-issues in their order, blockers, pull requests |
 | `list_issues` | The issues of a project, of a saved view or of you, with the filter, the groups and the order that you see |
 | `list_views`, `list_projects`, `get_project` | The views, the projects, and the statuses and fields of one project. `statusesAreCalled` says that its statuses are sections and that its status field is separate |
 | `find_people`, `find_labels` | People and labels by name |

@@ -8,6 +8,7 @@ export const FILTER_FIELDS = [
   'label',
   'project',
   'due',
+  'pullRequest',
   'title',
   'estimate',
   'creator',

@@ -12,6 +12,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['C', 'New issue'],
       ['G then I', 'Go to the inbox'],
       ['G then M', 'Go to my issues'],
+      ['G then R', 'Go to reviews'],
       ['G then P', 'Go to projects'],
       ['G then A', 'Go to all issues'],
       ['[', 'Show or hide the sidebar'],
@@ -39,6 +40,15 @@ const SHORTCUTS: [string, [string, string][]][] = [
     ],
   ],
   [
+    'Pull requests',
+    [
+      ['1 / 2', 'Overview or changes'],
+      ['J / K', 'Next and previous file'],
+      ['V', 'Mark the file as viewed'],
+      ['Esc', 'Go back'],
+    ],
+  ],
+  [
     'Issues',
     [
       ['S', 'Status, or the section of a project with a status field'],
@@ -62,8 +72,8 @@ export function HelpHost() {
     return null;
   }
   return (
-    <Dialog label="Keyboard shortcuts" onClose={() => helpIsOpen.set(false)} hasCloseButton className="w-[52rem]">
-      <div className="grid gap-8 overflow-y-auto p-6 md:grid-cols-3">
+    <Dialog label="Keyboard shortcuts" onClose={() => helpIsOpen.set(false)} hasCloseButton className="w-[68rem]">
+      <div className="grid gap-8 overflow-y-auto p-6 md:grid-cols-3 lg:grid-cols-4">
         {SHORTCUTS.map(([title, entries]) => (
           <section key={title}>
             <h2 className="mb-3 font-semibold">{title}</h2>

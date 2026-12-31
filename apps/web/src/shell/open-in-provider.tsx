@@ -2,10 +2,10 @@ import { ExternalLink } from 'lucide-react';
 import { useReplica } from '../replica/index.ts';
 import { IconLink } from '../ui/button.tsx';
 
-export function OpenInProvider({ url }: { url: string | undefined }) {
+export function OpenInProvider({ url, owner }: { url: string | undefined; owner?: string | undefined }) {
   const { session } = useReplica();
   return url ? (
-    <IconLink label={`Open in ${session.provider.name}`} href={url}>
+    <IconLink label={`Open in ${owner ?? session.provider.name}`} href={url}>
       <ExternalLink size={15} />
     </IconLink>
   ) : null;

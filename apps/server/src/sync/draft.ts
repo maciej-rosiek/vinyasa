@@ -3,6 +3,7 @@ import { tables } from '../storage/index.ts';
 import type { Queries } from '../storage/index.ts';
 import { keyOf, parseRecord, readGrants, readStored } from './records.ts';
 import type { RecordKey, StoredRecord } from './records.ts';
+import { userScope } from './scopes.ts';
 
 interface EntryChange extends RecordKey {
   scope: string;
@@ -158,5 +159,6 @@ export class Draft {
   #setGrant(change: GrantChange): void {
     this.#changedGrants.set(`${change.userId}/${change.scope}`, change);
     this.touchedScopes.add(change.scope);
+    this.touchedScopes.add(userScope(change.userId));
   }
 }

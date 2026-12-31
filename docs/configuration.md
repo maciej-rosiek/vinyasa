@@ -35,6 +35,10 @@ To add a database to the code, write one file in `apps/server/src/storage/databa
 
 Each provider has its own settings: [Asana](providers/asana.md#settings).
 
+## Pull requests
+
+Optional: `GITHUB_APP_ID`, `GITHUB_APP_SECRET` and `GITHUB_APP_WEBHOOK_SECRET` show pull requests on issues, see [GitHub](code-hosts/github.md).
+
 ## Who may sign in
 
 `SIGNUP_ALLOW` is a list of addresses and domains, for example `@example.com,ada@partner.example`. The default `*` lets everybody in who can sign in. A person still sees only what their own account in the task tracker may see.
@@ -72,7 +76,7 @@ With `RECHECK`, Vinyasa signs a person out and stops their [agents](agents.md) w
 | `GOOGLE_ID`, `GOOGLE_SECRET` | `ORIGIN/api/sign-in/with/google/callback` |
 | `GITHUB_ID`, `GITHUB_SECRET` | `ORIGIN/api/sign-in/with/github/callback` |
 
-`GITHUB_URL` is the address of a GitHub Enterprise server.
+`GITHUB_URL` is the address of a GitHub Enterprise server, for the sign-in and for [pull requests](code-hosts/github.md).
 
 ### A link by mail
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { commandSchema } from './commands.ts';
 import type { RecordKind, RecordTypes, Workspace } from './model.ts';
+import type { CodeHostInfo } from './pull-requests.ts';
 
 export type RecordLine = { [Kind in RecordKind]: { kind: Kind; id: string; revision: number; data: RecordTypes[Kind] | null } }[RecordKind];
 
@@ -10,7 +11,7 @@ export interface CursorLine {
 
 export type PullLine = RecordLine | CursorLine;
 
-export const pullRequestSchema = z.object({ cursor: z.number().int().min(0) });
+export const pullSchema = z.object({ cursor: z.number().int().min(0) });
 
 export const subIssuesRequestSchema = z.object({ taskIds: z.array(z.string().min(1).max(100)).min(1).max(50) });
 
@@ -31,7 +32,7 @@ export const focusSchema = z.object({ projectIds: z.array(z.string()).max(20) })
 
 export type Focus = z.infer<typeof focusSchema>;
 
-export type LiveMessage = { type: 'changed' } | { type: 'signedOut' };
+export type LiveMessage = { type: 'changed' } | { type: 'sessionChanged' } | { type: 'signedOut' };
 
 export type SignInMethodKind = 'google' | 'github' | 'openid' | 'provider';
 
@@ -67,6 +68,7 @@ export interface SessionInfo {
   workspace: Workspace;
   workspaces: Workspace[];
   hasAgents: boolean;
+  codeHost?: CodeHostInfo | null;
 }
 
 export type SessionAnswer =

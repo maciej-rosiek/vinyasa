@@ -1,4 +1,4 @@
-import type { Property, PropertyValue, Task } from '@vinyasa/core';
+import type { Property, PropertyValue, PullRequest, Task } from '@vinyasa/core';
 import { byName } from './labels.ts';
 import type { Records } from './records.ts';
 import { PROGRESS_LABEL, STATUS_LABEL } from './statuses.ts';
@@ -13,9 +13,10 @@ export interface ListContext {
   properties: ReadonlyMap<PropertyField, Property>;
   keyFields: readonly PropertyField[];
   statusLabel: string;
+  pullRequestsOf: ((taskId: string) => readonly PullRequest[]) | null;
 }
 
-export function listContextOf(records: Records, projectId: string | null, userId: string): ListContext {
+export function listContextOf(records: Records, projectId: string | null, userId: string, hasPullRequests: boolean): ListContext {
   const project = projectId === null ? undefined : records.get('project', projectId);
   const projects = projectId === null ? records.all('project') : project ? [project] : [];
   const keyIds = new Set(projects.flatMap(({ keyPropertyIds = [] }) => keyPropertyIds));
@@ -28,6 +29,7 @@ export function listContextOf(records: Records, projectId: string | null, userId
     properties,
     keyFields,
     statusLabel: projectId === null ? sharedLabel : (project?.statusLabel ?? STATUS_LABEL),
+    pullRequestsOf: hasPullRequests ? (taskId) => records.pullRequestsOf(taskId) : null,
   };
 }
 

@@ -1,5 +1,6 @@
-import type { Property, PropertyValue, Task } from '@vinyasa/core';
-import { PRIORITY_LABEL, fieldsOf, keyPropertiesOf, statusOf, valueOf } from '@vinyasa/lists';
+import { stageOf } from '@vinyasa/core';
+import type { Property, PropertyValue, PullRequest, Task } from '@vinyasa/core';
+import { PRIORITY_LABEL, STAGE_LABEL, fieldsOf, keyPropertiesOf, statusOf, valueOf } from '@vinyasa/lists';
 import type { Records } from '@vinyasa/lists';
 
 export function summaryOf(records: Records, task: Task, projectId?: string) {
@@ -20,6 +21,20 @@ export function summaryOf(records: Records, task: Task, projectId?: string) {
     projects: task.placements.map((placement) => records.get('project', placement.projectId)?.name ?? placement.projectId),
     parent: task.parentId ?? undefined,
     subIssues: task.childCount === 0 ? undefined : task.childCount,
+  });
+}
+
+export function pullRequestOf(pullRequest: PullRequest) {
+  const { repository, number, title, url, author, branch, checks, reviewers } = pullRequest;
+  return withoutEmpty({
+    reference: `${repository}#${number}`,
+    title,
+    status: STAGE_LABEL[stageOf(pullRequest)],
+    checks,
+    author: author.name,
+    branch,
+    waitingForReviewOf: reviewers.filter(({ state }) => state === 'requested').map(({ name }) => name),
+    url,
   });
 }
 

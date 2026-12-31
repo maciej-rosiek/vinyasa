@@ -24,6 +24,11 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-danger: var(--danger);
+  --color-added: var(--added);
+  --color-attention: var(--attention);
+  --color-merged: var(--merged);
+  --color-added-line: var(--added-line);
+  --color-removed-line: var(--removed-line);
   --shadow-popover: var(--popover-shadow);
 }
 
@@ -43,6 +48,16 @@
   --accent: #5b62d6;
   --accent-ink: #ffffff;
   --danger: #d13b3b;
+  --added: #23833f;
+  --attention: #b7651b;
+  --merged: #7c4dce;
+  --added-line: rgb(38 162 85 / 0.13);
+  --removed-line: rgb(214 60 60 / 0.11);
+  --code-keyword: #a43b76;
+  --code-string: #2f6f3e;
+  --code-number: #9a5b13;
+  --code-name: #3a4fb5;
+  --code-comment: #7b7c85;
   --popover-shadow: 0 0 0 1px rgb(20 20 40 / 0.06), 0 4px 10px rgb(20 20 40 / 0.06), 0 16px 40px rgb(20 20 40 / 0.12);
 }
 
@@ -62,6 +77,16 @@
   --accent: #6b72e4;
   --accent-ink: #ffffff;
   --danger: #ef6b6b;
+  --added: #4cb76d;
+  --attention: #e0964c;
+  --merged: #a98af0;
+  --added-line: rgb(60 180 100 / 0.15);
+  --removed-line: rgb(235 90 90 / 0.15);
+  --code-keyword: #e58fc0;
+  --code-string: #8fcf9d;
+  --code-number: #e5b27a;
+  --code-name: #9fb0ff;
+  --code-comment: #7d7e88;
   --popover-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 4px 10px rgb(0 0 0 / 0.3), 0 16px 48px rgb(0 0 0 / 0.55);
 }
 
@@ -285,4 +310,73 @@
 
 .compact .rich-text {
   font-size: 0.875rem;
+}
+
+.html-text ul:has(> .task-list-item),
+.html-text ul:has(> li > input[type='checkbox']) {
+  list-style: none;
+  padding-left: 0.2rem;
+}
+
+.html-text table {
+  table-layout: auto;
+  width: auto;
+}
+
+.html-text th {
+  border: 1px solid var(--line-strong);
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
+
+.html-text img {
+  cursor: auto;
+  display: inline;
+}
+
+.html-text summary {
+  cursor: default;
+}
+
+.commit .rich-text,
+.commit .rich-text > * {
+  display: inline;
+  font-size: inherit;
+}
+
+.hljs-keyword,
+.hljs-literal,
+.hljs-built_in,
+.hljs-selector-tag,
+.pl-k {
+  color: var(--code-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.pl-s {
+  color: var(--code-string);
+}
+
+.hljs-number,
+.hljs-attr,
+.hljs-attribute,
+.hljs-meta,
+.pl-c1 {
+  color: var(--code-number);
+}
+
+.hljs-title,
+.hljs-name,
+.hljs-type,
+.hljs-section,
+.pl-en {
+  color: var(--code-name);
+}
+
+.hljs-comment,
+.hljs-quote,
+.pl-c {
+  color: var(--code-comment);
 }

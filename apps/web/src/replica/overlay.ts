@@ -61,6 +61,8 @@ export const projections: { [Kind in RecordKind]: Projection<Kind> } = {
   user: (_command, _id, current) => current,
   team: (_command, _id, current) => current,
   label: (_command, _id, current) => current,
+  pullRequest: (_command, _id, current) => current,
+  reviewRequests: (_command, _id, current) => current,
   task: projectTask,
 
   description: (command, _id, current) => {

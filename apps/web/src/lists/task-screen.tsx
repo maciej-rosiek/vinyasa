@@ -2,6 +2,7 @@ import { ListFilter } from 'lucide-react';
 import type { Task } from '@vinyasa/core';
 import {
   NO_FILTER,
+  conditionsIn,
   groupTasks,
   listContextOf,
   isDefaultDisplay,
@@ -19,6 +20,7 @@ import { openComposer } from '../tasks/composer-state.ts';
 import { useActions } from '../tasks/actions.ts';
 import type { NewTask } from '../tasks/actions.ts';
 import { useArrangement } from '../tasks/use-arrangement.ts';
+import { useHasPullRequests } from '../reviews/code-account.ts';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
@@ -40,6 +42,9 @@ import type { TaskCollectionProps } from './task-list.tsx';
 import { useSubIssues } from './use-sub-issues.ts';
 
 const TASK_KINDS = ['task', 'project', 'user', 'label'] as const;
+
+const PROJECT_KINDS = ['project'] as const;
+const PULL_REQUEST_KINDS = ['project', 'pullRequest'] as const;
 
 const NO_GROUPS: TaskGroup[] = [];
 
@@ -63,7 +68,12 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
   const [isDisplaying, setDisplaying] = useState(false);
   const projectId = source.kind === 'project' ? source.projectId : null;
   const project = useRecord('project', projectId);
-  const context = useQuery(['project'], (store) => listContextOf(store, projectId, session.userId), [projectId, session.userId]);
+  const hasPullRequests = useHasPullRequests();
+  const context = useQuery(
+    conditionsIn(display.filters).some(({ field }) => field === 'pullRequest') ? PULL_REQUEST_KINDS : PROJECT_KINDS,
+    (store) => listContextOf(store, projectId, session.userId, hasPullRequests),
+    [projectId, session.userId, hasPullRequests],
+  );
   const [query, setQuery] = useListQuery();
   const wanted = useDeferredValue(query.trim());
   const { groups, listed, total, hiddenClosed, hasKeys, found } = useQuery(

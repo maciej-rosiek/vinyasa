@@ -1,5 +1,5 @@
 import { serveStatic } from '@hono/node-server/serve-static';
-import { commandRequestSchema, pullRequestSchema, subIssuesRequestSchema } from '@vinyasa/core';
+import { commandRequestSchema, pullSchema, subIssuesRequestSchema } from '@vinyasa/core';
 import { Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { getCookie } from 'hono/cookie';
@@ -11,9 +11,12 @@ import type { AgentOwner, Agents } from '../agents/index.ts';
 import { SignInRefused } from '../auth/index.ts';
 import type { Auth } from '../auth/index.ts';
 import type { Config } from '../config/index.ts';
+import { CodeHostError } from '../code-hosts/port.ts';
 import { ProviderError } from '../providers/port.ts';
 import type { ProviderFailure } from '../providers/port.ts';
-import type { Accounts, Member, SyncEngine } from '../sync/index.ts';
+import type { Accounts, CodeAccounts, Member, SyncEngine } from '../sync/index.ts';
+import { pullRequestRoutes } from './pull-requests.ts';
+import { cookieFor, redirectsWith } from './redirects.ts';
 import { isSameOrigin } from './origin.ts';
 import { SESSION_COOKIE, signInRoutes } from './sign-in.ts';
 
@@ -27,10 +30,13 @@ const FAILURE_STATUS: Record<ProviderFailure, 400 | 401 | 404 | 503> = {
   unavailable: 503,
 };
 
+const CODE_HOST_FAILURE_STATUS = { ...FAILURE_STATUS, unauthorized: 403 } as const;
+
 export interface AppOptions {
   config: Config;
   auth: Auth;
   accounts: Accounts;
+  codeAccounts: CodeAccounts | null;
   engine: SyncEngine;
   agents: Agents;
   webRoot: string;
@@ -60,7 +66,7 @@ export async function memberFor(
 }
 
 export function createApp(options: AppOptions): Hono {
-  const { config, engine, agents, webRoot } = options;
+  const { config, codeAccounts, engine, agents, webRoot } = options;
 
   const signedIn = createMiddleware<{ Variables: { member: Member } }>(async (context, next) => {
     const member = await memberFor(options, getCookie(context, SESSION_COOKIE));
@@ -74,7 +80,7 @@ export function createApp(options: AppOptions): Hono {
   const replicaRoutes = new Hono<{ Variables: { member: Member } }>()
     .use(signedIn)
     .post('/pull', async (context) => {
-      const { cursor } = pullRequestSchema.parse(await context.req.json());
+      const { cursor } = pullSchema.parse(await context.req.json());
       const { replica, userId } = context.get('member');
       const lines = await replica.pull(userId, cursor);
       context.header('content-type', 'text/x-ndjson; charset=utf-8');
@@ -113,7 +119,17 @@ export function createApp(options: AppOptions): Hono {
       return context.json(query === '' ? [] : await connection.search(workspaceId, query));
     });
 
+  if (codeAccounts && engine.pullRequests) {
+    const { host } = codeAccounts;
+    const redirects = redirectsWith(cookieFor(config.origin));
+    replicaRoutes.route('/', pullRequestRoutes({ origin: config.origin, host, redirects, engine, pullRequests: engine.pullRequests }));
+  }
+
   const api = new Hono()
+    .post('/code-host/webhook', async (context) => {
+      const isAccepted = engine.receiveCodeHostWebhook((name) => context.req.header(name), await context.req.text());
+      return context.body(null, isAccepted ? 204 : 401);
+    })
     .post('/hooks/:key', async (context) => {
       const body = await context.req.text();
       const answer = await engine.receiveWebhook(context.req.param('key'), (name) => context.req.header(name), body);
@@ -161,6 +177,9 @@ export function createApp(options: AppOptions): Hono {
   app.onError((error, context) => {
     if (error instanceof ProviderError) {
       return context.json({ message: error.message }, FAILURE_STATUS[error.failure]);
+    }
+    if (error instanceof CodeHostError) {
+      return context.json({ message: error.message }, CODE_HOST_FAILURE_STATUS[error.failure]);
     }
     if (error instanceof SignInRefused) {
       return context.json({ message: error.message }, 403);

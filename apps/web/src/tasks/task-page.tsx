@@ -1,7 +1,7 @@
 import type { Task } from '@vinyasa/core';
 import { fieldProjectIds } from '@vinyasa/lists';
 import { ChevronDown, ChevronUp, Ellipsis, Plus } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useFocus } from '../lists/use-focus.ts';
@@ -11,11 +11,13 @@ import { ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
 import { useQuery, useRecord, useReplica } from '../replica/index.ts';
 import { RichTextEditor, RichTextView } from '../rich-text/index.tsx';
+import { LinkedPullRequests } from '../reviews/linked-pull-requests.tsx';
 import { BackLink } from '../shell/back-link.tsx';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { useShortcuts } from '../ui/shortcuts.ts';
+import { TitleField } from '../ui/title-field.tsx';
 import { showToast } from '../ui/toasts.tsx';
 import { ActivityFeed } from './activity-feed.tsx';
 import { useActions } from './actions.ts';
@@ -136,6 +138,7 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
               </Button>
             </div>
             <SubIssues parentId={task.id} />
+            <LinkedPullRequests taskId={task.id} />
             <Attachments taskId={task.id} onFiles={upload} />
             <ActivityFeed task={task} />
           </article>
@@ -177,60 +180,9 @@ function Neighbors({ taskId }: { taskId: string }) {
   );
 }
 
-function fitHeight(field: HTMLTextAreaElement): void {
-  field.style.height = '0';
-  field.style.height = `${field.scrollHeight}px`;
-}
-
 function TaskTitle({ task }: { task: Task }) {
   const actions = useActions();
-  const [draft, setDraft] = useState<string | null>(null);
-  const field = useRef<HTMLTextAreaElement>(null);
-  const title = draft ?? task.title;
-  useLayoutEffect(() => {
-    if (field.current) {
-      fitHeight(field.current);
-    }
-  }, [title]);
-  useEffect(() => {
-    const observer = new ResizeObserver(() => {
-      if (field.current) {
-        fitHeight(field.current);
-      }
-    });
-    if (field.current) {
-      observer.observe(field.current);
-    }
-    return () => observer.disconnect();
-  }, []);
-  const save = () => {
-    const next = draft?.trim() ?? '';
-    if (next !== '' && next !== task.title) {
-      actions.update([task.id], { title: next });
-    }
-    setDraft(null);
-  };
-  return (
-    <textarea
-      ref={field}
-      rows={1}
-      aria-label="Title"
-      value={title}
-      onChange={(event) => setDraft(event.target.value.replaceAll('\n', ' '))}
-      onBlur={save}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          event.currentTarget.blur();
-        } else if (event.key === 'Escape') {
-          event.stopPropagation();
-          setDraft(null);
-          event.currentTarget.blur();
-        }
-      }}
-      className="block w-full resize-none overflow-hidden bg-transparent text-2xl leading-8 font-semibold tracking-tight"
-    />
-  );
+  return <TitleField title={task.title} onSave={(title) => actions.update([task.id], { title })} />;
 }
 
 function TaskDescription({ task, onFiles }: { task: Task; onFiles(files: File[]): void }) {

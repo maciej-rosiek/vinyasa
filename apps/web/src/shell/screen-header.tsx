@@ -7,7 +7,14 @@ import { OpenInProvider } from './open-in-provider.tsx';
 
 export const sidebarIsOpen = storedFlag('sidebar', matchMedia('(min-width: 900px)').matches);
 
-export function ScreenHeader({ title, url, children }: { title: ReactNode; url?: string | undefined; children?: ReactNode }) {
+export interface ScreenHeaderProps {
+  title: ReactNode;
+  url?: string | undefined;
+  urlOwner?: string | undefined;
+  children?: ReactNode;
+}
+
+export function ScreenHeader({ title, url, urlOwner, children }: ScreenHeaderProps) {
   const isOpen = useSharedValue(sidebarIsOpen);
   return (
     <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line pr-3 pl-4">
@@ -18,7 +25,7 @@ export function ScreenHeader({ title, url, children }: { title: ReactNode; url?:
       )}
       <h1 className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">{title}</h1>
       {children}
-      <OpenInProvider url={url} />
+      <OpenInProvider url={url} owner={urlOwner} />
     </header>
   );
 }

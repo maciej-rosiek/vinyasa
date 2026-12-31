@@ -1,4 +1,4 @@
-import { isClosed } from '@vinyasa/core';
+import { isClosed, stageOf } from '@vinyasa/core';
 import type { Task } from '@vinyasa/core';
 import { calendarPeriod, dayOf, inDays } from './dates.ts';
 import type { Display } from './display.ts';
@@ -52,6 +52,7 @@ export function fieldKind(field: FilterField, { properties }: Pick<ListContext, 
     case 'label':
     case 'project':
     case 'creator':
+    case 'pullRequest':
       return 'choice';
     default:
       switch (properties.get(field)?.type) {
@@ -70,7 +71,7 @@ export function fieldKind(field: FilterField, { properties }: Pick<ListContext, 
 
 export function hasManyValues(field: FilterField, { properties }: ListContext): boolean {
   const type = isPropertyField(field) ? properties.get(field)?.type : undefined;
-  return field === 'label' || field === 'project' || type === 'multiSelect' || type === 'people';
+  return field === 'label' || field === 'project' || field === 'pullRequest' || type === 'multiSelect' || type === 'people';
 }
 
 function wantsClosed(filter: Filter, context: ListContext): Test {
@@ -249,6 +250,11 @@ function choiceTest(field: FilterField, value: string, context: ListContext): Te
       return ({ priority }) => String(priority) === value;
     case 'label':
       return ({ labelIds }) => (isNone ? labelIds.length === 0 : labelIds.includes(value));
+    case 'pullRequest':
+      return ({ id }) => {
+        const pullRequests = context.pullRequestsOf?.(id) ?? [];
+        return isNone ? pullRequests.length === 0 : pullRequests.some((found) => value === ANY || stageOf(found) === value);
+      };
     case 'project':
       return ({ placements }) => (isNone ? placements.length === 0 : placements.some((placement) => placement.projectId === value));
     default:

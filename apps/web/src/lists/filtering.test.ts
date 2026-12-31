@@ -16,12 +16,19 @@ import {
   withOtherJoiner,
   withOtherJoinerInGroup,
 } from '@vinyasa/lists';
-import type { Condition, Display, Filter, FilterField } from '@vinyasa/lists';
+import type { Condition, Display, Filter, FilterField, ListContext } from '@vinyasa/lists';
 import { describe, expect, test } from 'vite-plus/test';
 import { Store } from '../replica/store.ts';
 import { typedValueOptions } from './typed-values.ts';
 
-const CONTEXT = { projectId: null, userId: 'ada', properties: new Map(), keyFields: [], statusLabel: 'Status' };
+const CONTEXT: ListContext = {
+  projectId: null,
+  userId: 'ada',
+  properties: new Map(),
+  keyFields: [],
+  statusLabel: 'Status',
+  pullRequestsOf: null,
+};
 
 const TASKS = [
   task('urgent', { priority: 1, assigneeId: 'ada', dueOn: inDays(3), estimate: 8 }),

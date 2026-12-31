@@ -20,6 +20,7 @@ const WIDTHS = {
   label: 200,
   project: 190,
   estimate: 90,
+  pullRequest: 130,
   creator: 160,
   created: 110,
   updated: 110,
@@ -41,8 +42,8 @@ export function columnsOf({ columns }: Display, { projectId, keyFields }: ListCo
   return [...fields, ...(projectId === null ? ['project' as const] : [])].map(columnOf);
 }
 
-export function availableFields({ properties }: ListContext): ColumnField[] {
-  return [...COLUMN_FIELDS, ...properties.keys()];
+export function availableFields({ properties, pullRequestsOf }: ListContext): ColumnField[] {
+  return [...COLUMN_FIELDS.filter((field) => field !== 'pullRequest' || pullRequestsOf !== null), ...properties.keys()];
 }
 
 export function toggledColumn(columns: Column[], field: ColumnField): Column[] {

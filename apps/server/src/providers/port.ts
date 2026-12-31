@@ -13,9 +13,14 @@ import type {
   Workspace,
 } from '@vinyasa/core';
 
-export type Credentials =
-  | { kind: 'token'; token: string }
-  | { kind: 'oauth'; accessToken: string; refreshToken: string; expiresAt: number };
+export interface OAuthCredentials {
+  kind: 'oauth';
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+}
+
+export type Credentials = { kind: 'token'; token: string } | OAuthCredentials;
 
 export interface Account {
   user: User;
@@ -107,6 +112,10 @@ export interface OAuthSupport {
   exchange(answer: { code: string; redirectUrl: string; codeVerifier: string }): Promise<Credentials>;
 }
 
+export interface RefreshingOAuth extends OAuthSupport {
+  refresh(credentials: OAuthCredentials): Promise<OAuthCredentials>;
+}
+
 export interface WebhookDelivery {
   header(name: string): string | undefined;
   body: string;
@@ -127,6 +136,7 @@ export interface Provider {
   oauth: OAuthSupport | null;
   connect(credentials: Credentials, host: ProviderHost): ProviderConnection;
   receiveWebhook(delivery: WebhookDelivery): WebhookAnswer;
+  taskIdsIn(text: string): string[];
 }
 
 export type ProviderFailure = 'unauthorized' | 'notFound' | 'rejected' | 'unavailable';

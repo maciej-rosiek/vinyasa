@@ -19,6 +19,10 @@ const FAST_PACE: SyncPace = {
   projectListMs: 200,
   directoryMs: 500,
   signInCheckMs: 100,
+  repositoriesMs: 200,
+  pullRequestsMs: 100,
+  checksMs: 100,
+  reviewRequestsMs: 200,
 };
 
 const PATIENCE_MS = 8_000;
@@ -70,19 +74,19 @@ export async function startHarness(world: World, environment: Record<string, str
 }
 
 export class TestClient {
+  readonly cookie: string;
   readonly #url: string;
-  readonly #cookie: string;
   readonly #records = new Map<string, unknown>();
   #socket: WebSocket | undefined;
   cursor = 0;
 
   constructor(url: string, cookie: string) {
     this.#url = url;
-    this.#cookie = cookie;
+    this.cookie = cookie;
   }
 
   async join(projectIds: string[] = []): Promise<void> {
-    const socket = new WebSocket(`${this.#url.replace('http', 'ws')}/api/live`, { headers: { cookie: this.#cookie } });
+    const socket = new WebSocket(`${this.#url.replace('http', 'ws')}/api/live`, { headers: { cookie: this.cookie } });
     this.#socket = socket;
     await new Promise((resolve, reject) => {
       socket.once('open', resolve);
@@ -103,7 +107,7 @@ export class TestClient {
     return fetch(`${this.#url}${path}`, {
       redirect: 'manual',
       ...init,
-      headers: { cookie: this.#cookie, 'content-type': 'application/json', ...init.headers },
+      headers: { cookie: this.cookie, 'content-type': 'application/json', ...init.headers },
     });
   }
 

@@ -4,6 +4,7 @@ import type { ColumnField, PropertyField } from '@vinyasa/lists';
 import type { ReactNode } from 'react';
 import type { PickerKind } from '../pickers/picker-state.ts';
 import { useQuery, useRecord } from '../replica/index.ts';
+import { TaskPullRequests } from '../reviews/task-pull-requests.tsx';
 import { PropertyEditor } from '../tasks/property-editor.tsx';
 import { CELL_BUTTON, PickerButton, TaskAssignee, TaskDueDate, TaskLabels, TaskPriority, TaskProject, TaskStatus } from './task-parts.tsx';
 
@@ -43,6 +44,12 @@ export function TaskCell({ task, field, projectId, properties }: TaskCellProps) 
         <PickerCell kind="estimate" task={task} label={withValue('Estimate', task.estimate)}>
           {task.estimate}
         </PickerCell>
+      );
+    case 'pullRequest':
+      return (
+        <span className="flex min-w-0 px-2">
+          <TaskPullRequests taskId={task.id} />
+        </span>
       );
     case 'creator':
       return <CreatorCell userId={task.creatorId} />;

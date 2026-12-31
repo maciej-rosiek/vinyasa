@@ -6,21 +6,29 @@ import { SharedValue, useSharedValue } from '../ui/keyed-state.ts';
 import { keptInTab } from '../ui/storage.ts';
 import { usePageName } from './page-name.ts';
 
+const DETAIL_PAGES = ['/issue/', '/review/'];
+
 const originPath: SharedValue<string | null> = new SharedValue<string | null>(
   keptInTab('origin', z.string().nullable(), () => originPath.value) ?? null,
 );
+const originOfReview: SharedValue<string | null> = new SharedValue<string | null>(
+  keptInTab('review-origin', z.string().nullable(), () => originOfReview.value) ?? null,
+);
 
-export function useOriginOfIssues(): void {
+export function useOrigins(): void {
   const [path] = useLocation();
   useEffect(() => {
-    if (path !== '/' && !path.startsWith('/issue/')) {
+    if (path !== '/' && !DETAIL_PAGES.some((page) => path.startsWith(page))) {
       originPath.set(path);
+    }
+    if (path !== '/' && !path.startsWith('/review/')) {
+      originOfReview.set(path);
     }
   }, [path]);
 }
 
-export function BackLink({ projectId }: { projectId: string | null }) {
-  const path = useSharedValue(originPath);
+export function BackLink({ projectId = null, from = 'issue' }: { projectId?: string | null; from?: 'issue' | 'review' }) {
+  const path = useSharedValue(from === 'issue' ? originPath : originOfReview);
   const name = usePageName(path ?? '');
   if (path === null || name === undefined) {
     return null;

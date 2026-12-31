@@ -1,4 +1,4 @@
-import type { RecordKind, RecordTypes, Task } from '@vinyasa/core';
+import type { PullRequest, RecordKind, RecordTypes, Task } from '@vinyasa/core';
 import type { Records } from '@vinyasa/lists';
 import type { Member } from './member.ts';
 
@@ -20,8 +20,11 @@ export class MemberRecords implements Records {
     notification: new Map(),
     view: new Map(),
     favorite: new Map(),
+    pullRequest: new Map(),
+    reviewRequests: new Map(),
   };
   #children: Map<string, Task[]> | null = null;
+  #pullRequests: Map<string, PullRequest[]> | null = null;
   #cursor = 0;
   #refreshing: Promise<void> = Promise.resolve();
 
@@ -51,6 +54,18 @@ export class MemberRecords implements Records {
     return this.#children.get(parentId) ?? [];
   }
 
+  pullRequestsOf(taskId: string): PullRequest[] {
+    if (this.#pullRequests === null) {
+      this.#pullRequests = new Map();
+      for (const pullRequest of this.all('pullRequest')) {
+        for (const id of pullRequest.taskIds) {
+          this.#pullRequests.set(id, [...(this.#pullRequests.get(id) ?? []), pullRequest]);
+        }
+      }
+    }
+    return this.#pullRequests.get(taskId) ?? [];
+  }
+
   refresh(): Promise<void> {
     const next = this.#refreshing.catch(() => undefined).then(() => this.#pull());
     this.#refreshing = next;
@@ -67,6 +82,7 @@ export class MemberRecords implements Records {
       }
     }
     this.#children = null;
+    this.#pullRequests = null;
   }
 
   #set<Kind extends RecordKind>({ kind, id, data }: { kind: Kind; id: string; data: RecordTypes[Kind] | null }): void {

@@ -53,6 +53,7 @@ The code and the app use the same words for all trackers.
 | View | A source and a display, saved under a name, private or shared |
 | Command | A change that a person makes |
 | Provider | The adapter to one task tracker |
+| Code host | The adapter to one service with pull requests |
 | Agent | A program that works with the issues of one person through MCP, for example a coding agent |
 | Replica | The copy of a workspace: on the server for all its people, in the browser for one person |
 
@@ -77,6 +78,10 @@ The code and the app use the same words for all trackers.
 | An agent works as a person, never as itself | The same reason as for the missing bot account |
 | Access tokens are off until the server allows them, and always end | A copied token works for everybody who has it |
 | Agents cannot delete | It cannot be taken back in every tracker, and an agent can be wrong |
+| Pull requests need the own account of each person at the code host, and are asked for with their token only | Access to the tracker must never give access to code. The security rules of the organization stay in one place |
+| The text of code and discussions is not stored on the server | Less to protect, and it is always current |
+| A pull request finds its issue by the link in its description | People already write it, and nobody has to learn a new habit |
+| Merging does not change the status of an issue | The tracker has its own rules for that, and a wrong guess would change real work |
 | Bun runs the server, installs the packages and runs the scripts | One tool, and `.ts` files without a build |
 
 ## Not planned
@@ -94,5 +99,8 @@ The code and the app use the same words for all trackers.
 - Screen readers do not announce a move with the arrow keys.
 - The header of a shared view with unsaved changes is crowded.
 - A sub-issue without a project has only the statuses To do and Done of its own, also when its project uses a status field. That field is shown among its fields.
+
+- Pull requests: no expanding of lines around a change, no comments on several lines, no marks inside of a changed line, no notifications in the inbox, no button to update a branch, no request to a new team.
+- A merge is not optimistic: the button waits for the answer of the code host.
 
 Remove a gap here when you close it. Add one when you leave it open on purpose.

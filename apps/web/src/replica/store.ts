@@ -1,4 +1,5 @@
-import type { Command, RecordKind, RecordLine, RecordTypes, Task } from '@vinyasa/core';
+import { isOpenPullRequest } from '@vinyasa/core';
+import type { Command, PullRequest, RecordKind, RecordLine, RecordTypes, Task } from '@vinyasa/core';
 import { projections, touchedRecords } from './overlay.ts';
 import type { OverlayContext, RecordKey } from './overlay.ts';
 
@@ -10,6 +11,8 @@ export interface PendingCommand {
 type RevisionedMaps = { [Kind in RecordKind]: Map<string, { revision: number; data: RecordTypes[Kind] }> };
 type ViewMaps = { [Kind in RecordKind]: Map<string, RecordTypes[Kind]> };
 type Listener = () => void;
+
+const NO_PULL_REQUESTS: readonly PullRequest[] = [];
 
 export class Store {
   readonly #base: RevisionedMaps = {
@@ -23,6 +26,8 @@ export class Store {
     notification: new Map(),
     view: new Map(),
     favorite: new Map(),
+    pullRequest: new Map(),
+    reviewRequests: new Map(),
   };
   readonly #view: ViewMaps = {
     user: new Map(),
@@ -35,6 +40,8 @@ export class Store {
     notification: new Map(),
     view: new Map(),
     favorite: new Map(),
+    pullRequest: new Map(),
+    reviewRequests: new Map(),
   };
   readonly #versions: Record<RecordKind, number> = {
     user: 0,
@@ -47,11 +54,14 @@ export class Store {
     notification: 0,
     view: 0,
     favorite: 0,
+    pullRequest: 0,
+    reviewRequests: 0,
   };
   readonly #kindListeners = new Map<RecordKind, Set<Listener>>();
   readonly #recordListeners = new Map<string, Set<Listener>>();
   readonly #tasksByProject = new Map<string, Set<string>>();
   readonly #tasksByParent = new Map<string, Set<string>>();
+  readonly #pullRequestsByTask = new Map<string, readonly PullRequest[]>();
   readonly #aliases = new Map<string, string>();
   readonly #context: OverlayContext;
   #pending: PendingCommand[] = [];
@@ -84,6 +94,14 @@ export class Store {
 
   childrenOf(parentId: string): Task[] {
     return this.#tasksWithIds(this.#tasksByParent.get(this.realId(parentId)));
+  }
+
+  pullRequestsOf(taskId: string): readonly PullRequest[] {
+    return this.#pullRequestsByTask.get(this.realId(taskId)) ?? NO_PULL_REQUESTS;
+  }
+
+  onPullRequestsOf(taskId: string, listener: Listener): () => void {
+    return subscribe(this.#recordListeners, pullRequestsKey(this.realId(taskId)), listener);
   }
 
   realId(id: string): string {
@@ -157,9 +175,13 @@ export class Store {
     const changedKinds = new Set<RecordKind>();
     const changedRecords = new Set<string>();
     for (const { kind, id } of keys) {
+      const previous = kind === 'pullRequest' ? this.#view.pullRequest.get(id) : undefined;
       if (this.#refreshRecord(kind, id, pendingByRecord.get(`${kind}/${id}`) ?? [])) {
         changedKinds.add(kind);
         changedRecords.add(`${kind}/${id}`);
+        if (kind === 'pullRequest') {
+          this.#linkPullRequest(id, previous).forEach((taskId) => changedRecords.add(pullRequestsKey(taskId)));
+        }
       }
     }
     changedKinds.forEach((kind) => {
@@ -208,6 +230,21 @@ export class Store {
     return true;
   }
 
+  #linkPullRequest(id: string, previous: PullRequest | undefined): Set<string> {
+    const current = this.#view.pullRequest.get(id);
+    const taskIds = new Set([...(previous?.taskIds ?? []), ...(current?.taskIds ?? [])]);
+    for (const taskId of taskIds) {
+      const others = (this.#pullRequestsByTask.get(taskId) ?? []).filter((other) => other.id !== id);
+      const linked = current?.taskIds.includes(taskId) ? [...others, current].toSorted(openAndLatestFirst) : others;
+      if (linked.length === 0) {
+        this.#pullRequestsByTask.delete(taskId);
+      } else {
+        this.#pullRequestsByTask.set(taskId, linked);
+      }
+    }
+    return taskIds;
+  }
+
   readonly #indexed = new Map<string, { projectIds: string[]; parentId: string | null }>();
 
   #reindex(id: string): void {
@@ -236,6 +273,14 @@ export class Store {
   #notifyRecord(kind: RecordKind, id: string): void {
     this.#recordListeners.get(`${kind}/${id}`)?.forEach((listener) => listener());
   }
+}
+
+function pullRequestsKey(taskId: string): string {
+  return `pullRequestsOf/${taskId}`;
+}
+
+function openAndLatestFirst(left: PullRequest, right: PullRequest): number {
+  return Number(isOpenPullRequest(right)) - Number(isOpenPullRequest(left)) || right.createdAt.localeCompare(left.createdAt);
 }
 
 function withRealId(command: Command, { temporaryId, id }: { temporaryId: string; id: string }): Command {

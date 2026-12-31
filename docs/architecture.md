@@ -30,6 +30,14 @@ A record belongs to **scopes**: the workspace, a project or a person. A person h
 
 Every read and write uses the token of the person. Tokens are encrypted in the database.
 
+### Pull requests
+
+`code-hosts/` is the port to a code host, with GitHub behind it. `sync/pull-request-sync.ts` keeps the pull requests in the same mirror, in a scope for each repository. A person gets the grant for a repository only when their own account at the code host can read it, and loses it at the next check when it cannot. The mirror has what lists need. Descriptions, discussions and changes go through `api/pull-requests.ts` straight from the code host to the browser, with the token of the person.
+
+The provider finds the issues in the text of a pull request (`taskIdsIn`), because only it knows how a link to an issue looks.
+
+In the browser, `reviews/projection.ts` shows an action at once, and the answer replaces the guess.
+
 ### Who you are
 
 `auth/` answers who the person is (OpenID Connect, GitHub, a link by mail). The connection to a provider is separate, so the way to sign in and the task system can change independently.
@@ -52,3 +60,7 @@ The rest of the server knows a task system only through `apps/server/src/provide
 4. Add it to `providersOf` in `apps/server/src/index.ts`, and its settings to `config/`.
 
 The web app needs no change. It shows the name of the provider that the session reports.
+
+## Add a code host
+
+Implement `CodeHost` of `apps/server/src/code-hosts/port.ts` in `apps/server/src/code-hosts/<name>/`, choose it in `apps/server/src/index.ts`, and add its settings to `config/`.

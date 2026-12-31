@@ -36,7 +36,9 @@ export function shownFieldsOf(display: Display, context: ListContext, hasPriorit
   return { shown, properties, hasKeys };
 }
 
-export function availableShownFields({ projectId, properties }: ListContext): ShownField[] {
+export function availableShownFields({ projectId, properties, pullRequestsOf }: ListContext): ShownField[] {
   const own: PropertyField[] = [...properties.keys()];
-  return [...SHOWN_FIELDS.filter((field) => field !== 'project' || projectId === null), ...own];
+  const isAvailable = (field: ShownField) =>
+    (field !== 'project' || projectId === null) && (field !== 'pullRequest' || pullRequestsOf !== null);
+  return [...SHOWN_FIELDS.filter(isAvailable), ...own];
 }

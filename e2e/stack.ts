@@ -1,6 +1,7 @@
 import { test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { ProjectObject, TaskObject, World } from '@vinyasa/fake-asana';
+import type { CodeWorld } from '@vinyasa/fake-github';
 import { startDemoStack } from '../scripts/demo-stack.ts';
 
 const FIRST_PORT = 5_100;
@@ -8,6 +9,7 @@ const FIRST_PORT = 5_100;
 export interface Stack {
   url: string;
   world: World;
+  code: CodeWorld;
   project: ProjectObject;
   taskIn(sectionName: string): TaskObject;
   sectionOf(task: TaskObject): string | undefined;
@@ -29,7 +31,7 @@ export const test = base.extend<Fixtures>({
       latencyMs: asanaLatencyMs,
       colleaguesEveryMs: null,
     });
-    const { world, url } = demo;
+    const { world, code, url } = demo;
     const project = [...world.projects.values()].find(({ name }) => name === 'Web app');
     if (!project) {
       throw new Error('the seed has no project "Web app"');
@@ -37,6 +39,7 @@ export const test = base.extend<Fixtures>({
     await use({
       url,
       world,
+      code,
       project,
       taskIn(sectionName) {
         const [taskId = ''] = project.sections.find(({ name }) => name === sectionName)?.taskIds ?? [];

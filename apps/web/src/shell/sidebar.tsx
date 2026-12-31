@@ -1,7 +1,7 @@
 import { projectIdOfSource } from '@vinyasa/core';
 import type { Project } from '@vinyasa/core';
 import { byName } from '@vinyasa/lists';
-import { ChevronDown, CircleUserRound, Folder, Inbox, Layers, ListTodo, PanelLeft, Search, SquarePen } from 'lucide-react';
+import { ChevronDown, CircleUserRound, Folder, GitPullRequest, Inbox, Layers, ListTodo, PanelLeft, Search, SquarePen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
@@ -9,6 +9,7 @@ import { isOwnView } from '../lists/views.tsx';
 import { ProjectMark } from '../pickers/options.tsx';
 import { useSidebarProjects } from '../projects/own-projects.ts';
 import { useConnection, useQuery, useReplica } from '../replica/index.ts';
+import { useReviewCount } from '../reviews/review-lists.ts';
 import { openComposer } from '../tasks/composer-state.ts';
 import { IconButton } from '../ui/button.tsx';
 import { Logo } from '../ui/icons.tsx';
@@ -41,6 +42,7 @@ export function Sidebar({ onSessionChanged }: { onSessionChanged(): Promise<void
         .toSorted(byName),
     [session.userId],
   );
+  const waitingReviews = useReviewCount();
   const { favorites, own } = useSidebarProjects();
   if (!isOpen) {
     return null;
@@ -75,6 +77,11 @@ export function Sidebar({ onSessionChanged }: { onSessionChanged(): Promise<void
           <NavItem href="/inbox" icon={<Inbox size={SIZE} />} badge={unread}>
             Inbox
           </NavItem>
+          {session.codeHost && (
+            <NavItem href="/reviews" icon={<GitPullRequest size={SIZE} />} badge={waitingReviews}>
+              Reviews
+            </NavItem>
+          )}
           <NavItem href="/my-issues" icon={<CircleUserRound size={SIZE} />}>
             My issues
           </NavItem>

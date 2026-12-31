@@ -24,6 +24,11 @@ export const tables = {
     ['provider', 'user_id'],
     z.object({ provider: text, user_id: text, profile: text, credentials: text, active: number }),
   ),
+  codeAccounts: table(
+    'code_accounts',
+    ['host', 'provider', 'user_id'],
+    z.object({ host: text, provider: text, user_id: text, profile: text, credentials: text }),
+  ),
   people: table('people', ['id'], z.object({ id: text, email: text, email_verified: number, name: text })),
   identities: table('identities', ['method', 'subject'], z.object({ method: text, subject: text, person_id: text })),
   connections: table(
@@ -121,6 +126,7 @@ export const tables = {
       webhook_secret: text.nullable(),
     }),
   ),
+  repositorySyncs: table('repository_syncs', ['replica', 'repository_id'], z.object({ replica: text, repository_id: text, cursor: text })),
   projectSettings: table(
     'project_settings',
     ['replica', 'project_id', 'key'],

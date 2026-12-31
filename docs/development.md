@@ -8,6 +8,7 @@ How the parts work together: [How it works](architecture.md). Commands and rules
 | --- | --- |
 | `packages/core/src/` | The model, the commands, the contract between browser and server, rich text |
 | `apps/server/src/providers/` | The port to a task tracker, and one folder for each |
+| `apps/server/src/code-hosts/` | The port to a service with pull requests, and one folder for each |
 | `apps/server/src/sync/` | The mirror, who sees what, the jobs that sync, the execution of commands |
 | `apps/server/src/storage/` | The database port, the tables, SQLite, Postgres and MongoDB, the encryption of tokens |
 | `apps/server/src/agents/` | The MCP server for coding agents, its tools, and the OAuth server that gives them access |
@@ -16,10 +17,12 @@ How the parts work together: [How it works](architecture.md). Commands and rules
 | `apps/web/src/replica/` | The copy in the browser, the outbox, the projection of commands |
 | `apps/web/src/lists/` | The screens of lists, tables, boards, filters and views, sub-issue trees |
 | `apps/web/src/tasks/` | The page of an issue, the actions on issues, the composer |
+| `apps/web/src/reviews/` | Pull requests: the lists, the page, the changes, the review |
 | `apps/web/src/pickers/`, `projects/`, `inbox/`, `agents/`, `shell/`, `sign-in/` | The menus that change a value, and the other screens |
 | `apps/web/src/rich-text/` | The editor and the read-only view |
 | `apps/web/src/ui/` | Building blocks without knowledge of issues. Look here before you write a new one |
 | `packages/fake-asana/` | The simulated Asana, its seed for the demo, and its made-up colleagues |
+| `packages/fake-github/` | The simulated GitHub and its seed for the demo |
 | `e2e/`, `contract/` | Browser tests, the check against the OpenAPI description of Asana |
 
 ## Common changes
@@ -79,6 +82,6 @@ TEST_DATABASE='mongodb://127.0.0.1:27017/?directConnection=true' bun run test ap
 ## Test
 
 - `bun run test` starts the real server against the simulated Asana. `apps/server/src/testing/harness.ts` gives a client and the `World`, where a test changes and checks what is in the tracker.
-- `bun run test:browser` does the same with a browser. `e2e/stack.ts` gives `app`, `stack.world` and `stack.project`. Find elements by role and name, and wait for a state, never for a time.
+- `bun run test:browser` does the same with a browser. `e2e/stack.ts` gives `app`, `stack.world`, `stack.project`, and `stack.code` for pull requests. Find elements by role and name, and wait for a state, never for a time.
 - Look at a change of the UI in the demo, in light and dark, in a wide and a narrow window. `PORT=4900 bun run demo` runs a second one.
 - With a `.env`, `bun run dev` and `bun run start` work on a real workspace, and every edit there is real. Try things in the demo.

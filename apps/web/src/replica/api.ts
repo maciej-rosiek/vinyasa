@@ -4,12 +4,19 @@ import type {
   AgentRequest,
   NewAgentToken,
   CommandEnvelope,
+  ChangedFiles,
   CommandOutcome,
   PullLine,
+  PullRequest,
+  PullRequestAction,
+  PullRequestDetails,
+  PullRequestOptions,
   RecordLine,
   SearchResult,
   SessionAnswer,
 } from '@vinyasa/core';
+
+export type PullRequestAddress = Pick<PullRequest, 'repository' | 'number'>;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -115,10 +122,35 @@ export const api = {
     await request(`/agents/${id}`, { method: 'DELETE' });
   },
 
+  async pullRequest(address: PullRequestAddress): Promise<PullRequestDetails> {
+    return (await request(pathOf(address))).json();
+  },
+
+  async changedFiles(address: PullRequestAddress): Promise<ChangedFiles> {
+    return (await request(`${pathOf(address)}/files`)).json();
+  },
+
+  async pullRequestOptions(address: PullRequestAddress): Promise<PullRequestOptions> {
+    return (await request(`${pathOf(address)}/options`)).json();
+  },
+
+  async actOnPullRequest({ id, ...address }: PullRequest, action: PullRequestAction): Promise<PullRequestDetails | null> {
+    const answer = await post(`${pathOf(address)}/actions`, { id, action });
+    return answer.status === 204 ? null : answer.json();
+  },
+
+  async disconnectCodeHost(): Promise<void> {
+    await request('/code-host', { method: 'DELETE' });
+  },
+
   async search(query: string, signal: AbortSignal): Promise<SearchResult[]> {
     return (await request(`/search?query=${encodeURIComponent(query)}`, { signal })).json();
   },
 };
+
+function pathOf({ repository, number }: PullRequestAddress): string {
+  return `/pull-requests/${repository}/${number}`;
+}
 
 async function* textChunks(body: ReadableStream<Uint8Array<ArrayBuffer>>): AsyncGenerator<string> {
   const reader = body.pipeThrough(new TextDecoderStream()).getReader();

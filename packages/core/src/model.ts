@@ -1,3 +1,4 @@
+import type { PullRequest, ReviewRequests } from './pull-requests.ts';
 import type { RichNode } from './rich-text.ts';
 
 export type StatusKind = 'triage' | 'backlog' | 'unstarted' | 'started' | 'completed' | 'canceled';
@@ -197,6 +198,8 @@ export interface RecordTypes {
   notification: Notification;
   view: View;
   favorite: Favorite;
+  pullRequest: PullRequest;
+  reviewRequests: ReviewRequests;
 }
 
 export type RecordKind = keyof RecordTypes;
@@ -212,6 +215,8 @@ export const RECORD_KINDS = [
   'notification',
   'view',
   'favorite',
+  'pullRequest',
+  'reviewRequests',
 ] as const satisfies readonly RecordKind[];
 
 export const PERSONAL_STATUSES: Status[] = [

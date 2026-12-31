@@ -1,12 +1,16 @@
 import type { CommandEnvelope, CommandOutcome, Focus, RecordLine } from '@vinyasa/core';
+import { CodeHostError } from '../code-hosts/port.ts';
 import { ProviderError, isGone } from '../providers/port.ts';
-import type { WebhookAnswer } from '../providers/port.ts';
+import type { Credentials, WebhookAnswer } from '../providers/port.ts';
 import type { Database } from '../storage/index.ts';
 import type { Accounts } from './accounts.ts';
 import { replicaIdOf } from './accounts.ts';
+import type { CodeAccounts } from './code-accounts.ts';
 import { CommandRunner } from './command-runner.ts';
 import type { Member } from './member.ts';
 import { ProjectSyncs, loadProject, pollProject } from './project-sync.ts';
+import { PullRequestSync } from './pull-request-sync.ts';
+import type { PullRequestPace } from './pull-request-sync.ts';
 import { Replica } from './replica.ts';
 import { projectScope } from './scopes.ts';
 import {
@@ -26,7 +30,7 @@ const PAUSE_AFTER_REFUSAL_MS = 120_000;
 const CATCH_UP_MS = 3_000;
 const VISIT_MS = 600_000;
 
-export interface SyncPace {
+export interface SyncPace extends PullRequestPace {
   focusedProjectMs: number;
   webhookProjectMs: number;
   otherProjectMs: number;
@@ -46,10 +50,15 @@ export const DEFAULT_PACE: SyncPace = {
   projectListMs: 300_000,
   directoryMs: 900_000,
   signInCheckMs: 3_600_000,
+  repositoriesMs: 300_000,
+  pullRequestsMs: 20_000,
+  checksMs: 15_000,
+  reviewRequestsMs: 60_000,
 };
 
 export interface LiveListener {
   changed(): void;
+  sessionChanged(): void;
   signedOut(): void;
 }
 
@@ -62,11 +71,13 @@ interface Presence {
 export interface EngineOptions {
   database: Database;
   accounts: Accounts;
+  codeAccounts: CodeAccounts | null;
   webhookBaseUrl: string | null;
   pace: SyncPace;
 }
 
 export class SyncEngine {
+  readonly pullRequests: PullRequestSync | null;
   readonly #options: EngineOptions;
   readonly #syncs: ProjectSyncs;
   readonly #commands: CommandRunner;
@@ -80,6 +91,13 @@ export class SyncEngine {
 
   constructor(options: EngineOptions) {
     this.#options = options;
+    this.pullRequests =
+      options.codeAccounts &&
+      new PullRequestSync({
+        ...options,
+        codeAccounts: options.codeAccounts,
+        onDisconnected: (member) => this.#announceSession(member),
+      });
     this.#syncs = new ProjectSyncs(options.database);
     this.#commands = new CommandRunner(options.database, options.accounts, (member, projectId) =>
       loadProject(this.#syncs, member, projectId, false),
@@ -92,6 +110,7 @@ export class SyncEngine {
 
   async stop(): Promise<void> {
     clearInterval(this.#timer);
+    this.pullRequests?.stop();
     this.#visits.forEach(({ end }) => clearTimeout(end));
     await Promise.allSettled(this.#running.values());
   }
@@ -99,6 +118,7 @@ export class SyncEngine {
   async member(providerId: string, workspaceId: string, userId: string): Promise<Member> {
     const replica = await this.#replica(replicaIdOf(providerId, workspaceId));
     await replica.learnGrantsOf(userId);
+    await this.pullRequests?.learn({ providerId, userId });
     return { providerId, workspaceId, userId, replica, connection: await this.#options.accounts.connection(providerId, userId) };
   }
 
@@ -118,7 +138,7 @@ export class SyncEngine {
   }
 
   async visit(member: Member): Promise<void> {
-    const key = `${member.replica.id}/${member.userId}`;
+    const key = keyOf(member);
     const knowsProjects = [...member.replica.knownGrantsOf(member.userId)].some((scope) => scope.startsWith(projectScope('')));
     if (!knowsProjects && !this.#prepared.has(key)) {
       await this.#prepare(member, `${key}/directory`);
@@ -129,7 +149,7 @@ export class SyncEngine {
       clearTimeout(known.end);
       this.#presences.delete(known.presence);
     }
-    const presence: Presence = { member, focus: { projectIds: [] }, listener: { changed() {}, signedOut() {} } };
+    const presence: Presence = { member, focus: { projectIds: [] }, listener: { changed() {}, sessionChanged() {}, signedOut() {} } };
     const end = setTimeout(() => {
       this.#visits.delete(key);
       this.#presences.delete(presence);
@@ -145,7 +165,7 @@ export class SyncEngine {
   }
 
   async catchUpAssigned(member: Member): Promise<void> {
-    const job = `${member.replica.id}/${member.userId}/assigned`;
+    const job = `${keyOf(member)}/assigned`;
     this.#runEvery(CATCH_UP_MS, job, member, () => this.#syncAssigned(member), true);
     await this.#running.get(job);
   }
@@ -193,6 +213,40 @@ export class SyncEngine {
     return answer;
   }
 
+  async connectCodeHost(member: Member, credentials: Credentials): Promise<void> {
+    await this.pullRequests?.connect(member, credentials);
+    this.#lastRun.delete(`${keyOf(member)}/repositories`);
+    this.#announceSession(member);
+    this.#tick();
+  }
+
+  async disconnectCodeHost(member: Member): Promise<void> {
+    await this.pullRequests?.disconnect(member);
+    this.#announceSession(member);
+  }
+
+  receiveCodeHostWebhook(header: (name: string) => string | undefined, body: string): boolean {
+    const news = this.#options.codeAccounts?.host.readWebhook(header, body) ?? null;
+    if (news === null) {
+      return false;
+    }
+    const members = [...this.#presences].map(({ member }) => member);
+    if (news.accessChanged) {
+      members.forEach((member) => this.#lastRun.delete(`${keyOf(member)}/repositories`));
+      this.#tick();
+    }
+    this.pullRequests?.receiveNews(news, members);
+    return true;
+  }
+
+  #announceSession(changed: Member): void {
+    for (const { member, listener } of this.#presences) {
+      if (member.providerId === changed.providerId && member.userId === changed.userId) {
+        listener.sessionChanged();
+      }
+    }
+  }
+
   #replica(replicaId: string): Promise<Replica> {
     const existing = this.#replicas.get(replicaId);
     if (existing) {
@@ -222,7 +276,7 @@ export class SyncEngine {
     const members = new Map<string, Member>();
     const focusedBy = new Map<string, Member>();
     for (const { member, focus } of this.#presences) {
-      members.set(`${member.replica.id}/${member.userId}`, member);
+      members.set(keyOf(member), member);
       focus.projectIds.forEach((projectId) => focusedBy.set(projectJob(member.replica.id, projectId), member));
     }
     for (const { member, focus } of this.#presences) {
@@ -237,6 +291,9 @@ export class SyncEngine {
       this.#runEvery(pace.notificationsMs, `${key}/notifications`, member, () => syncNotifications(member));
       this.#runEvery(pace.assignedMs, `${key}/assigned`, member, () => this.#syncAssigned(member));
       this.#pollOtherProjects(member, focusedBy);
+      for (const { name, interval, work } of this.pullRequests?.jobsOf(member) ?? []) {
+        this.#runEvery(interval, `${key}/${name}`, member, work, true);
+      }
     }
   }
 
@@ -323,7 +380,7 @@ export class SyncEngine {
       await this.signOut(member);
       return;
     }
-    const isOutage = error instanceof ProviderError && error.failure === 'unavailable';
+    const isOutage = (error instanceof ProviderError || error instanceof CodeHostError) && error.failure === 'unavailable';
     this.#lastRun.set(job, Date.now() + (isOutage ? PAUSE_AFTER_OUTAGE_MS : PAUSE_AFTER_REFUSAL_MS));
     console.warn(`${job} failed: ${messageOf(error)}`);
   }
@@ -341,6 +398,10 @@ export class SyncEngine {
       }
     }
   }
+}
+
+function keyOf({ replica, userId }: Member): string {
+  return `${replica.id}/${userId}`;
 }
 
 function projectJob(replicaId: string, projectId: string): string {

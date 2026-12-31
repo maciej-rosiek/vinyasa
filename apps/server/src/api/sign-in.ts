@@ -2,22 +2,16 @@ import type { Person, ProviderInfo, SessionAnswer, SignInOptions } from '@vinyas
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import type { CookieOptions } from 'hono/utils/cookie';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { APPROVE_PATH, REQUEST_COOKIE } from '../agents/index.ts';
-import { SignInRefused, newToken } from '../auth/index.ts';
-import type { Auth, Identity, PendingSignIn } from '../auth/index.ts';
+import { SignInRefused } from '../auth/index.ts';
+import type { Auth, Identity } from '../auth/index.ts';
 import type { Config } from '../config/index.ts';
 import type { Credentials, Provider } from '../providers/port.ts';
-import { ProviderError } from '../providers/port.ts';
-import type { Accounts } from '../sync/index.ts';
+import type { Accounts, CodeAccounts } from '../sync/index.ts';
+import { challengeOf, cookieFor, redirectsWith } from './redirects.ts';
 
 export const SESSION_COOKIE = 'vinyasa_session';
-const PENDING_COOKIE = 'vinyasa_pending';
-const NOTICE_COOKIE = 'vinyasa_notice';
-const PENDING_SECONDS = 600;
-const NOTICE_SECONDS = 60;
 const DAY_SECONDS = 86_400;
 
 const emailSchema = z.object({
@@ -28,18 +22,19 @@ const emailSchema = z.object({
 });
 const tokenSchema = z.object({ token: z.string().trim().min(1).max(1000) });
 const workspaceSchema = z.object({ workspaceId: z.string() });
-const pendingSchema = z.object({ purpose: z.string(), state: z.string(), codeVerifier: z.string(), nonce: z.string() });
 
 export interface SignInRoutesOptions {
   config: Config;
   auth: Auth;
   accounts: Accounts;
+  codeAccounts: CodeAccounts | null;
 }
 
-export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): Hono {
+export function signInRoutes({ config, auth, accounts, codeAccounts }: SignInRoutesOptions): Hono {
   const { people, sessions, signIns, methods, emailLinks } = auth;
   const { origin, asana, agents } = config;
-  const cookie: CookieOptions = { httpOnly: true, sameSite: 'Lax', secure: origin.startsWith('https:'), path: '/' };
+  const cookie = cookieFor(origin);
+  const redirects = redirectsWith(cookie);
 
   const currentSession = (context: Context) => sessions.find(getCookie(context, SESSION_COOKIE));
 
@@ -85,38 +80,6 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
     }
   }
 
-  function beginPending(context: Context, purpose: string): PendingSignIn {
-    const pending = { state: newToken(), codeVerifier: newToken(), nonce: newToken() };
-    setCookie(context, PENDING_COOKIE, JSON.stringify({ purpose, ...pending }), { ...cookie, maxAge: PENDING_SECONDS });
-    return pending;
-  }
-
-  function endPending(context: Context, purpose: string): PendingSignIn {
-    const pending = pendingSchema.safeParse(parsedCookie(context)).data;
-    deleteCookie(context, PENDING_COOKIE, cookie);
-    if (pending?.purpose !== purpose || context.req.query('state') !== pending.state) {
-      throw new SignInRefused('The sign-in took too long. Try it again');
-    }
-    return pending;
-  }
-
-  async function redirecting(context: Context, destination: () => Promise<string>): Promise<Response> {
-    try {
-      return context.redirect(await destination());
-    } catch (error) {
-      const isExpected = error instanceof SignInRefused || error instanceof ProviderError;
-      if (!isExpected) {
-        console.warn('a sign-in failed', error);
-      }
-      setCookie(context, NOTICE_COOKIE, isExpected ? error.message : 'The sign-in did not work. Try it again', {
-        ...cookie,
-        httpOnly: false,
-        maxAge: NOTICE_SECONDS,
-      });
-      return context.redirect('/');
-    }
-  }
-
   async function sessionAnswer(context: Context): Promise<SessionAnswer> {
     const session = await currentSession(context);
     const person = session && (await people.find(session.personId));
@@ -143,7 +106,15 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
     const { id, name } = accounts.provider(providerId);
     return {
       state: 'connected',
-      session: { person, userId: link.userId, provider: { id, name }, workspace, workspaces, hasAgents: agents.oauth || agents.tokens },
+      session: {
+        person,
+        userId: link.userId,
+        provider: { id, name },
+        workspace,
+        workspaces,
+        hasAgents: agents.oauth || agents.tokens,
+        codeHost: codeAccounts && (await codeAccounts.infoFor({ providerId, userId: link.userId })),
+      },
     };
   }
 
@@ -207,7 +178,7 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
       if (!method) {
         return context.notFound();
       }
-      return redirecting(context, () => method.begin(signInCallback(origin, method.info.id), beginPending(context, method.info.id)));
+      return redirects.to(context, () => method.begin(signInCallback(origin, method.info.id), redirects.begin(context, method.info.id)));
     })
 
     .get('/sign-in/with/:method/callback', (context) => {
@@ -215,8 +186,8 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
       if (!method) {
         return context.notFound();
       }
-      return redirecting(context, async () => {
-        const pending = endPending(context, method.info.id);
+      return redirects.to(context, async () => {
+        const pending = redirects.end(context, method.info.id);
         const identity = await method.finish(new URL(context.req.url), signInCallback(origin, method.info.id), pending);
         await signIn(context, identity);
         return landing(context);
@@ -228,8 +199,8 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
       if (!provider?.oauth) {
         return context.notFound();
       }
-      const { state, codeVerifier } = beginPending(context, connecting(provider));
-      const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
+      const { state, codeVerifier } = redirects.begin(context, connecting(provider));
+      const codeChallenge = challengeOf(codeVerifier);
       return context.redirect(provider.oauth.authorizeUrl({ redirectUrl: connectCallback(origin, provider.id), state, codeChallenge }));
     })
 
@@ -239,8 +210,8 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
       if (!provider || !oauth) {
         return context.notFound();
       }
-      return redirecting(context, async () => {
-        const { codeVerifier } = endPending(context, connecting(provider));
+      return redirects.to(context, async () => {
+        const { codeVerifier } = redirects.end(context, connecting(provider));
         const code = context.req.query('code');
         if (code === undefined) {
           throw new SignInRefused(`${provider.name} did not confirm the connection`);
@@ -260,14 +231,6 @@ export function signInRoutes({ config, auth, accounts }: SignInRoutesOptions): H
       await connect(context, provider, { kind: 'token', token });
       return context.body(null, 204);
     });
-}
-
-function parsedCookie(context: Context): unknown {
-  try {
-    return JSON.parse(getCookie(context, PENDING_COOKIE) ?? 'null');
-  } catch {
-    return null;
-  }
 }
 
 function allowedWorkspaces<T extends { id: string }>(workspaces: T[], allowed: string[]): T[] {

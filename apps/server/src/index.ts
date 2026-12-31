@@ -5,12 +5,14 @@ import { createAgents } from './agents/index.ts';
 import { createApp, memberFor } from './api/app.ts';
 import { serveLive } from './api/live.ts';
 import { createAuth } from './auth/index.ts';
+import { gitHubHost } from './code-hosts/github/index.ts';
+import type { CodeHost } from './code-hosts/port.ts';
 import { startSignInChecks } from './sign-in-checks.ts';
 import type { Config } from './config/index.ts';
 import { asanaProvider } from './providers/asana/index.ts';
 import type { Provider } from './providers/port.ts';
 import { encryptionKeyIn, openDatabase, secretBox } from './storage/index.ts';
-import { Accounts, DEFAULT_PACE, SyncEngine } from './sync/index.ts';
+import { Accounts, CodeAccounts, DEFAULT_PACE, SyncEngine } from './sync/index.ts';
 import type { SyncPace } from './sync/index.ts';
 
 export { readConfig } from './config/index.ts';
@@ -28,15 +30,18 @@ export async function startServer(config: Config, pace: Partial<SyncPace> = {}):
   const database = await openDatabase(config.databaseUrl);
   const secrets = secretBox(config.secret ?? encryptionKeyIn(config.dataDirectory));
   const accounts = new Accounts(database, secrets, providersOf(config));
+  const codeHost = codeHostOf(config);
+  const codeAccounts = codeHost && new CodeAccounts(codeHost, database, secrets);
   const auth = createAuth(config, database, secrets);
   const engine = new SyncEngine({
     database,
     accounts,
+    codeAccounts,
     webhookBaseUrl: config.webhooks ? `${config.origin}/api/hooks` : null,
     pace: { ...DEFAULT_PACE, ...pace },
   });
   const agents = createAgents({ config, database, auth, accounts, engine });
-  const app = createApp({ config, auth, accounts, engine, agents, webRoot: WEB_ROOT });
+  const app = createApp({ config, auth, accounts, codeAccounts, engine, agents, webRoot: WEB_ROOT });
 
   const { server, port } = await listen(app.fetch, config);
   const live = serveLive(server, {
@@ -70,6 +75,10 @@ function providersOf(config: Config): ReadonlyMap<string, Provider> {
     }),
   ];
   return new Map(providers.map((provider) => [provider.id, provider]));
+}
+
+function codeHostOf({ gitHubApp }: Config): CodeHost | null {
+  return gitHubApp && gitHubHost(gitHubApp);
 }
 
 function listen(

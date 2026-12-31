@@ -97,7 +97,7 @@ export function TokenForm({
   );
 }
 
-function takeNotice(): string | null {
+export function takeNotice(): string | null {
   const entry = document.cookie.split('; ').find((cookie) => cookie.startsWith(`${NOTICE_COOKIE}=`));
   if (entry === undefined) {
     return null;

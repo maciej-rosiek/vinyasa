@@ -15,6 +15,10 @@
 
 - [Asana](providers/asana.md): how to connect it, and how its tasks become issues
 
+**Pull requests**
+
+- [GitHub](code-hosts/github.md): how to connect it, who sees what, and how a pull request finds its issue
+
 **Change it**
 
 - [What we are building](product.md): the idea, the principles, the decisions, the known gaps

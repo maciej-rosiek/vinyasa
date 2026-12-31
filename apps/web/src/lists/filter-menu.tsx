@@ -32,7 +32,9 @@ export function AddFilterMenu(props: {
   const optionsOf = useValueOptions(context);
   const placement = adding.anchor.closest('header') === null ? 'bottom-start' : 'bottom-end';
   const fields: FilterField[] = [
-    ...FILTER_FIELDS.filter((field) => field !== 'project' || context.projectId === null),
+    ...FILTER_FIELDS.filter(
+      (field) => (field !== 'project' || context.projectId === null) && (field !== 'pullRequest' || context.pullRequestsOf !== null),
+    ),
     ...context.properties.keys(),
   ];
   const add = (from: Filter, condition: Condition) =>

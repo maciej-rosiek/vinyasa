@@ -11,6 +11,8 @@ import type { PickerKind } from '../pickers/picker-state.ts';
 import { TaskPickerHost } from '../pickers/task-picker.tsx';
 import { ProjectsPage } from '../projects/projects-page.tsx';
 import { useReplica } from '../replica/index.ts';
+import { PullRequestPage } from '../reviews/pull-request-page.tsx';
+import { ReviewsPage } from '../reviews/reviews-page.tsx';
 import { preloadEditor } from '../rich-text/index.tsx';
 import { useActions } from '../tasks/actions.ts';
 import { openComposer } from '../tasks/composer-state.ts';
@@ -19,7 +21,7 @@ import { clearSelection, openedTask, targetIds } from '../tasks/targets.ts';
 import { ImageViewerHost } from '../tasks/image-viewer.tsx';
 import { TaskPage } from '../tasks/task-page.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
-import { useOriginOfIssues } from './back-link.tsx';
+import { useOrigins } from './back-link.tsx';
 import { CommandMenuHost, commandMenuIsOpen } from './command-menu.tsx';
 import { HelpHost, helpIsOpen } from './help.tsx';
 import { sidebarIsOpen } from './screen-header.tsx';
@@ -29,7 +31,7 @@ import { usePageTitle } from './use-page-title.ts';
 export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> }) {
   useGlobalShortcuts();
   usePageTitle();
-  useOriginOfIssues();
+  useOrigins();
   useEffect(preloadEditor, []);
   return (
     <div className="flex h-full">
@@ -45,6 +47,15 @@ export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> 
           <Route path="/project/:id">{({ id }) => <ProjectPage key={id} projectId={id} />}</Route>
           <Route path="/view/:id">{({ id }) => <ViewPage viewId={id} />}</Route>
           <Route path="/issue/:id">{({ id }) => <TaskPage taskId={id} />}</Route>
+          <Route path="/reviews/:tab?">{({ tab }) => <ReviewsPage tab={tab === 'all' ? 'all' : 'mine'} />}</Route>
+          <Route path="/review/:owner/:name/:number/:tab?">
+            {({ owner, name, number, tab }) => (
+              <PullRequestPage
+                address={{ repository: `${owner}/${name}`, number: Number(number) }}
+                tab={tab === 'changes' ? 'changes' : 'overview'}
+              />
+            )}
+          </Route>
           <Route path="/agents">{() => <AgentsPage />}</Route>
           <Route path="/">{() => <Redirect to="/my-issues" replace />}</Route>
           <Route>{() => <Notice message="There is nothing here." />}</Route>
@@ -93,6 +104,7 @@ function useGlobalShortcuts(): void {
     'g m': () => navigate('/my-issues'),
     'g p': () => navigate('/projects'),
     'g a': () => navigate('/all'),
+    'g r': () => navigate('/reviews'),
   });
 
   function pickKeyProperty(): void {

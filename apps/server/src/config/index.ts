@@ -45,6 +45,9 @@ const environmentSchema = z.object({
   GITHUB_ID: optional,
   GITHUB_SECRET: optional,
   GITHUB_URL: address.default('https://github.com'),
+  GITHUB_APP_ID: optional,
+  GITHUB_APP_SECRET: optional,
+  GITHUB_APP_WEBHOOK_SECRET: optional,
   ASANA_URL: address.default('https://app.asana.com'),
   ASANA_ID: optional,
   ASANA_SECRET: optional,
@@ -100,6 +103,7 @@ export interface Config {
   mail: MailConfig | null;
   google: ClientConfig | null;
   github: (ClientConfig & { url: string }) | null;
+  gitHubApp: (ClientConfig & { url: string; webhookSecret: string | null }) | null;
   openId: OpenIdConfig[];
   asana: { url: string; client: ClientConfig | null; signIn: boolean; tokens: boolean; workspaces: string[]; completedHistoryDays: number };
   demoToken: string | null;
@@ -117,6 +121,7 @@ export function readConfig(environment: Environment): Config {
   const google = clientOf('GOOGLE', values.GOOGLE_ID, values.GOOGLE_SECRET);
   const asana = clientOf('ASANA', values.ASANA_ID, values.ASANA_SECRET);
   const github = clientOf('GITHUB', values.GITHUB_ID, values.GITHUB_SECRET);
+  const gitHubApp = clientOf('GITHUB_APP', values.GITHUB_APP_ID, values.GITHUB_APP_SECRET);
   const openId = openIdOf(environment);
   const mail = mailOf(values);
   const hasOtherSignIn = google !== null || github !== null || openId.length > 0 || mail !== null;
@@ -133,6 +138,7 @@ export function readConfig(environment: Environment): Config {
     mail,
     google,
     github: github && { ...github, url: values.GITHUB_URL },
+    gitHubApp: gitHubApp && { ...gitHubApp, url: values.GITHUB_URL, webhookSecret: values.GITHUB_APP_WEBHOOK_SECRET },
     openId,
     asana: {
       url: values.ASANA_URL,
