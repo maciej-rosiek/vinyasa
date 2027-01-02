@@ -22,6 +22,7 @@ const MAX_SUGGESTIONS = 8;
 export interface RichTextEditorProps {
   body: RichNode;
   label: string;
+  workspace: string | undefined;
   placeholder?: string;
   autoFocus?: boolean;
   hasTables?: boolean;
@@ -32,7 +33,7 @@ export interface RichTextEditorProps {
 }
 
 export default function RichTextEditor(props: RichTextEditorProps) {
-  const { body, label, placeholder = '', autoFocus = false, hasTables = false } = props;
+  const { body, label, workspace, placeholder = '', autoFocus = false, hasTables = false } = props;
   const store = useStore();
   const [suggestion, setSuggestion] = useState<SuggestionProps<MentionItem, MentionNodeAttrs> | null>(null);
   const suggestionKey = useRef<((event: KeyboardEvent) => boolean) | null>(null);
@@ -49,8 +50,7 @@ export default function RichTextEditor(props: RichTextEditorProps) {
         hasTables,
         suggestion: {
           items: ({ query }) =>
-            store
-              .all('user')
+            (workspace === undefined ? store.all('user') : store.allIn(workspace, 'user'))
               .filter(({ name }) => matches(name, query))
               .toSorted(byName)
               .slice(0, MAX_SUGGESTIONS)
@@ -63,7 +63,7 @@ export default function RichTextEditor(props: RichTextEditorProps) {
           }),
         },
       }),
-    [store, placeholder, hasTables],
+    [store, workspace, placeholder, hasTables],
   );
 
   const editor = useEditor({

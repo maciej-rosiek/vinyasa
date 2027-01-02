@@ -23,6 +23,20 @@ const INDEXES: [{ name: string }, IndexSpecification][] = [
   [tables.entries, ['replica', 'kind', 'id', 'active', 'scope']],
   [tables.projectSyncs, ['webhook_key']],
   [tables.commandOutcomes, ['replica', 'user_id', 'temporary_id']],
+  [tables.ownMembers, ['person_id']],
+  [tables.ownInvitations, ['workspace_id']],
+  [tables.ownProjects, ['workspace_id']],
+  [tables.ownLabels, ['workspace_id']],
+  [tables.ownTasks, ['workspace_id', 'revision']],
+  [tables.ownTasks, ['parent_id']],
+  [tables.ownTasks, ['workspace_id', 'assignee_id']],
+  [tables.ownTasks, ['workspace_id', 'is_loose']],
+  [tables.ownPlacements, ['project_id']],
+  [tables.ownBlockers, ['blocker_id']],
+  [tables.ownActivities, ['task_id']],
+  [tables.ownFiles, ['task_id']],
+  [tables.ownNotifications, ['workspace_id', 'person_id', 'created_at']],
+  [tables.ownNotifications, ['task_id']],
 ];
 
 const scopedIdRow = z.object({ id: z.string(), scope: z.string() });

@@ -5,7 +5,7 @@ import { Copy, Ellipsis, Globe, Layers, Link2, Lock, Pencil, Trash2, UsersRound 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { ProjectMark } from '../pickers/options.tsx';
-import { useQuery, useRecord, useReplica } from '../replica/index.ts';
+import { useQuery, useRecord, useStore, useWorkspaceOf } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
 import { Button, IconButton } from '../ui/button.tsx';
 import { copyText } from '../ui/copy.ts';
@@ -76,14 +76,14 @@ export function ViewPage({ viewId }: { viewId: string }) {
 function SavedView({ view }: { view: View }) {
   const actions = useActions();
   const [, navigate] = useLocation();
-  const { session } = useReplica();
+  const { userIds } = useStore();
   const source = useMemo(() => sourceFrom(view.source), [view.source]);
   const saved = useMemo(() => parseDisplay(view.display, defaultDisplayOf(source)), [view.display, source]);
   const draft = useDraft(view.id);
   const display = useMemo(() => (draft ? parseDisplay(JSON.stringify({ ...saved, ...draft }), saved) : saved), [saved, draft]);
   const [isRenaming, setRenaming] = useState(false);
   const isChanged = !isDefaultDisplay(display, saved);
-  const isOwn = isOwnView(view, session.userId);
+  const isOwn = isOwnView(view, userIds);
   const isShared = view.sharing !== undefined;
   const canChange = isOwn || view.sharing === 'editable';
   const discard = () => discardDraft(view.id);
@@ -236,7 +236,8 @@ function ViewMenu(props: { canRename: boolean; canDelete: boolean; onRename(): v
 function ShareButton({ view, isOfProject }: { view: View; isOfProject: boolean }) {
   const actions = useActions();
   const [anchor, setAnchor] = useState<Element | null>(null);
-  const audience = isOfProject ? 'Everyone who sees the project' : 'Everyone in the workspace';
+  const workspace = useWorkspaceOf('view', view.id);
+  const audience = isOfProject ? 'Everyone who sees the project' : `Everyone in ${workspace?.name ?? 'the workspace'}`;
   const choices: (MenuOption & { sharing: ViewSharing | undefined })[] = [
     { id: PRIVATE, label: 'Only me', detail: 'Nobody else sees it', icon: <Lock size={SIZE} />, sharing: undefined },
     { id: 'readable', label: audience, detail: 'Only I can change it', icon: <UsersRound size={SIZE} />, sharing: 'readable' },
@@ -330,6 +331,6 @@ export function ViewTabs({ projectId, openedId }: { projectId: string; openedId:
   );
 }
 
-export function isOwnView({ ownerId }: View, userId: string): boolean {
-  return ownerId === undefined || ownerId === userId;
+export function isOwnView({ ownerId }: View, userIds: ReadonlySet<string>): boolean {
+  return ownerId === undefined || userIds.has(ownerId);
 }

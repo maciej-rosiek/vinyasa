@@ -6,7 +6,6 @@ const DAY_MS = 86_400_000;
 
 export interface Session {
   personId: string;
-  providerId: string | null;
 }
 
 export class Sessions {
@@ -18,13 +17,12 @@ export class Sessions {
     this.days = days;
   }
 
-  async start(personId: string, providerId: string | null): Promise<string> {
+  async start(personId: string): Promise<string> {
     const token = newToken();
     await this.#database.remove(tables.sessions, { expires_at: { below: Date.now() } });
     await this.#database.insert(tables.sessions, {
       token_hash: hashOfToken(token),
       person_id: personId,
-      provider: providerId,
       expires_at: Date.now() + this.days * DAY_MS,
     });
     return token;
@@ -38,11 +36,7 @@ export class Sessions {
     if (!session || (await findOne(this.#database, tables.signIns, { person_id: session.person_id, active: 0 }))) {
       return null;
     }
-    return { personId: session.person_id, providerId: session.provider };
-  }
-
-  async useProvider(token: string, providerId: string): Promise<void> {
-    await this.#database.update(tables.sessions, { token_hash: hashOfToken(token) }, { provider: providerId });
+    return { personId: session.person_id };
   }
 
   async endAllOf(personId: string): Promise<void> {

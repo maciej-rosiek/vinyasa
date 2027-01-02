@@ -1,4 +1,4 @@
-import { RECORD_KINDS } from '@vinyasa/core';
+import { RECORD_KINDS, WORKSPACE_ROLES } from '@vinyasa/core';
 import { z } from 'zod';
 
 export type Value = string | number | null;
@@ -31,16 +31,12 @@ export const tables = {
   ),
   people: table('people', ['id'], z.object({ id: text, email: text, email_verified: number, name: text })),
   identities: table('identities', ['method', 'subject'], z.object({ method: text, subject: text, person_id: text })),
-  connections: table(
-    'connections',
-    ['person_id', 'provider'],
-    z.object({ person_id: text, provider: text, user_id: text, workspace_id: text }),
+  openWorkspaces: table(
+    'open_workspaces',
+    ['person_id', 'provider', 'workspace_id'],
+    z.object({ person_id: text, provider: text, workspace_id: text, user_id: text, opened_at: number }),
   ),
-  sessions: table(
-    'sessions',
-    ['token_hash'],
-    z.object({ token_hash: text, person_id: text, provider: text.nullable(), expires_at: number }),
-  ),
+  sessions: table('sessions', ['token_hash'], z.object({ token_hash: text, person_id: text, expires_at: number })),
   signIns: table(
     'sign_ins',
     ['person_id'],
@@ -56,14 +52,12 @@ export const tables = {
   agentApps: table('agent_apps', ['id'], z.object({ id: text, name: text, redirect_urls: text, used_at: number })),
   agentRequests: table('agent_requests', ['id_hash'], z.object({ id_hash: text, data: text, expires_at: number })),
   agents: table(
-    'agents',
+    'connected_agents',
     ['id'],
     z.object({
       id: text,
       person_id: text,
-      provider: text,
-      user_id: text,
-      workspace_id: text,
+      workspaces: text,
       kind: z.enum(['app', 'token']),
       app_id: text.nullable(),
       name: text,
@@ -142,6 +136,79 @@ export const tables = {
       created_id: text.nullable(),
       temporary_id: text.nullable(),
       created_at: number,
+    }),
+  ),
+  ownWorkspaces: table('own_workspaces', ['id'], z.object({ id: text, name: text, prefix: text, last_number: number, created_at: number })),
+  ownMembers: table(
+    'own_members',
+    ['workspace_id', 'person_id'],
+    z.object({ workspace_id: text, person_id: text, role: z.enum(WORKSPACE_ROLES), joined_at: number }),
+  ),
+  ownInvitations: table(
+    'own_invitations',
+    ['token_hash'],
+    z.object({
+      token_hash: text,
+      id: text,
+      workspace_id: text,
+      email: text,
+      role: z.enum(WORKSPACE_ROLES),
+      invited_by: text,
+      expires_at: number,
+    }),
+  ),
+  ownProjects: table('own_projects', ['id'], z.object({ id: text, workspace_id: text, revision: number, data: text })),
+  ownLabels: table('own_labels', ['id'], z.object({ id: text, workspace_id: text, name: text, color: text })),
+  ownTasks: table(
+    'own_tasks',
+    ['id'],
+    z.object({
+      id: text,
+      workspace_id: text,
+      number,
+      revision: number,
+      parent_id: text.nullable(),
+      assignee_id: text.nullable(),
+      is_loose: number,
+      is_deleted: number,
+      data: text,
+    }),
+  ),
+  ownPlacements: table('own_placements', ['task_id', 'project_id'], z.object({ task_id: text, project_id: text, workspace_id: text })),
+  ownBlockers: table('own_blockers', ['task_id', 'blocker_id'], z.object({ task_id: text, blocker_id: text, workspace_id: text })),
+  ownActivities: table(
+    'own_activities',
+    ['id'],
+    z.object({
+      id: text,
+      workspace_id: text,
+      task_id: text,
+      kind: z.enum(['comment', 'event']),
+      author_id: text,
+      author_name: text,
+      created_at: number,
+      body: text,
+    }),
+  ),
+  ownFiles: table(
+    'own_files',
+    ['id'],
+    z.object({ id: text, workspace_id: text, task_id: text, name: text, type: text, created_at: number }),
+  ),
+  ownNotifications: table(
+    'own_notifications',
+    ['id'],
+    z.object({
+      id: text,
+      workspace_id: text,
+      person_id: text,
+      task_id: text,
+      title: text,
+      kind: z.enum(['comment', 'assigned', 'mention', 'completed']),
+      summary: text,
+      actor_id: text,
+      created_at: number,
+      is_read: number,
     }),
   ),
 };

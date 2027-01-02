@@ -1,20 +1,29 @@
 import type { Project } from '@vinyasa/core';
 import { STATUS_KIND_LABEL } from '@vinyasa/lists';
 import { ExternalLink } from 'lucide-react';
-import { useReplica } from '../replica/index.ts';
+import { useWorkspaceOf } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
 import { Dialog } from '../ui/dialog.tsx';
 import { StatusIcon } from '../ui/icons.tsx';
+import { isBuiltIn } from '../workspaces/built-in.ts';
+import { BuiltInProjectSettings } from './built-in-project-settings.tsx';
 
 export function ProjectSettings({ project, onClose }: { project: Project; onClose(): void }) {
   const actions = useActions();
-  const { session } = useReplica();
+  const workspace = useWorkspaceOf('project', project.id);
+  if (workspace && isBuiltIn(workspace)) {
+    return (
+      <Dialog label="Project settings" onClose={onClose} hasCloseButton className="w-[36rem]">
+        <BuiltInProjectSettings project={project} workspace={workspace} onClose={onClose} />
+      </Dialog>
+    );
+  }
   return (
     <Dialog label="Project settings" onClose={onClose} hasCloseButton className="w-[34rem]">
       <div className="max-h-[76vh] overflow-y-auto p-6">
         <h2 className="text-body font-semibold">{project.name}</h2>
         <p className="mt-1 text-ink-muted">
-          How this project from {session.provider.name} is shown here. These choices apply to everybody.
+          How this project from {workspace?.provider.name} is shown here. These choices apply to everybody.
         </p>
         <div className="mt-5 flex flex-col gap-4">
           {project.settings.map(({ key, label, help, value, choices }) => (
@@ -49,7 +58,7 @@ export function ProjectSettings({ project, onClose }: { project: Project; onClos
           ))}
         </ul>
         <a href={project.url} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-1.5 text-accent">
-          <ExternalLink size={13} /> Open in {session.provider.name}
+          <ExternalLink size={13} /> Open in {workspace?.provider.name}
         </a>
       </div>
     </Dialog>

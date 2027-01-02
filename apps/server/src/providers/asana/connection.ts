@@ -95,6 +95,8 @@ export function asanaConnection(options: ConnectionOptions): ProviderConnection 
   }
 
   return {
+    manager: null,
+
     background: () => asanaConnection({ ...options, rest: rest.onLane('background') }),
 
     async account(): Promise<Account> {
@@ -266,9 +268,10 @@ export function asanaConnection(options: ConnectionOptions): ProviderConnection 
       return tasks.map(({ gid, name }) => ({ id: gid, title: name }));
     },
 
-    async attachmentUrl(attachmentId) {
+    async attachment(attachmentId) {
       const attachment = await rest.get(`/attachments/${attachmentId}`, ATTACHMENT_FIELDS, attachmentSchema);
-      return attachment.download_url ?? attachment.view_url;
+      const url = attachment.download_url ?? attachment.view_url;
+      return url === null ? null : { kind: 'link', url };
     },
 
     async upload(taskId, file: UploadedFile) {

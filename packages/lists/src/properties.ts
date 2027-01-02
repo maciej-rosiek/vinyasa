@@ -9,14 +9,19 @@ export type PropertyField = `${typeof PREFIX}${string}`;
 
 export interface ListContext {
   projectId: string | null;
-  userId: string;
+  userIds: ReadonlySet<string>;
   properties: ReadonlyMap<PropertyField, Property>;
   keyFields: readonly PropertyField[];
   statusLabel: string;
   pullRequestsOf: ((taskId: string) => readonly PullRequest[]) | null;
 }
 
-export function listContextOf(records: Records, projectId: string | null, userId: string, hasPullRequests: boolean): ListContext {
+export function listContextOf(
+  records: Records,
+  projectId: string | null,
+  userIds: ReadonlySet<string>,
+  hasPullRequests: boolean,
+): ListContext {
   const project = projectId === null ? undefined : records.get('project', projectId);
   const projects = projectId === null ? records.all('project') : project ? [project] : [];
   const keyIds = new Set(projects.flatMap(({ keyPropertyIds = [] }) => keyPropertyIds));
@@ -25,7 +30,7 @@ export function listContextOf(records: Records, projectId: string | null, userId
   const sharedLabel = keyFields.length > 0 ? PROGRESS_LABEL : STATUS_LABEL;
   return {
     projectId,
-    userId,
+    userIds,
     properties,
     keyFields,
     statusLabel: projectId === null ? sharedLabel : (project?.statusLabel ?? STATUS_LABEL),

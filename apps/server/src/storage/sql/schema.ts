@@ -33,18 +33,18 @@ export function schema({ tableOptions }: { tableOptions: string }): string {
     PRIMARY KEY (method, subject)
   )${tableOptions};
 
-  CREATE TABLE IF NOT EXISTS connections (
+  CREATE TABLE IF NOT EXISTS open_workspaces (
     person_id TEXT NOT NULL REFERENCES people (id),
     provider TEXT NOT NULL,
-    user_id TEXT NOT NULL,
     workspace_id TEXT NOT NULL,
-    PRIMARY KEY (person_id, provider)
+    user_id TEXT NOT NULL,
+    opened_at BIGINT NOT NULL,
+    PRIMARY KEY (person_id, provider, workspace_id)
   )${tableOptions};
 
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     person_id TEXT NOT NULL REFERENCES people (id),
-    provider TEXT,
     expires_at BIGINT NOT NULL
   )${tableOptions};
 
@@ -71,12 +71,10 @@ export function schema({ tableOptions }: { tableOptions: string }): string {
   )${tableOptions};
   CREATE INDEX IF NOT EXISTS agent_requests_by_end ON agent_requests (expires_at);
 
-  CREATE TABLE IF NOT EXISTS agents (
+  CREATE TABLE IF NOT EXISTS connected_agents (
     id TEXT PRIMARY KEY,
     person_id TEXT NOT NULL REFERENCES people (id),
-    provider TEXT NOT NULL,
-    user_id TEXT NOT NULL,
-    workspace_id TEXT NOT NULL,
+    workspaces TEXT NOT NULL,
     kind TEXT NOT NULL,
     app_id TEXT,
     name TEXT NOT NULL,
@@ -85,7 +83,7 @@ export function schema({ tableOptions }: { tableOptions: string }): string {
     used_at BIGINT,
     expires_at BIGINT NOT NULL
   )${tableOptions};
-  CREATE INDEX IF NOT EXISTS agents_by_person ON agents (person_id);
+  CREATE INDEX IF NOT EXISTS connected_agents_by_person ON connected_agents (person_id);
 
   CREATE TABLE IF NOT EXISTS agent_tokens (
     token_hash TEXT PRIMARY KEY,
@@ -188,5 +186,118 @@ export function schema({ tableOptions }: { tableOptions: string }): string {
     PRIMARY KEY (replica, user_id, command_id)
   )${tableOptions};
   CREATE INDEX IF NOT EXISTS outcomes_by_temporary_id ON command_outcomes (replica, user_id, temporary_id);
+
+  CREATE TABLE IF NOT EXISTS own_workspaces (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    prefix TEXT NOT NULL,
+    last_number BIGINT NOT NULL,
+    created_at BIGINT NOT NULL
+  )${tableOptions};
+
+  CREATE TABLE IF NOT EXISTS own_members (
+    workspace_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    joined_at BIGINT NOT NULL,
+    PRIMARY KEY (workspace_id, person_id)
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS own_members_by_person ON own_members (person_id);
+
+  CREATE TABLE IF NOT EXISTS own_invitations (
+    token_hash TEXT PRIMARY KEY,
+    id TEXT NOT NULL,
+    workspace_id TEXT NOT NULL,
+    email TEXT NOT NULL,
+    role TEXT NOT NULL,
+    invited_by TEXT NOT NULL,
+    expires_at BIGINT NOT NULL
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS own_invitations_by_workspace ON own_invitations (workspace_id);
+
+  CREATE TABLE IF NOT EXISTS own_projects (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    revision BIGINT NOT NULL,
+    data TEXT NOT NULL
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS own_projects_by_workspace ON own_projects (workspace_id);
+
+  CREATE TABLE IF NOT EXISTS own_labels (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS own_labels_by_workspace ON own_labels (workspace_id);
+
+  CREATE TABLE IF NOT EXISTS own_tasks (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    number BIGINT NOT NULL,
+    revision BIGINT NOT NULL,
+    parent_id TEXT,
+    assignee_id TEXT,
+    is_loose INTEGER NOT NULL,
+    is_deleted INTEGER NOT NULL,
+    data TEXT NOT NULL
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS own_tasks_by_revision ON own_tasks (workspace_id, revision);
+  CREATE INDEX IF NOT EXISTS own_tasks_by_parent ON own_tasks (parent_id);
+  CREATE INDEX IF NOT EXISTS own_tasks_by_assignee ON own_tasks (workspace_id, assignee_id);
+  CREATE INDEX IF NOT EXISTS own_loose_tasks ON own_tasks (workspace_id, is_loose);
+
+  CREATE TABLE IF NOT EXISTS own_placements (
+    task_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    workspace_id TEXT NOT NULL,
+    PRIMARY KEY (task_id, project_id)
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS own_placements_by_project ON own_placements (project_id);
+
+  CREATE TABLE IF NOT EXISTS own_blockers (
+    task_id TEXT NOT NULL,
+    blocker_id TEXT NOT NULL,
+    workspace_id TEXT NOT NULL,
+    PRIMARY KEY (task_id, blocker_id)
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS own_blockers_by_blocker ON own_blockers (blocker_id);
+
+  CREATE TABLE IF NOT EXISTS own_activities (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    author_id TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    body TEXT NOT NULL
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS own_activities_by_task ON own_activities (task_id);
+
+  CREATE TABLE IF NOT EXISTS own_files (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    created_at BIGINT NOT NULL
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS own_files_by_task ON own_files (task_id);
+
+  CREATE TABLE IF NOT EXISTS own_notifications (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    is_read INTEGER NOT NULL
+  )${tableOptions};
+  CREATE INDEX IF NOT EXISTS own_notifications_by_person ON own_notifications (workspace_id, person_id, created_at);
+  CREATE INDEX IF NOT EXISTS own_notifications_by_task ON own_notifications (task_id);
 `;
 }

@@ -54,6 +54,17 @@ export class Replica {
     return result;
   }
 
+  async erase(userIds: readonly string[]): Promise<void> {
+    await this.change(async (draft) => {
+      for (const userId of userIds) {
+        await draft.setGrants(userId, new Set());
+      }
+      await draft.queries.remove(tables.records, { replica: this.id });
+      await draft.queries.remove(tables.entries, { replica: this.id });
+      await draft.queries.remove(tables.commandOutcomes, { replica: this.id });
+    });
+  }
+
   async read<Kind extends RecordKind>(kind: Kind, id: string): Promise<RecordTypes[Kind] | null> {
     const data = (await readStored(this.#database, this.id, [{ kind, id }])).get(keyOf({ kind, id }))?.data;
     return data ? parseRecord<Kind>(data) : null;

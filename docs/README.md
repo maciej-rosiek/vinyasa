@@ -13,6 +13,7 @@
 
 **Task trackers**
 
+- [The built-in tracker](providers/vinyasa.md): workspaces that live on your server, for you or a small team
 - [Asana](providers/asana.md): how to connect it, and how its tasks become issues
 
 **Pull requests**

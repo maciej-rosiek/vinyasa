@@ -18,6 +18,7 @@ export interface PropertyEditorProps {
 }
 
 export function PropertyEditor({ task, property, value, emptyLabel = 'Empty', onChanged }: PropertyEditorProps) {
+  const store = useStore();
   const [anchor, setAnchor] = useState<Element | null>(null);
   const { change, toggle } = usePropertyChange(() => idsWithSelection(task.id), property, onChanged);
   if (property.type === 'number' || property.type === 'text') {
@@ -37,6 +38,7 @@ export function PropertyEditor({ task, property, value, emptyLabel = 'Empty', on
       {anchor && (
         <PropertyMenu
           anchor={anchor}
+          workspaces={store.workspacesOf([task])}
           property={property}
           value={value}
           onChange={change}
@@ -62,9 +64,19 @@ export function PropertyPicker({
 
 function OpenedProperty({ tasks, property, ...menu }: Pick<MenuProps, 'anchor' | 'onClose'> & { tasks: Task[]; property: Property }) {
   const { change, toggle } = usePropertyChange(() => tasks.map(({ id }) => id), property);
+  const store = useStore();
   const values = tasks.map((task) => valueOf(task, property));
   const isCommon = new Set(values.map(String)).size === 1;
-  return <PropertyMenu {...menu} property={property} value={isCommon ? values[0] : undefined} onChange={change} onToggle={toggle} />;
+  return (
+    <PropertyMenu
+      {...menu}
+      workspaces={store.workspacesOf(tasks)}
+      property={property}
+      value={isCommon ? values[0] : undefined}
+      onChange={change}
+      onToggle={toggle}
+    />
+  );
 }
 
 function usePropertyChange(targets: () => string[], { id: propertyId }: Property, onChanged?: () => void) {
@@ -162,11 +174,12 @@ function PropertyMenu(props: {
   property: Property;
   value: PropertyValue | undefined;
   onChange(value: PropertyValue): void;
+  workspaces: string[];
   onToggle(optionId: string, on: boolean): void;
   onClose(): void;
 }) {
-  const { anchor, property, value, onChange, onToggle, onClose } = props;
-  const users = useUserOptions(undefined, { withNone: false });
+  const { anchor, workspaces, property, value, onChange, onToggle, onClose } = props;
+  const users = useUserOptions(undefined, { withNone: false, workspaces });
   const chosen = Array.isArray(value) ? value : [];
   const isMultiple = property.type === 'multiSelect' || property.type === 'people';
   const options: MenuOption[] =

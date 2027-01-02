@@ -1,10 +1,10 @@
-import type { Person, ProviderInfo } from '@vinyasa/core';
+import type { Person, WorkspaceOverview } from '@vinyasa/core';
 import { useEffect } from 'react';
 import { api } from '../replica/index.ts';
-import { Button } from '../ui/button.tsx';
-import { Card, Problem, TokenForm, WIDE, clearNotice, useAttempt } from './form.tsx';
+import { AddWorkspace, NewWorkspaceForm } from '../workspaces/add-workspace.tsx';
+import { Card, Problem, clearNotice, useAttempt } from './form.tsx';
 
-export function ConnectPage({ person, providers, onChanged }: { person: Person; providers: ProviderInfo[]; onChanged(): Promise<void> }) {
+export function ConnectPage({ person, overview, onChanged }: { person: Person; overview: WorkspaceOverview; onChanged(): Promise<void> }) {
   const { problem, isBusy, attempt } = useAttempt();
   useEffect(clearNotice, []);
   const then = (work: () => Promise<void>) =>
@@ -12,21 +12,22 @@ export function ConnectPage({ person, providers, onChanged }: { person: Person; 
       await work();
       await onChanged();
     });
+  const hasOthers = overview.closed.length + overview.providers.length > 0;
   return (
-    <Card title={providers.length === 1 ? `Connect your ${providers[0]?.name} account` : 'Connect your account'}>
-      <p className="mb-2 text-center text-ink-muted">
-        Everything you do here happens under your own name there, with the access that you have there.
-      </p>
-      {providers.map((provider) => (
-        <div key={provider.id} className="flex flex-col gap-3">
-          {provider.oauth && (
-            <Button variant="primary" className={WIDE} onClick={() => location.assign(`/api/connect/${provider.id}`)}>
-              Connect {provider.name}
-            </Button>
-          )}
-          {provider.token && <TokenForm provider={provider} isBusy={isBusy} onSubmit={then} />}
-        </div>
-      ))}
+    <Card title="Choose where you work">
+      {overview.mayCreate && (
+        <>
+          <p className="text-center text-ink-muted">Create a workspace here, for yourself or for a team.</p>
+          <NewWorkspaceForm isBusy={isBusy} onAdd={then} />
+        </>
+      )}
+      {overview.mayCreate && hasOthers && <div className="my-2 border-t border-line" />}
+      {overview.providers.length > 0 && (
+        <p className="text-center text-ink-muted">
+          In a connected tracker, everything you do happens under your own name, with the access that you have there.
+        </p>
+      )}
+      <AddWorkspace overview={overview} isBusy={isBusy} onAdd={then} />
       <Problem message={problem} />
       <p className="mt-4 text-center text-ink-faint">
         Signed in as {person.email}.{' '}

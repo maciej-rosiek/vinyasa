@@ -30,6 +30,8 @@ Your organization keeps its task tracker as the place where the work lives. Viny
 - **Lists, tables and boards.** Group, sort and filter them by any field, choose the columns, change many issues at once, and share the views that your team needs.
 - **The keyboard for everything.** `Ctrl K` finds any issue or command, `Ctrl Z` takes a change back, `?` shows all shortcuts.
 - **Pull requests next to the issue.** Read the changes, review, edit and merge, with your own account at [GitHub](https://vinyasa-org.github.io/vinyasa/docs/code-hosts/github).
+- **Several workspaces at once.** Your lists, your inbox and the search show the issues of all of them together.
+- **No tracker needed.** Create a [workspace in Vinyasa itself](https://vinyasa-org.github.io/vinyasa/docs/providers/vinyasa), for you or a small team, and use it next to the others.
 - **Only your projects.** The sidebar has the projects that you work in and your favorites. The others are one search away.
 - **An inbox** for what happened on your issues.
 - **Your own account.** Everybody acts as themselves, so names, permissions and private projects stay as they are.
@@ -61,6 +63,7 @@ Open <http://localhost:4800> and choose "Open the demo workspace". It has 2,000 
 
 | Task tracker | |
 | --- | --- |
+| Built in | Works. [About it](https://vinyasa-org.github.io/vinyasa/docs/providers/vinyasa) |
 | Asana | Works. [Set it up](https://vinyasa-org.github.io/vinyasa/docs/providers/asana) |
 | Jira and others | Not there yet. [Add one](https://vinyasa-org.github.io/vinyasa/docs/architecture#add-a-provider) |
 

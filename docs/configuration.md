@@ -1,6 +1,6 @@
 # Configuration
 
-Vinyasa reads environment variables, or a `.env` file in the folder where it starts. Only `ORIGIN` and a task tracker are needed.
+Vinyasa reads environment variables, or a `.env` file in the folder where it starts. Only `ORIGIN` and a way to sign in are needed.
 
 ## Server
 
@@ -8,7 +8,7 @@ Vinyasa reads environment variables, or a `.env` file in the folder where it sta
 | --- | --- | --- |
 | `ORIGIN` | `http://localhost:4800` | The address that people open |
 | `ADDRESS`, `PORT` | `127.0.0.1`, `4800` | Where the server listens |
-| `DATA` | `data` | The folder of the SQLite database and of the key file |
+| `DATA` | `data` | The folder of the SQLite database, of the key file and of the files in built-in workspaces |
 | `DATABASE_URL` | SQLite in `DATA` | Another database, see [Database](#database) |
 | `SECRET` | a key file in `DATA` | Encrypts the tokens of the task tracker in the database. Changing it disconnects everybody |
 | `WEBHOOKS` | on with an `https` origin | `1` or `0`. Without webhooks, changes in the task tracker are polled |
@@ -27,13 +27,20 @@ For MongoDB, without a name in the address the database is `vinyasa`. Add `?auth
 
 Vinyasa creates its tables when it starts. With `DATABASE_URL`, `SECRET` must be set too, because the key file does not move with the database. Make one with `openssl rand -base64 32` and keep it as long as the database.
 
-Changing the database does not copy the data. The issues are synced again. People sign in again, and their saved views, favorites and project settings start empty.
+> [!WARNING]
+> Changing the database does not copy the data. [Built-in workspaces](providers/vinyasa.md) are not in the new database.
+
+The issues of a connected tracker are synced again. People sign in again, and their saved views, favorites and project settings start empty.
 
 To add a database to the code, write one file in `apps/server/src/storage/databases/` and add it to the list in `index.ts`. When it understands `ON CONFLICT` and `RETURNING`, it can use the SQL that is there. Without SQL, take `mongo.ts` as the example. It needs transactions.
 
 ## Task tracker
 
 Each provider has its own settings: [Asana](providers/asana.md#settings).
+
+`OWN_WORKSPACES` is on by default: people can create workspaces that live on this server, in the [built-in tracker](providers/vinyasa.md). `0` turns that off.
+
+To run only the built-in tracker, set no Asana app and `ASANA_TOKENS=0`, and choose a [sign-in method](#sign-in-methods).
 
 ## Pull requests
 

@@ -160,7 +160,7 @@ async function placeInStatuses(
 }
 
 async function placeBelowParent(bench: Workbench, tasks: Task[], parentId: string, place: Place): Promise<void> {
-  const { records, engine, member } = bench;
+  const { records } = bench;
   const parent = await bench.task(parentId);
   if (tasks.some(({ id }) => bench.isDescendant(parent, id))) {
     throw new ToolProblem('An issue cannot be below itself');
@@ -168,7 +168,7 @@ async function placeBelowParent(bench: Workbench, tasks: Task[], parentId: strin
   if (place.kind === 'beside' && place.neighbor.parentId !== parentId) {
     throw new ToolProblem(`"${place.neighbor.title}" is not a sub-issue of "${parent.title}"`);
   }
-  await engine.loadSubIssues(member, [parentId]);
+  await bench.loadSubIssues([parentId]);
   await records.refresh();
   const siblings = sortedChildren(records, parentId).map(({ id }) => id);
   const command = (taskId: string, next: Neighbors): Command => ({ type: 'placeSubIssue', taskId, parentId, ...next });

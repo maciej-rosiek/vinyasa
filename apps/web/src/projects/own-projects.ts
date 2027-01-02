@@ -1,10 +1,10 @@
 import type { Project } from '@vinyasa/core';
 import { byName } from '@vinyasa/lists';
-import { useQuery, useReplica } from '../replica/index.ts';
+import { useQuery } from '../replica/index.ts';
 import type { Store } from '../replica/index.ts';
 
-export function isOwn({ ownerId, memberIds }: Project, userId: string): boolean {
-  return ownerId === userId || memberIds.includes(userId);
+export function isOwn({ ownerId, memberIds }: Project, userIds: ReadonlySet<string>): boolean {
+  return (ownerId !== null && userIds.has(ownerId)) || memberIds.some((id) => userIds.has(id));
 }
 
 export function favoriteProjectIds(store: Store): ReadonlySet<string> {
@@ -12,14 +12,13 @@ export function favoriteProjectIds(store: Store): ReadonlySet<string> {
   return new Set(favorites.map(({ projectId }) => projectId));
 }
 
-export function byRelevance(store: Store, userId: string): (left: Project, right: Project) => number {
+export function byRelevance(store: Store): (left: Project, right: Project) => number {
   const favorites = favoriteProjectIds(store);
-  const rank = (project: Project) => (favorites.has(project.id) ? 0 : isOwn(project, userId) ? 1 : 2);
+  const rank = (project: Project) => (favorites.has(project.id) ? 0 : isOwn(project, store.userIds) ? 1 : 2);
   return (left, right) => rank(left) - rank(right) || byName(left, right);
 }
 
 export function useSidebarProjects(): { favorites: Project[]; own: Project[] } {
-  const { session } = useReplica();
   return useQuery(
     ['project', 'favorite'],
     (store) => {
@@ -28,10 +27,10 @@ export function useSidebarProjects(): { favorites: Project[]; own: Project[] } {
         favorites: [...favoriteIds].flatMap((id) => store.get('project', id) ?? []),
         own: store
           .all('project')
-          .filter((project) => isOwn(project, session.userId) && !favoriteIds.has(project.id))
+          .filter((project) => isOwn(project, store.userIds) && !favoriteIds.has(project.id))
           .toSorted(byName),
       };
     },
-    [session.userId],
+    [],
   );
 }

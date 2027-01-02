@@ -3,18 +3,28 @@ import { beforeEach, describe, expect, test } from 'vite-plus/test';
 import { Store } from './store.ts';
 
 const PROJECT = 'project-1';
+const WORKSPACE = 'asana:1';
+const OTHER_WORKSPACE = 'vinyasa:2';
 
 let store: Store;
 
 beforeEach(() => {
-  store = new Store({ userId: 'ada', userName: 'Ada' });
-  store.receive([projectLine(1), taskLine('task-1', 2, { title: 'Draw the map' })]);
+  store = new Store({
+    userIds: new Map([
+      [WORKSPACE, 'ada'],
+      [OTHER_WORKSPACE, 'ada-2'],
+    ]),
+    userName: 'Ada',
+  });
+  store.receive([projectLine(1), taskLine('task-1', 2, { title: 'Draw the map' })], WORKSPACE);
 });
 
 describe('the local store', () => {
   test('shows a change at once, and the answer of the server replaces it', () => {
     // given
-    store.begin([{ id: 'command-1', command: { type: 'updateTask', taskId: 'task-1', changes: { title: 'Draw a better map' } } }]);
+    store.begin([
+      { workspace: WORKSPACE, id: 'command-1', command: { type: 'updateTask', taskId: 'task-1', changes: { title: 'Draw a better map' } } },
+    ]);
     const shown = store.get('task', 'task-1')?.title;
 
     // when
@@ -28,8 +38,8 @@ describe('the local store', () => {
   test('takes a refused change back and keeps the ones that still wait', () => {
     // given
     store.begin([
-      { id: 'command-1', command: { type: 'updateTask', taskId: 'task-1', changes: { title: 'Refused' } } },
-      { id: 'command-2', command: { type: 'updateTask', taskId: 'task-1', changes: { priority: 1 } } },
+      { workspace: WORKSPACE, id: 'command-1', command: { type: 'updateTask', taskId: 'task-1', changes: { title: 'Refused' } } },
+      { workspace: WORKSPACE, id: 'command-2', command: { type: 'updateTask', taskId: 'task-1', changes: { priority: 1 } } },
     ]);
 
     // when
@@ -42,8 +52,8 @@ describe('the local store', () => {
   test('moves waiting changes of a new issue to the id that Asana gave it', () => {
     // given
     store.begin([
-      { id: 'command-1', command: creating('new-1') },
-      { id: 'command-2', command: { type: 'updateTask', taskId: 'new-1', changes: { priority: 1 } } },
+      { workspace: WORKSPACE, id: 'command-1', command: creating('new-1') },
+      { workspace: WORKSPACE, id: 'command-2', command: { type: 'updateTask', taskId: 'new-1', changes: { priority: 1 } } },
     ]);
 
     // when
@@ -62,12 +72,33 @@ describe('the local store', () => {
 
   test('ignores an answer that is older than what it has', () => {
     // when
-    store.receive([taskLine('task-1', 1, { title: 'Old title' })]);
+    store.receive([taskLine('task-1', 1, { title: 'Old title' })], WORKSPACE);
 
     // then
     expect(store.get('task', 'task-1')?.title).toBe('Draw the map');
   });
+
+  test('keeps the records of two workspaces apart, with their own revisions', () => {
+    // given
+    store.receive([taskLine('task-9', 900, { title: 'Of the other workspace' }), personLine('grace', 900)], OTHER_WORKSPACE);
+
+    // when
+    store.receive([personLine('grace', 5)], WORKSPACE);
+    store.receive([{ kind: 'user', id: 'grace', revision: 901, data: null }], OTHER_WORKSPACE);
+    store.begin([{ workspace: OTHER_WORKSPACE, id: 'command-1', command: { ...creating('new-1'), projectId: null } }]);
+
+    // then
+    expect(store.get('user', 'grace')).toBeDefined();
+    expect(store.isIn(OTHER_WORKSPACE, 'user', 'grace')).toBe(false);
+    expect(store.workspaceOf('task', 'task-9')).toBe(OTHER_WORKSPACE);
+    expect(store.workspaceOf('task', 'new-1')).toBe(OTHER_WORKSPACE);
+    expect(store.get('task', 'new-1')?.creatorId).toBe('ada-2');
+  });
 });
+
+function personLine(id: string, revision: number): RecordLine {
+  return { kind: 'user', id, revision, data: { id, name: id, email: null, photo: null } };
+}
 
 function creating(taskId: string) {
   return {

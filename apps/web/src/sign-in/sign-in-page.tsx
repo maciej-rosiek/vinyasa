@@ -5,9 +5,11 @@ import type { SubmitEvent } from 'react';
 import { api } from '../replica/index.ts';
 import { Button } from '../ui/button.tsx';
 import { GitHubMark, GoogleMark } from './brand-marks.tsx';
+import type { OpenedInvitation } from './invitation.ts';
 import { Card, Field, Problem, TokenForm, WIDE, clearNotice, useAttempt } from './form.tsx';
 
-export function SignInPage({ options, onSignedIn }: { options: SignInOptions; onSignedIn(): Promise<void> }) {
+export function SignInPage(props: { options: SignInOptions; invitation: OpenedInvitation | null; onSignedIn(): Promise<void> }) {
+  const { options, invitation, onSignedIn } = props;
   const { problem, isBusy, attempt } = useAttempt();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [email, setEmail] = useState('');
@@ -45,6 +47,13 @@ export function SignInPage({ options, onSignedIn }: { options: SignInOptions; on
   const hasForms = options.email || tokenProviders.length > 0;
   return (
     <Card title="Sign in to Vinyasa">
+      {invitation?.state === 'valid' && (
+        <p className="text-center text-ink-muted">
+          Sign in as <strong className="font-medium text-ink">{invitation.preview.email}</strong> to join {invitation.preview.workspaceName}
+          .
+        </p>
+      )}
+      {invitation?.state === 'refused' && <p className="text-center text-ink-muted">{invitation.message}.</p>}
       {demoToken !== null && demoProvider && (
         <Button
           variant="primary"

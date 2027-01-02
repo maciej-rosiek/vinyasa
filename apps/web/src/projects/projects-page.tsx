@@ -1,7 +1,7 @@
 import { isClosed } from '@vinyasa/core';
-import type { Project, ProjectHealth, Team } from '@vinyasa/core';
+import type { OpenWorkspace, Project, Team } from '@vinyasa/core';
 import { byName, dayLabel, matches } from '@vinyasa/lists';
-import { Search } from 'lucide-react';
+import { Lock, Plus, Search } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { useLocation } from 'wouter';
@@ -14,15 +14,10 @@ import { Button } from '../ui/button.tsx';
 import { SharedValue, useSharedValue } from '../ui/keyed-state.ts';
 import { useScrollMemory } from '../ui/scroll-memory.ts';
 import { FavoriteButton } from './favorite-button.tsx';
+import { builtInWorkspacesOf, isBuiltIn } from '../workspaces/built-in.ts';
+import { HEALTH } from './health.ts';
+import { newProjectIsOpen } from './new-project.tsx';
 import { favoriteProjectIds, isOwn } from './own-projects.ts';
-
-const HEALTH: Record<ProjectHealth, { label: string; color: string }> = {
-  onTrack: { label: 'On track', color: '#4aa564' },
-  atRisk: { label: 'At risk', color: '#d9a22b' },
-  offTrack: { label: 'Off track', color: '#d9534f' },
-  onHold: { label: 'On hold', color: '#6f8fc9' },
-  complete: { label: 'Complete', color: '#5b62d6' },
-};
 
 export type ProjectTab = 'all' | 'mine' | 'favorites';
 
@@ -37,12 +32,15 @@ const projectQuery = new SharedValue('');
 interface ProjectEntry {
   project: Project;
   team: Team | undefined;
+  workspace: OpenWorkspace | undefined;
   total: number;
   done: number;
 }
 
 export function ProjectsPage({ tab }: { tab: ProjectTab }) {
   const [, navigate] = useLocation();
+  const { session } = useReplica();
+  const canCreate = builtInWorkspacesOf(session).length > 0;
   const query = useSharedValue(projectQuery);
   const entries = useProjectEntries(tab, query);
   const [highlighted, setHighlighted] = useState(0);
@@ -96,7 +94,13 @@ export function ProjectsPage({ tab }: { tab: ProjectTab }) {
             </span>
           </>
         }
-      />
+      >
+        {canCreate && (
+          <Button onClick={() => newProjectIsOpen.set(true)}>
+            <Plus size={13} /> New project
+          </Button>
+        )}
+      </ScreenHeader>
       <label className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line px-5 text-ink-faint">
         <Search size={15} className="shrink-0" />
         <input
@@ -121,8 +125,10 @@ export function ProjectsPage({ tab }: { tab: ProjectTab }) {
         {entries.length === 0 && <p className="px-5 py-6 text-ink-faint">{emptyMessage(tab, query)}</p>}
         {entries.map((entry, index) => (
           <Fragment key={entry.project.id}>
-            {(index === 0 || entry.team?.id !== entries[index - 1]?.team?.id) && (
-              <h2 className="flex h-9 items-center bg-hover px-5 font-medium text-ink-muted">{entry.team?.name ?? 'Other projects'}</h2>
+            {(index === 0 || groupKeyOf(entry) !== groupKeyOf(entries[index - 1])) && (
+              <h2 className="flex h-9 items-center bg-hover px-5 font-medium text-ink-muted">
+                {groupNameOf(entry, session.workspaces.length > 1)}
+              </h2>
             )}
             <ProjectRow {...entry} isHighlighted={index === highlighted && query !== ''} />
           </Fragment>
@@ -130,6 +136,15 @@ export function ProjectsPage({ tab }: { tab: ProjectTab }) {
       </div>
     </>
   );
+}
+
+function groupKeyOf(entry: ProjectEntry | undefined): string {
+  return `${entry?.workspace?.key ?? ''}/${entry?.team?.id ?? ''}`;
+}
+
+function groupNameOf({ team, workspace }: ProjectEntry, hasOthers: boolean): string {
+  const teamName = team?.name ?? (workspace && isBuiltIn(workspace) ? undefined : 'Other projects');
+  return [...(hasOthers || teamName === undefined ? [workspace?.name] : []), teamName].filter((part) => part !== undefined).join(' · ');
 }
 
 function emptyMessage(tab: ProjectTab, query: string): string {
@@ -140,21 +155,25 @@ function emptyMessage(tab: ProjectTab, query: string): string {
 }
 
 function useProjectEntries(tab: ProjectTab, query: string): ProjectEntry[] {
-  const { session } = useReplica();
+  const replica = useReplica();
   const visible = useQuery(
     ['project', 'team', 'user', 'favorite'],
     (store) => {
       const favoriteIds = favoriteProjectIds(store);
       return store
         .all('project')
-        .filter((project) => tab === 'all' || (tab === 'mine' ? isOwn(project, session.userId) : favoriteIds.has(project.id)))
-        .map((project) => ({ project, team: store.get('team', project.teamId ?? '') }))
+        .filter((project) => tab === 'all' || (tab === 'mine' ? isOwn(project, store.userIds) : favoriteIds.has(project.id)))
+        .map((project) => ({
+          project,
+          team: store.get('team', project.teamId ?? ''),
+          workspace: replica.workspaceOf('project', project.id),
+        }))
         .filter(({ project, team }) =>
           matches(`${project.name} ${team?.name ?? ''} ${store.get('user', project.ownerId ?? '')?.name ?? ''}`, query),
         )
-        .toSorted(byTeamThenName);
+        .toSorted(byWorkspaceThenTeam(replica.store.workspaces));
     },
-    [tab, query, session.userId],
+    [tab, query, replica],
   );
   return useQuery(
     ['task'],
@@ -167,7 +186,14 @@ function useProjectEntries(tab: ProjectTab, query: string): ProjectEntry[] {
   );
 }
 
-function byTeamThenName(left: Pick<ProjectEntry, 'project' | 'team'>, right: Pick<ProjectEntry, 'project' | 'team'>): number {
+type UncountedEntry = Omit<ProjectEntry, 'total' | 'done'>;
+
+function byWorkspaceThenTeam(keys: string[]): (left: UncountedEntry, right: UncountedEntry) => number {
+  const rank = ({ workspace }: UncountedEntry) => keys.indexOf(workspace?.key ?? '');
+  return (left, right) => rank(left) - rank(right) || byTeamThenName(left, right);
+}
+
+function byTeamThenName(left: UncountedEntry, right: UncountedEntry): number {
   if (left.team?.id === right.team?.id) {
     return byName(left.project, right.project);
   }
@@ -196,6 +222,7 @@ function ProjectRow({ project, total, done, isHighlighted }: ProjectEntry & { is
       <span className="flex min-w-0 flex-1 items-center gap-2.5">
         <ProjectMark color={project.color} size={16} />
         <span className="truncate font-medium">{project.name}</span>
+        {project.isPrivate === true && <Lock size={12} className="shrink-0 text-ink-faint" aria-label="Private" />}
         <FavoriteButton projectId={project.id} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
       </span>
       <span className="flex w-28 items-center gap-2 text-ink-muted max-lg:hidden">
@@ -216,7 +243,7 @@ function ProjectRow({ project, total, done, isHighlighted }: ProjectEntry & { is
           </>
         )}
       </span>
-      <OpenInProviderOnHover url={project.url} className="absolute right-2.5" />
+      <OpenInProviderOnHover kind="project" record={project} className="absolute right-2.5" />
     </div>
   );
 }

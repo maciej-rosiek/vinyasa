@@ -1,8 +1,9 @@
-import type { SearchResult } from '@vinyasa/core';
 import { byName, findTasks, matches } from '@vinyasa/lists';
 import {
+  Building2,
   CircleUserRound,
   Folder,
+  FolderPlus,
   GitPullRequest,
   Inbox,
   Keyboard,
@@ -19,8 +20,10 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { useLocation } from 'wouter';
 import { ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
+import { newProjectIsOpen } from '../projects/new-project.tsx';
 import { byRelevance } from '../projects/own-projects.ts';
-import { api, useReplica, useStore } from '../replica/index.ts';
+import { useReplica, useStore } from '../replica/index.ts';
+import type { FoundTask } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
 import { openComposer } from '../tasks/composer-state.ts';
 import { targetIds } from '../tasks/targets.ts';
@@ -29,6 +32,7 @@ import { StatusIcon } from '../ui/icons.tsx';
 import { SharedValue, useSharedValue } from '../ui/keyed-state.ts';
 import { Key } from '../ui/menu.tsx';
 import { theme } from '../ui/theme.ts';
+import { builtInWorkspacesOf } from '../workspaces/built-in.ts';
 import { helpIsOpen } from './help.tsx';
 import { sidebarIsOpen } from './screen-header.tsx';
 
@@ -162,11 +166,23 @@ function useCommands(): Entry[] {
             },
           ]),
       { id: 'create', section, label: 'Create new issue', icon: <SquarePen size={SIZE} />, hint: 'C', run: () => openComposer() },
+      ...(builtInWorkspacesOf(session).length > 0
+        ? [
+            {
+              id: 'createProject',
+              section,
+              label: 'Create new project',
+              icon: <FolderPlus size={SIZE} />,
+              run: () => newProjectIsOpen.set(true),
+            },
+          ]
+        : []),
       go('/inbox', 'Go to inbox', <Inbox size={SIZE} />, 'G I'),
       go('/my-issues', 'Go to my issues', <CircleUserRound size={SIZE} />, 'G M'),
       ...(session.codeHost ? [go('/reviews', 'Go to reviews', <GitPullRequest size={SIZE} />, 'G R')] : []),
       go('/projects', 'Go to projects', <Folder size={SIZE} />, 'G P'),
       go('/all', 'Go to all issues', <ListTodo size={SIZE} />, 'G A'),
+      go('/workspaces', 'Go to workspaces', <Building2 size={SIZE} />),
       { id: 'undo', section, label: 'Undo the last change', icon: <Undo2 size={SIZE} />, hint: 'Ctrl Z', run: () => actions.undo() },
       { id: 'light', section, label: 'Use the light theme', icon: <Sun size={SIZE} />, run: () => theme.set('light') },
       { id: 'dark', section, label: 'Use the dark theme', icon: <Moon size={SIZE} />, run: () => theme.set('dark') },
@@ -208,7 +224,6 @@ function useFoundViews(query: string): Entry[] {
 
 function useFoundProjects(query: string): Entry[] {
   const store = useStore();
-  const { session } = useReplica();
   const [, navigate] = useLocation();
   return useMemo(
     () =>
@@ -217,7 +232,7 @@ function useFoundProjects(query: string): Entry[] {
         : store
             .all('project')
             .filter(({ name }) => matches(name, query))
-            .toSorted(byRelevance(store, session.userId))
+            .toSorted(byRelevance(store))
             .slice(0, 5)
             .map(({ id, name, color }) => ({
               id: `project/${id}`,
@@ -226,15 +241,15 @@ function useFoundProjects(query: string): Entry[] {
               icon: <ProjectMark color={color} />,
               run: () => navigate(`/project/${id}`),
             })),
-    [store, query, session, navigate],
+    [store, query, navigate],
   );
 }
 
 function useFoundTasks(query: string): Entry[] {
-  const store = useStore();
-  const { session } = useReplica();
+  const replica = useReplica();
+  const { session, store } = replica;
   const [, navigate] = useLocation();
-  const [remote, setRemote] = useState<SearchResult[]>([]);
+  const [remote, setRemote] = useState<FoundTask[]>([]);
   useEffect(() => {
     setRemote([]);
     if (query.trim().length < 3) {
@@ -242,14 +257,15 @@ function useFoundTasks(query: string): Entry[] {
     }
     const cancel = new AbortController();
     const timer = setTimeout(() => {
-      api.search(query, cancel.signal).then(setRemote, () => undefined);
+      replica.search(query, cancel.signal).then(setRemote, () => undefined);
     }, REMOTE_DELAY_MS);
     return () => {
       clearTimeout(timer);
       cancel.abort();
     };
-  }, [query]);
+  }, [replica, query]);
   return useMemo(() => {
+    const nameOf = (key: string) => session.workspaces.find((workspace) => workspace.key === key)?.name ?? '';
     const local = findTasks(store, query, MAX_TASKS);
     const knownIds = new Set(local.map(({ id }) => id));
     const open = (id: string) => () => navigate(`/issue/${id}`);
@@ -263,9 +279,9 @@ function useFoundTasks(query: string): Entry[] {
       })),
       ...remote
         .filter(({ id }) => !knownIds.has(id))
-        .map(({ id, title }) => ({
+        .map(({ id, title, workspace }) => ({
           id,
-          section: `More from ${session.provider.name}`,
+          section: `More from ${nameOf(workspace)}`,
           label: title,
           icon: <StatusIcon kind="backlog" />,
           run: open(id),

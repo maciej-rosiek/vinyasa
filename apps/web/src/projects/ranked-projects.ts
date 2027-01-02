@@ -14,17 +14,19 @@ export interface RankedProject {
 }
 
 export interface RankingContext {
-  userId: string;
   selectedIds: readonly string[];
   parentIds: readonly string[];
+  workspaces?: readonly string[] | undefined;
 }
 
-export function rankedProjects(store: Store, { userId, selectedIds, parentIds }: RankingContext): RankedProject[] {
+export function rankedProjects(store: Store, { selectedIds, parentIds, workspaces }: RankingContext): RankedProject[] {
   const parentProjectIds = new Set(parentIds.flatMap((id) => store.get('task', id)?.placements ?? []).map(({ projectId }) => projectId));
-  const scores = recentWorkOf(store, userId);
+  const scores = recentWorkOf(store);
   parentProjectIds.forEach((id) => scores.set(id, (scores.get(id) ?? 0) + PARENT_SCORE));
 
-  const projects = store.all('project').toSorted(byRelevance(store, userId));
+  const projects = (workspaces?.flatMap((workspace) => store.allIn(workspace, 'project')) ?? store.all('project')).toSorted(
+    byRelevance(store),
+  );
   const favoriteIds = favoriteProjectIds(store);
   const scoreOf = ({ id }: Project) => scores.get(id) ?? 0;
   const suggested = projects
@@ -35,7 +37,7 @@ export function rankedProjects(store: Store, { userId, selectedIds, parentIds }:
 
   const isSelected = ({ id }: Project) => selectedIds.includes(id);
   const others = projects.filter((project) => !isSelected(project) && !suggestedIds.has(project.id));
-  const isMine = (project: Project) => favoriteIds.has(project.id) || isOwn(project, userId);
+  const isMine = (project: Project) => favoriteIds.has(project.id) || isOwn(project, store.userIds);
   const inSection = (section: RankedProject['section']) => (project: Project) => ({
     project,
     section,
@@ -49,11 +51,12 @@ export function rankedProjects(store: Store, { userId, selectedIds, parentIds }:
   ];
 }
 
-function recentWorkOf(store: Store, userId: string): Map<string, number> {
+function recentWorkOf(store: Store): Map<string, number> {
   const since = new Date(Date.now() - RECENT_DAYS * DAY_MS).toISOString();
+  const isMe = (id: string | null) => id !== null && store.userIds.has(id);
   const counts = new Map<string, number>();
   for (const { assigneeId, creatorId, updatedAt, placements } of store.all('task')) {
-    if ((assigneeId === userId || creatorId === userId) && updatedAt > since) {
+    if ((isMe(assigneeId) || isMe(creatorId)) && updatedAt > since) {
       placements.forEach(({ projectId }) => counts.set(projectId, (counts.get(projectId) ?? 0) + 1));
     }
   }

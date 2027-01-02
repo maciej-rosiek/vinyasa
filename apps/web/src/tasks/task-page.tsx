@@ -9,9 +9,10 @@ import { SelectionBar } from '../lists/selection-bar.tsx';
 import { Notice } from '../lists/task-screen.tsx';
 import { ProjectMark } from '../pickers/options.tsx';
 import { openPicker } from '../pickers/picker-state.ts';
-import { useQuery, useRecord, useReplica } from '../replica/index.ts';
+import { useQuery, useRecord, useReplica, useWorkspaceOf } from '../replica/index.ts';
 import { RichTextEditor, RichTextView } from '../rich-text/index.tsx';
 import { BackLink } from '../shell/back-link.tsx';
+import { useProviderPage } from '../shell/open-in-provider.tsx';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
@@ -62,6 +63,7 @@ export function TaskPage({ taskId, isInList = true }: { taskId: string; isInList
 
 function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
   const replica = useReplica();
+  const providerPage = useProviderPage('task', task);
   const parent = useRecord('task', task.parentId);
   const shownProjectId = useQuery(['task'], (store) => fieldProjectIds(store, task)[0] ?? null, [task]);
   const shownProject = useRecord('project', shownProjectId);
@@ -91,7 +93,7 @@ function TaskDetails({ task, isInList }: { task: Task; isInList: boolean }) {
   return (
     <div data-opened-task="" className="relative flex min-h-0 flex-1 flex-col">
       <ScreenHeader
-        url={task.url}
+        providerPage={providerPage}
         title={
           <>
             {isInList && <BackLink projectId={shownProject?.id ?? null} />}
@@ -185,7 +187,7 @@ function TaskTitle({ task }: { task: Task }) {
 
 function TaskDescription({ task, onFiles }: { task: Task; onFiles(files: File[]): void }) {
   const actions = useActions();
-  const { session } = useReplica();
+  const workspace = useWorkspaceOf('task', task.id);
   const description = useRecord('description', task.id);
   const latestId = useQuery(['task'], (store) => store.realId(task.id), [task.id]);
   const { change, flush } = useDelayedSave(
@@ -199,7 +201,7 @@ function TaskDescription({ task, onFiles }: { task: Task; onFiles(files: File[])
       <div className="mt-4">
         <RichTextView body={description.body} />
         <p className="mt-3 text-mini text-ink-faint">
-          This description has an embedded object or special formatting that only {session.provider.name} can edit, so nothing gets lost.{' '}
+          This description has an embedded object or special formatting that only {workspace?.provider.name} can edit, so nothing gets lost.{' '}
           <a href={task.url} target="_blank" rel="noreferrer" className="text-accent">
             Edit it there
           </a>
@@ -212,6 +214,7 @@ function TaskDescription({ task, onFiles }: { task: Task; onFiles(files: File[])
       <RichTextEditor
         hasTables
         label="Description"
+        workspace={workspace?.key}
         placeholder="Add a description..."
         body={description.body}
         onChange={change}

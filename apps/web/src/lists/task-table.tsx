@@ -327,7 +327,7 @@ export const TableRow = memo(function TableRow({
           {task.title}
         </span>
         <TreeCount task={task} toggleId={toggleId} branch={branch} onToggle={onToggle} />
-        <OpenInProviderOnHover url={task.url} className="absolute right-1.5" />
+        <OpenInProviderOnHover kind="task" record={task} className="absolute right-1.5" />
       </div>
       {columns.map(({ field }, index) => (
         <div

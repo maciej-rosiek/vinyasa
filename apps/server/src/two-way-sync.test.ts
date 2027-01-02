@@ -189,7 +189,7 @@ describe('visibility', () => {
 
     // when
     world.formerMemberIds.add(grace.gid);
-    await graceClient.request(`/api/tasks/${task.gid}/open`, { method: 'POST' });
+    await graceClient.request(`/api/w/${harness.key}/tasks/${task.gid}/open`, { method: 'POST' });
 
     // then
     await graceClient.until(() => graceClient.all('task').length === 0 && graceClient.all('project').length === 0, 'Grace has nothing');

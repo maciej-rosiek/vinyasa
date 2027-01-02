@@ -1,11 +1,11 @@
-import { focusSchema } from '@vinyasa/core';
+import { HOME, focusSchema } from '@vinyasa/core';
 import type { LiveMessage } from '@vinyasa/core';
 import { parse } from 'hono/utils/cookie';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
-import type { Member, SyncEngine } from '../sync/index.ts';
+import type { Reader, SyncEngine } from '../sync/index.ts';
 import { isSameOrigin } from './origin.ts';
 import { SESSION_COOKIE } from './sign-in.ts';
 
@@ -17,15 +17,17 @@ const MAX_MESSAGE_BYTES = 16_384;
 export interface LiveOptions {
   engine: SyncEngine;
   ownOrigin: string;
-  memberFor(token: string | undefined): Promise<Member | null>;
+  readerFor(token: string | undefined, workspaceKey: string): Promise<Reader | null>;
 }
 
-export function serveLive(server: Server, { engine, ownOrigin, memberFor }: LiveOptions): { close(): void } {
+export function serveLive(server: Server, { engine, ownOrigin, readerFor }: LiveOptions): { close(): void } {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
 
   async function accept(request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
-    const isAllowed = request.url === LIVE_PATH && isSameOrigin(request.headers.origin, request.headers.host, ownOrigin);
-    const member = isAllowed ? await memberFor(parse(request.headers.cookie ?? '')[SESSION_COOKIE]) : null;
+    const { pathname, searchParams } = new URL(request.url ?? '', ownOrigin);
+    const isAllowed = pathname === LIVE_PATH && isSameOrigin(request.headers.origin, request.headers.host, ownOrigin);
+    const sessionToken = parse(request.headers.cookie ?? '')[SESSION_COOKIE];
+    const member = isAllowed ? await readerFor(sessionToken, searchParams.get('workspace') ?? HOME) : null;
     if (!member) {
       socket.end('HTTP/1.1 401 Unauthorized\r\nconnection: close\r\n\r\n');
       return;
@@ -49,7 +51,7 @@ export function serveLive(server: Server, { engine, ownOrigin, memberFor }: Live
   };
 }
 
-function connect(engine: SyncEngine, member: Member, socket: WebSocket): void {
+function connect(engine: SyncEngine, member: Reader, socket: WebSocket): void {
   let isAlive = true;
   let announcement: NodeJS.Timeout | undefined;
   const send = (message: LiveMessage) => socket.send(JSON.stringify(message));

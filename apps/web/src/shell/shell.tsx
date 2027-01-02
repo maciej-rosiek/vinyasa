@@ -1,7 +1,7 @@
 import { keyPropertiesOf } from '@vinyasa/lists';
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Redirect, Route, Switch, useLocation } from 'wouter';
-import { AgentsPage } from '../agents/agents-page.tsx';
+import { NewProjectHost } from '../projects/new-project.tsx';
 import { InboxPage } from '../inbox/inbox-page.tsx';
 import { AllIssuesPage, MyIssuesPage, ProjectPage } from '../lists/pages.tsx';
 import { ViewPage } from '../lists/views.tsx';
@@ -10,7 +10,7 @@ import { anchorOfTask, openPicker } from '../pickers/picker-state.ts';
 import type { PickerKind } from '../pickers/picker-state.ts';
 import { TaskPickerHost } from '../pickers/task-picker.tsx';
 import { ProjectsPage } from '../projects/projects-page.tsx';
-import { useReplica } from '../replica/index.ts';
+import { useStore } from '../replica/index.ts';
 import { PullRequestPage } from '../reviews/pull-request-page.tsx';
 import { ReviewsPage } from '../reviews/reviews-page.tsx';
 import { preloadEditor } from '../rich-text/index.tsx';
@@ -28,6 +28,12 @@ import { sidebarIsOpen } from './screen-header.tsx';
 import { Sidebar } from './sidebar.tsx';
 import { usePageTitle } from './use-page-title.ts';
 
+const AgentsPage = lazy(async () => ({ default: (await import('../agents/agents-page.tsx')).AgentsPage }));
+const WorkspacesPage = lazy(async () => ({ default: (await import('../workspaces/workspaces-page.tsx')).WorkspacesPage }));
+const WorkspaceSettingsPage = lazy(async () => ({
+  default: (await import('../workspaces/workspace-settings-page.tsx')).WorkspaceSettingsPage,
+}));
+
 export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> }) {
   useGlobalShortcuts();
   usePageTitle();
@@ -35,34 +41,41 @@ export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> 
   useEffect(preloadEditor, []);
   return (
     <div className="flex h-full">
-      <Sidebar onSessionChanged={onSessionChanged} />
+      <Sidebar />
       <main className="m-2 ml-0 flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-panel max-md:ml-2">
-        <Switch>
-          <Route path="/inbox/:id?">{({ id }) => <InboxPage notificationId={id ?? null} />}</Route>
-          <Route path="/my-issues/:tab?">
-            {({ tab }) => <MyIssuesPage tab={tab === 'created' || tab === 'subscribed' ? tab : 'assigned'} />}
-          </Route>
-          <Route path="/all">{() => <AllIssuesPage />}</Route>
-          <Route path="/projects/:tab?">{({ tab }) => <ProjectsPage tab={tab === 'mine' || tab === 'favorites' ? tab : 'all'} />}</Route>
-          <Route path="/project/:id">{({ id }) => <ProjectPage key={id} projectId={id} />}</Route>
-          <Route path="/view/:id">{({ id }) => <ViewPage viewId={id} />}</Route>
-          <Route path="/issue/:id">{({ id }) => <TaskPage taskId={id} />}</Route>
-          <Route path="/reviews/:tab?">{({ tab }) => <ReviewsPage tab={tab === 'all' ? 'all' : 'mine'} />}</Route>
-          <Route path="/review/:owner/:name/:number/:tab?">
-            {({ owner, name, number, tab }) => (
-              <PullRequestPage
-                address={{ repository: `${owner}/${name}`, number: Number(number) }}
-                tab={tab === 'changes' ? 'changes' : 'overview'}
-              />
-            )}
-          </Route>
-          <Route path="/agents">{() => <AgentsPage />}</Route>
-          <Route path="/">{() => <Redirect to="/my-issues" replace />}</Route>
-          <Route>{() => <Notice message="There is nothing here." />}</Route>
-        </Switch>
+        <Suspense>
+          <Switch>
+            <Route path="/inbox/:id?">{({ id }) => <InboxPage notificationId={id ?? null} />}</Route>
+            <Route path="/my-issues/:tab?">
+              {({ tab }) => <MyIssuesPage tab={tab === 'created' || tab === 'subscribed' ? tab : 'assigned'} />}
+            </Route>
+            <Route path="/all">{() => <AllIssuesPage />}</Route>
+            <Route path="/projects/:tab?">{({ tab }) => <ProjectsPage tab={tab === 'mine' || tab === 'favorites' ? tab : 'all'} />}</Route>
+            <Route path="/project/:id">{({ id }) => <ProjectPage key={id} projectId={id} />}</Route>
+            <Route path="/view/:id">{({ id }) => <ViewPage viewId={id} />}</Route>
+            <Route path="/issue/:id">{({ id }) => <TaskPage taskId={id} />}</Route>
+            <Route path="/reviews/:tab?">{({ tab }) => <ReviewsPage tab={tab === 'all' ? 'all' : 'mine'} />}</Route>
+            <Route path="/review/:owner/:name/:number/:tab?">
+              {({ owner, name, number, tab }) => (
+                <PullRequestPage
+                  address={{ repository: `${owner}/${name}`, number: Number(number) }}
+                  tab={tab === 'changes' ? 'changes' : 'overview'}
+                />
+              )}
+            </Route>
+            <Route path="/agents">{() => <AgentsPage />}</Route>
+            <Route path="/workspaces">{() => <WorkspacesPage onSessionChanged={onSessionChanged} />}</Route>
+            <Route path="/workspace/:key">
+              {({ key }) => <WorkspaceSettingsPage key={key} workspaceKey={decodeURIComponent(key)} onSessionChanged={onSessionChanged} />}
+            </Route>
+            <Route path="/">{() => <Redirect to="/my-issues" replace />}</Route>
+            <Route>{() => <Notice message="There is nothing here." />}</Route>
+          </Switch>
+        </Suspense>
       </main>
       <TaskPickerHost />
       <ComposerHost />
+      <NewProjectHost />
       <CommandMenuHost />
       <HelpHost />
       <ImageViewerHost />
@@ -72,7 +85,7 @@ export function Shell({ onSessionChanged }: { onSessionChanged(): Promise<void> 
 
 function useGlobalShortcuts(): void {
   const actions = useActions();
-  const { session, store } = useReplica();
+  const store = useStore();
   const [path, navigate] = useLocation();
   const pick = (kind: PickerKind) => () => {
     const taskIds = targetIds();
@@ -88,7 +101,7 @@ function useGlobalShortcuts(): void {
     'shift+p': pick('project'),
     'shift+d': pick('dueOn'),
     'shift+e': pick('estimate'),
-    i: () => actions.update(targetIds(), { assigneeId: session.userId }),
+    i: () => actions.assignToMe(targetIds()),
     o: () => openInProvider(),
     delete: () => remove(),
     'mod+backspace': () => remove(),

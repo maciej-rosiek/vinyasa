@@ -54,7 +54,10 @@ test('a person signs in with an OpenID issuer and then connects Asana', async ()
 
   // then
   expect(beforeConnecting).toMatchObject({ state: 'unconnected', person: { email: GRACE.email, name: GRACE.name } });
-  expect(await session()).toMatchObject({ state: 'connected', session: { userId: '102', person: { email: GRACE.email } } });
+  expect(await session()).toMatchObject({
+    state: 'connected',
+    session: { workspaces: [{ userId: '102' }], person: { email: GRACE.email } },
+  });
 });
 
 test('GitHub and a mail link with the same verified address lead to the same person', async () => {
@@ -83,7 +86,7 @@ test('GitHub and a mail link with the same verified address lead to the same per
 
   // then
   expect(first.status).toBe(200);
-  expect(await session(otherBrowser)).toMatchObject({ state: 'connected', session: { userId: '102' } });
+  expect(await session(otherBrowser)).toMatchObject({ state: 'connected', session: { workspaces: [{ userId: '102' }] } });
   expect(second.status).toBe(400);
 });
 
@@ -128,7 +131,7 @@ test('without another sign-in, the OAuth of Asana signs the person in', async ()
   // then
   expect(options).toMatchObject({ options: { methods: [{ id: 'asana' }], tokenProviders: [] } });
   expect(withToken.status).toBe(404);
-  expect(await session()).toMatchObject({ state: 'connected', session: { userId: '101', workspace: { name: 'Demo workspace' } } });
+  expect(await session()).toMatchObject({ state: 'connected', session: { workspaces: [{ userId: '101', name: 'Demo workspace' }] } });
 });
 
 test('with another sign-in, an Asana token alone opens nothing', async () => {

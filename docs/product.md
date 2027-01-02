@@ -6,6 +6,8 @@ For people and coding agents who change Vinyasa. It says what the product is, wh
 
 An organization has a task tracker, and it stays the place where the work lives. Its people want a faster and calmer app. Vinyasa is that app, and speed is the main reason to use it: a client on top of the tracker that they already have, with sync in both directions. Nobody has to migrate, and colleagues who stay in the tracker see no difference.
 
+Who has no tracker, or wants a place of their own next to it, creates a workspace in Vinyasa itself: for one person or a small team. All workspaces of a person, from every tracker, show together in the same lists.
+
 It is open source and made for any organization, not for one.
 
 ## Principles
@@ -44,6 +46,7 @@ The code and the app use the same words for all trackers.
 
 | Word | Meaning |
 | --- | --- |
+| Workspace | The issues, projects and people of one tracker. A person can have several open at the same time |
 | Issue (`Task` in the code) | A piece of work. A sub-issue is an issue with a parent |
 | Placement | An issue in one project, with its status and position there. An issue can have several, or none |
 | Status, status kind | A project has its own statuses. The kind (triage, backlog, unstarted, started, completed, canceled) is the same everywhere |
@@ -52,17 +55,24 @@ The code and the app use the same words for all trackers.
 | Display | Layout, grouping, ordering, filter and columns of a list |
 | View | A source and a display, saved under a name, private or shared |
 | Command | A change that a person makes |
-| Provider | The adapter to one task tracker |
+| Provider | The adapter to one task tracker. The built-in provider keeps the issues in our own database |
 | Code host | The adapter to one service with pull requests |
 | Agent | A program that works with the issues of one person through MCP, for example a coding agent |
 | Replica | The copy of a workspace: on the server for all its people, in the browser for one person |
+| Home | One more replica for each person, for what belongs to no workspace: their pull requests |
 
 ## Decisions
 
 | Decision | Why |
 | --- | --- |
 | The tracker is the source of truth, our database is a mirror that can be rebuilt | No migration, no second truth |
-| Views, favorites and project settings live only in Vinyasa | Trackers have no fitting place for them. With the connections of the people, this is the only data that a backup must save |
+| The built-in tracker is a provider like the others, with its own tables behind the same port | The rest of the app stays the same for all trackers, and the mirror can still be rebuilt |
+| The built-in tracker is for one person and small teams | An organization with a tracker keeps it. Fields of their own, automation and teams inside of a workspace stay out |
+| The workspaces of a person are joined in the browser. Each has its own copy, its own outbox and its own connection | The server never mixes the access of two accounts, and a tracker that is down stops only its own workspace |
+| An issue stays in its workspace. People, labels, projects and blockers of another one cannot be added to it | Each tracker knows only its own |
+| People come into a built-in workspace only by an invitation to their address | Signing in to the server must not open the work of others |
+| An agent works only in the workspaces that the person chose for it | A workspace that a person opens later is not part of what they approved |
+| Views, favorites and project settings live only in Vinyasa | Trackers have no fitting place for them. With the connections of the people and the built-in workspaces, this is the only data that a backup must save |
 | Everybody uses their own account in the tracker, there is no bot account | Names, permissions and private projects stay right |
 | Sign-in is separate from the connection to the tracker | An organization has its own identity service |
 | Providers, sign-in methods, mail services and databases are adapters | Each organization has others. Asana is only the first provider |
@@ -86,7 +96,7 @@ The code and the app use the same words for all trackers.
 
 ## Not planned
 
-- A task tracker of our own, without a provider behind it.
+- Moving issues from one tracker to another.
 - Portfolios, goals, forms and automation rules.
 - Native mobile and desktop apps. The web app must work in a narrow window.
 - Several servers for one database.
@@ -99,6 +109,9 @@ The code and the app use the same words for all trackers.
 - Screen readers do not announce a move with the arrow keys.
 - The header of a shared view with unsaved changes is crowded.
 - A sub-issue without a project has only the statuses To do and Done of its own, also when its project uses a status field. That field is shown among its fields.
+- A person who is in two workspaces with two accounts is two people in the groups and the menus. "Me" means both.
+- A view that is not of a project belongs to the first open workspace, and is shared with its people.
+- The built-in tracker sends all completed issues to the browser, and the key of its issues cannot change.
 
 - Pull requests: no expanding of lines around a change, no comments on several lines, no marks inside of a changed line, no notifications in the inbox, no button to update a branch, no request to a new team.
 - A merge is not optimistic: the button waits for the answer of the code host.

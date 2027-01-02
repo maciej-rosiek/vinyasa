@@ -72,8 +72,7 @@ function Header({ pullRequest, tabs, children }: { pullRequest: PullRequest; tab
   const { session } = useReplica();
   return (
     <ScreenHeader
-      url={pullRequest.url}
-      urlOwner={session.codeHost?.name}
+      providerPage={{ url: pullRequest.url, owner: session.codeHost?.name ?? 'the code host' }}
       title={
         <>
           <BackLink from="review" />

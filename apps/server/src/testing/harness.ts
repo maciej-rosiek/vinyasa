@@ -1,3 +1,4 @@
+import { HOME } from '@vinyasa/core';
 import type { Command, CommandOutcome, PullLine, RecordKind, RecordTypes } from '@vinyasa/core';
 import { World, startFakeAsana } from '@vinyasa/fake-asana';
 import type { FakeAsana } from '@vinyasa/fake-asana';
@@ -32,7 +33,9 @@ export interface Harness {
   world: World;
   server: RunningServer;
   url: string;
+  key: string;
   signIn(token: string): Promise<TestClient>;
+  open(cookie: string, key: string): TestClient;
   close(): Promise<void>;
 }
 
@@ -44,8 +47,16 @@ export async function startHarness(world: World, environment: Record<string, str
   const config = readConfig({ PORT: '0', ASANA_URL: asana.url, DATA: dataDirectory, ...database, ...environment });
   const server = await startServer(config, { ...FAST_PACE, ...pace });
   const url = `http://127.0.0.1:${server.port}`;
+  const key = `asana:${world.workspace.gid}`;
   const clients: TestClient[] = [];
+  const open = (cookie: string, workspaceKey: string) => {
+    const client = new TestClient(url, cookie, workspaceKey);
+    clients.push(client);
+    return client;
+  };
   return {
+    key,
+    open,
     asana,
     world,
     server,
@@ -59,9 +70,7 @@ export async function startHarness(world: World, environment: Record<string, str
       if (!answer.ok) {
         throw new Error(await answer.text());
       }
-      const client = new TestClient(url, (answer.headers.get('set-cookie') ?? '').split(';')[0] ?? '');
-      clients.push(client);
-      return client;
+      return open((answer.headers.get('set-cookie') ?? '').split(';')[0] ?? '', key);
     },
     async close() {
       clients.forEach((client) => client.leave());
@@ -75,23 +84,23 @@ export async function startHarness(world: World, environment: Record<string, str
 
 export class TestClient {
   readonly cookie: string;
+  readonly key: string;
   readonly #url: string;
   readonly #records = new Map<string, unknown>();
   #socket: WebSocket | undefined;
+  #home: WebSocket | undefined;
+  #homeCursor = 0;
   cursor = 0;
 
-  constructor(url: string, cookie: string) {
+  constructor(url: string, cookie: string, key: string) {
     this.#url = url;
     this.cookie = cookie;
+    this.key = key;
   }
 
   async join(projectIds: string[] = []): Promise<void> {
-    const socket = new WebSocket(`${this.#url.replace('http', 'ws')}/api/live`, { headers: { cookie: this.cookie } });
-    this.#socket = socket;
-    await new Promise((resolve, reject) => {
-      socket.once('open', resolve);
-      socket.once('error', reject);
-    });
+    this.#socket = await this.#connect(this.key);
+    this.#home = await this.#connect(HOME);
     this.focus(projectIds);
   }
 
@@ -101,6 +110,7 @@ export class TestClient {
 
   leave(): void {
     this.#socket?.terminate();
+    this.#home?.terminate();
   }
 
   request(path: string, init: RequestInit = {}): Promise<Response> {
@@ -112,18 +122,18 @@ export class TestClient {
   }
 
   async pull(): Promise<PullLine[]> {
-    const answer = await this.request('/api/pull', { method: 'POST', body: JSON.stringify({ cursor: this.cursor }) });
-    const text = await answer.text();
-    const lines = text
-      .split('\n')
-      .filter((line) => line !== '')
-      .map((line): PullLine => JSON.parse(line));
-    lines.forEach((line) => this.#apply(line));
+    const lines = await this.#pull(`/api/w/${this.key}/pull`, this.cursor);
+    this.cursor = lines.find((line) => 'cursor' in line)?.cursor ?? this.cursor;
+    const homeLines = await this.#pull('/api/home/pull', this.#homeCursor);
+    this.#homeCursor = homeLines.find((line) => 'cursor' in line)?.cursor ?? this.#homeCursor;
     return lines;
   }
 
   async run(command: Command, id: string = randomUUID()): Promise<CommandOutcome> {
-    const answer = await this.request('/api/commands', { method: 'POST', body: JSON.stringify({ commands: [{ id, command }] }) });
+    const answer = await this.request(`/api/w/${this.key}/commands`, {
+      method: 'POST',
+      body: JSON.stringify({ commands: [{ id, command }] }),
+    });
     const outcomes: CommandOutcome[] = JSON.parse(await answer.text());
     const [outcome] = outcomes;
     if (!outcome) {
@@ -162,9 +172,31 @@ export class TestClient {
     throw new Error(`gave up waiting until ${description}`);
   }
 
+  async #connect(key: string): Promise<WebSocket> {
+    const address = `${this.#url.replace('http', 'ws')}/api/live?workspace=${encodeURIComponent(key)}`;
+    const socket = new WebSocket(address, { headers: { cookie: this.cookie } });
+    await new Promise((resolve, reject) => {
+      socket.once('open', resolve);
+      socket.once('error', reject);
+    });
+    return socket;
+  }
+
+  async #pull(path: string, cursor: number): Promise<PullLine[]> {
+    const answer = await this.request(path, { method: 'POST', body: JSON.stringify({ cursor }) });
+    if (!answer.ok) {
+      return [];
+    }
+    const lines = (await answer.text())
+      .split('\n')
+      .filter((line) => line !== '')
+      .map((line): PullLine => JSON.parse(line));
+    lines.forEach((line) => this.#apply(line));
+    return lines;
+  }
+
   #apply(line: PullLine): void {
     if ('cursor' in line) {
-      this.cursor = line.cursor;
       return;
     }
     const key = `${line.kind}/${line.id}`;

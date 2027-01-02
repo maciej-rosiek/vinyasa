@@ -1,4 +1,4 @@
-import type { PullRequest, RecordKind, RecordTypes } from '@vinyasa/core';
+import type { OpenWorkspace, PullRequest, RecordKind, RecordTypes } from '@vinyasa/core';
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
 import type { Replica } from './replica.ts';
 import type { Store } from './store.ts';
@@ -21,6 +21,12 @@ export function useRecord<Kind extends RecordKind>(kind: Kind, id: string | null
   const store = useStore();
   const subscribe = useCallback((listener: () => void) => (id === null ? () => {} : store.onRecord(kind, id, listener)), [store, kind, id]);
   return useSyncExternalStore(subscribe, () => (id === null ? undefined : store.get(kind, id)));
+}
+
+export function useWorkspaceOf(kind: RecordKind, id: string | null): OpenWorkspace | undefined {
+  const replica = useReplica();
+  useRecord(kind, id);
+  return id === null ? undefined : replica.workspaceOf(kind, id);
 }
 
 export function usePullRequestsOf(taskId: string): readonly PullRequest[] {

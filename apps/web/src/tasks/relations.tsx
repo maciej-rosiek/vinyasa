@@ -17,14 +17,16 @@ const MAX_FOUND = 12;
 export function Relations({ task }: { task: Task }) {
   const actions = useActions();
   const store = useStore();
+  const workspace = store.workspaceOf('task', task.id);
   const thread = useRecord('thread', task.id);
   const [anchor, setAnchor] = useState<Element | null>(null);
   const find = useCallback(
     (query: string): MenuOption[] =>
-      findTasks(store, query, MAX_FOUND)
-        .filter(({ id }) => id !== task.id)
+      findTasks(store, query, Infinity)
+        .filter(({ id }) => id !== task.id && store.workspaceOf('task', id) === workspace)
+        .slice(0, MAX_FOUND)
         .map(({ id, title, key, statusKind }) => ({ id, label: title, hint: key ?? undefined, icon: <StatusIcon kind={statusKind} /> })),
-    [store, task.id],
+    [store, task.id, workspace],
   );
   if (!thread) {
     return null;

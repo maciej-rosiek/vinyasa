@@ -1,6 +1,6 @@
 import type { PullRequest, RecordKind, RecordTypes, Task } from '@vinyasa/core';
 import type { Records } from '@vinyasa/lists';
-import type { Member } from './member.ts';
+import type { Reader } from './member.ts';
 
 const MAX_MEMBERS = 50;
 const IDLE_MS = 900_000;
@@ -8,7 +8,7 @@ const IDLE_MS = 900_000;
 type Maps = { [Kind in RecordKind]: Map<string, RecordTypes[Kind]> };
 
 export class MemberRecords implements Records {
-  readonly #member: Member;
+  readonly #member: Reader;
   readonly #maps: Maps = {
     user: new Map(),
     team: new Map(),
@@ -28,7 +28,7 @@ export class MemberRecords implements Records {
   #cursor = 0;
   #refreshing: Promise<void> = Promise.resolve();
 
-  constructor(member: Member) {
+  constructor(member: Reader) {
     this.#member = member;
   }
 
@@ -98,7 +98,7 @@ export class MemberRecords implements Records {
 export class RecordsOfMembers {
   readonly #known = new Map<string, { records: MemberRecords; usedAt: number }>();
 
-  async of(member: Member): Promise<MemberRecords> {
+  async of(member: Reader): Promise<MemberRecords> {
     const key = `${member.replica.id}/${member.userId}`;
     const records = this.#known.get(key)?.records ?? new MemberRecords(member);
     this.#known.delete(key);

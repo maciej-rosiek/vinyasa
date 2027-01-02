@@ -1,26 +1,24 @@
+import { HOME } from '@vinyasa/core';
 import type { Auth } from './auth/index.ts';
-import type { Accounts, SyncEngine } from './sync/index.ts';
+import type { SyncEngine } from './sync/index.ts';
 
 const CHECKS_PER_INTERVAL = 12;
 
 export interface SignInCheckOptions {
   auth: Auth;
-  accounts: Accounts;
   engine: SyncEngine;
 }
 
-export function startSignInChecks({ auth, accounts, engine }: SignInCheckOptions, intervalMs: number): { stop(): Promise<void> } {
+export function startSignInChecks({ auth, engine }: SignInCheckOptions, intervalMs: number): { stop(): Promise<void> } {
   const { signIns, sessions, people } = auth;
   let running: Promise<void> | null = null;
 
   async function signOut(personId: string): Promise<void> {
     await sessions.endAllOf(personId);
-    for (const { id } of accounts.providers()) {
-      const link = await people.connection(personId, id);
-      if (link) {
-        engine.disconnect(id, link.userId);
-      }
+    for (const { providerId, userId, workspaceId } of await people.openWorkspaces(personId)) {
+      engine.disconnect(providerId, userId, workspaceId);
     }
+    engine.disconnect(HOME, personId);
   }
 
   async function check(): Promise<void> {

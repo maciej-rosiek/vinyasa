@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
 import { ApprovePage } from './agents/approve-page.tsx';
 import { ReplicaContext, useConnection } from './replica/index.ts';
-import { useSession } from './session.ts';
+import { signOut, useSession } from './session.ts';
 import { Shell } from './shell/shell.tsx';
 import { ConnectPage } from './sign-in/connect-page.tsx';
+import { useInvitation } from './sign-in/invitation.ts';
+import { JoinPage } from './sign-in/join-page.tsx';
 import { RedeemPage } from './sign-in/redeem-page.tsx';
 import { SignInPage } from './sign-in/sign-in-page.tsx';
 import { Actions, ActionsContext } from './tasks/actions.ts';
@@ -22,10 +24,28 @@ export function App() {
 
 function Screen() {
   const { view, replica, reload } = useSession();
+  const { invitation, forget } = useInvitation();
   const actions = useMemo(() => (replica ? new Actions(replica) : null), [replica]);
 
   if (location.pathname === '/sign-in' && location.hash.length > 1 && view.state !== 'loading') {
     return <RedeemPage token={location.hash.slice(1)} onSignedIn={reload} />;
+  }
+  if (invitation && (view.state === 'unconnected' || view.state === 'connected')) {
+    return (
+      <JoinPage
+        invitation={invitation}
+        person={view.state === 'connected' ? view.session.person : view.person}
+        onJoined={async () => {
+          await reload();
+          forget();
+        }}
+        onSignOut={async () => {
+          await signOut();
+          await reload();
+        }}
+        onDismiss={forget}
+      />
+    );
   }
   switch (view.state) {
     case 'loading':
@@ -37,9 +57,9 @@ function Screen() {
         </Splash>
       );
     case 'signedOut':
-      return <SignInPage options={view.options} onSignedIn={reload} />;
+      return <SignInPage options={view.options} invitation={invitation} onSignedIn={reload} />;
     case 'unconnected':
-      return <ConnectPage person={view.person} providers={view.providers} onChanged={reload} />;
+      return <ConnectPage person={view.person} overview={view.overview} onChanged={reload} />;
     case 'connected':
       if (location.pathname === '/connect-agent') {
         return <ApprovePage session={view.session} onSessionChanged={reload} />;

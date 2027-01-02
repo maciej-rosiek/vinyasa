@@ -1,96 +1,54 @@
-import type { Command, CommandOutcome, LiveMessage, RecordKind, RecordLine, SessionInfo } from '@vinyasa/core';
+import { HOME, isTemporaryId } from '@vinyasa/core';
+import type { Command, OpenWorkspace, RecordKind, SearchResult, SessionInfo } from '@vinyasa/core';
 import { ApiError, api } from './api.ts';
-import { ReplicaDatabase } from './database.ts';
+import { routed } from './routing.ts';
 import { Store } from './store.ts';
 import type { PendingCommand } from './store.ts';
+import { WorkspaceReplica } from './workspace-replica.ts';
+import type { ReplicaEvents, ReplicaStatus } from './workspace-replica.ts';
 
-const EAGER_KINDS: RecordKind[] = [
-  'user',
-  'team',
-  'label',
-  'project',
-  'view',
-  'favorite',
-  'notification',
-  'task',
-  'pullRequest',
-  'reviewRequests',
-];
-const LAZY_KINDS: ReadonlySet<RecordKind> = new Set(['description', 'thread']);
-const RECONNECT_MIN_MS = 500;
-const RECONNECT_MAX_MS = 15_000;
-const FRESH_MS = 15_000;
-
-export type ConnectionState = 'connecting' | 'online' | 'offline';
-
-export interface ReplicaEvents {
-  refused(command: Command, message: string): void;
-  sessionChanged(): void;
-  signedOut(): void;
+export interface RunOptions {
+  delayMs?: number;
+  workspace?: string | undefined;
 }
 
-interface Timing {
-  sendAfter: number;
+export interface FoundTask extends SearchResult {
+  workspace: string;
 }
 
 export class Replica {
   readonly store: Store;
   readonly session: SessionInfo;
-  readonly #events: ReplicaEvents;
-  readonly #databaseName: string;
+  readonly #home: WorkspaceReplica;
+  readonly #workspaces: WorkspaceReplica[];
   readonly #statusListeners = new Set<() => void>();
-  readonly #inFlight = new Set<string>();
-  readonly #timing = new Map<string, Timing>();
-  readonly #opened = new Map<string, number>();
-  #database: ReplicaDatabase | null = null;
-  #isLeader = false;
-  #writing: Promise<void> = Promise.resolve();
-  #cursor = 0;
-  #socket: WebSocket | undefined;
-  #reconnectDelay = RECONNECT_MIN_MS;
-  #pulling: Promise<void> | undefined;
-  #pullAgain = false;
-  #focus: string[] = [];
-  #flushTimer: ReturnType<typeof setTimeout> | undefined;
-  #isClosed = false;
-  #status: { connection: ConnectionState; isLoaded: boolean } = { connection: 'connecting', isLoaded: false };
+  #status: ReplicaStatus = { connection: 'connecting', isLoaded: false };
 
   constructor(session: SessionInfo, events: ReplicaEvents) {
     this.session = session;
-    this.#events = events;
-    this.#databaseName = databaseNameOf(session);
-    this.store = new Store({ userId: session.userId, userName: session.person.name });
+    this.store = new Store({ userName: session.person.name, userIds: new Map(session.workspaces.map(({ key, userId }) => [key, userId])) });
+    const shared = { store: this.store, events, onStatus: () => this.#updateStatus() };
+    this.#home = new WorkspaceReplica({ ...shared, workspace: HOME, databaseName: homeDatabaseOf(session), isConnected: true });
+    this.#workspaces = session.workspaces.map(
+      (workspace) =>
+        new WorkspaceReplica({
+          ...shared,
+          workspace: workspace.key,
+          databaseName: databaseOf(workspace),
+          isConnected: workspace.isConnected,
+        }),
+    );
   }
 
   async start(): Promise<void> {
-    this.#database = await ReplicaDatabase.open(this.#databaseName);
-    if (this.#database) {
-      const [cursor, outbox, ...kinds] = await Promise.all([
-        this.#database.cursor(),
-        this.#database.readOutbox(),
-        ...EAGER_KINDS.map((kind) => this.#database?.readKind(kind) ?? []),
-      ]);
-      kinds.forEach((lines) => this.store.receive(lines));
-      this.#cursor = cursor;
-      this.store.begin(outbox);
-      this.#setStatus({ isLoaded: cursor > 0 });
-    }
-    this.#lead();
-    this.#connect();
-    void this.#pull();
-    this.#flush();
-    window.addEventListener('online', this.#resume);
-    document.addEventListener('visibilitychange', this.#resume);
+    await Promise.all([this.#home, ...this.#workspaces].map((replica) => replica.start()));
   }
 
   stop(): void {
-    this.#isClosed = true;
-    window.removeEventListener('online', this.#resume);
-    document.removeEventListener('visibilitychange', this.#resume);
-    this.#socket?.close();
+    [this.#home, ...this.#workspaces].forEach((replica) => replica.stop());
   }
 
-  get status(): { connection: ConnectionState; isLoaded: boolean } {
+  get status(): ReplicaStatus {
     return this.#status;
   }
 
@@ -99,245 +57,108 @@ export class Replica {
     return () => this.#statusListeners.delete(listener);
   };
 
-  run(commands: Command[], delayMs = 0): PendingCommand[] {
-    const pending = commands.map((command): PendingCommand => ({ id: crypto.randomUUID(), command }));
-    pending.forEach(({ id }) => this.#timing.set(id, { sendAfter: Date.now() + delayMs }));
+  workspaceOf(kind: RecordKind, id: string): OpenWorkspace | undefined {
+    const key = this.store.workspaceOf(kind, id);
+    return this.session.workspaces.find((workspace) => workspace.key === key);
+  }
+
+  run(commands: Command[], { delayMs = 0, workspace: wanted }: RunOptions = {}): PendingCommand[] {
+    const pending = commands
+      .flatMap((command) => routed(command, this.store, wanted))
+      .map((command): PendingCommand => ({ id: crypto.randomUUID(), ...command }));
     this.store.begin(pending);
-    void this.#database?.addToOutbox(pending);
-    this.#flush();
+    for (const [workspace, own] of Map.groupBy(pending, (command) => command.workspace)) {
+      this.#replicaOf(workspace)?.run(own, delayMs);
+    }
     return pending;
   }
 
-  withdraw(commandId: string): boolean {
-    if (this.#inFlight.has(commandId) || !this.store.pending.some(({ id }) => id === commandId)) {
-      return false;
-    }
-    this.store.settle(commandId, [], null);
-    void this.#database?.removeFromOutbox(commandId);
-    return true;
+  withdraw({ id, workspace }: PendingCommand): boolean {
+    return this.#replicaOf(workspace)?.withdraw(id) ?? false;
   }
 
   focus(projectIds: string[]): void {
-    this.#focus = projectIds;
-    this.#sendFocus();
+    this.#workspaces.forEach((replica) => replica.focus(projectIds));
   }
 
   async prepareTask(id: string): Promise<void> {
     const taskId = this.store.realId(id);
-    const missing = [...LAZY_KINDS].filter((kind) => !this.store.has(kind, taskId));
-    await this.#writing;
-    const lines = await Promise.all(missing.map((kind) => this.#database?.read(kind, taskId)));
-    this.store.receive(lines.filter((line) => line !== undefined));
+    await this.#replicaOf(this.store.workspaceOf('task', taskId))?.prepareTask(taskId);
   }
 
   async openTask(id: string, force = false): Promise<void> {
     const taskId = this.store.realId(id);
-    if (taskId.startsWith('new-') || (!force && Date.now() - (this.#opened.get(taskId) ?? 0) < FRESH_MS)) {
+    if (isTemporaryId(taskId)) {
       return;
     }
-    this.#opened.set(taskId, Date.now());
-    try {
-      this.#receive(await api.openTask(taskId), null, true);
-    } catch (error) {
-      this.#opened.delete(taskId);
-      this.#handleFailure(error);
-      throw error;
+    const known = this.#replicaOf(this.store.workspaceOf('task', taskId));
+    if (known) {
+      await (known.isConnected ? known.openTask(taskId, force) : undefined);
+      return;
     }
+    await Promise.any(this.#connected().map((replica) => replica.openTask(taskId, force))).catch((error: unknown) => {
+      const errors: unknown[] = error instanceof AggregateError ? error.errors : [];
+      throw errors.find((candidate) => !(candidate instanceof ApiError)) ?? errors[0] ?? error;
+    });
   }
 
   async loadSubIssues(taskIds: string[]): Promise<void> {
-    this.#receive(await api.loadSubIssues(taskIds), null, true);
+    const byWorkspace = Map.groupBy(taskIds, (id) => this.store.workspaceOf('task', id));
+    await Promise.all(
+      this.#connected().map(async (replica) => {
+        const own = byWorkspace.get(replica.workspace) ?? [];
+        await (own.length > 0 ? replica.loadSubIssues(own) : undefined);
+      }),
+    );
   }
 
   async upload(id: string, file: File): Promise<void> {
-    this.#receive(await api.upload(this.store.realId(id), file), null, true);
+    const taskId = this.store.realId(id);
+    await this.#replicaOf(this.store.workspaceOf('task', taskId))?.upload(taskId, file);
   }
 
-  readonly #resume = (): void => {
-    if (document.visibilityState === 'visible') {
-      if (!this.#socket) {
-        this.#connect();
-      }
-      void this.#pull();
-      this.#flush();
-    }
-  };
+  async search(query: string, signal: AbortSignal): Promise<FoundTask[]> {
+    const answers = await Promise.allSettled(
+      this.#connected().map(async ({ workspace }) =>
+        (await api.search(workspace, query, signal)).map((found) => ({ ...found, workspace })),
+      ),
+    );
+    return answers.flatMap((answer) => (answer.status === 'fulfilled' ? answer.value : []));
+  }
 
-  #setStatus(change: Partial<Replica['status']>): void {
-    this.#status = { ...this.#status, ...change };
+  #connected(): WorkspaceReplica[] {
+    return this.#workspaces.filter(({ isConnected }) => isConnected);
+  }
+
+  #replicaOf(workspace: string | undefined): WorkspaceReplica | undefined {
+    return this.#workspaces.find((replica) => replica.workspace === workspace);
+  }
+
+  #updateStatus(): void {
+    const connected = this.#connected();
+    this.#status = {
+      connection: this.#home.status.connection,
+      isLoaded: connected.length === 0 || connected.some(({ status }) => status.isLoaded),
+    };
     this.#statusListeners.forEach((listener) => listener());
   }
-
-  #lead(): void {
-    if (!navigator.locks) {
-      this.#isLeader = true;
-      return;
-    }
-    void navigator.locks.request(`${this.#databaseName}:writer`, async () => {
-      this.#cursor = Math.min(this.#cursor, (await this.#database?.cursor()) ?? 0);
-      this.#isLeader = true;
-      void this.#pull();
-      await new Promise<never>(() => {});
-    });
-  }
-
-  #connect(): void {
-    if (this.#isClosed) {
-      return;
-    }
-    const socket = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/live`);
-    this.#socket = socket;
-    socket.addEventListener('open', () => {
-      this.#reconnectDelay = RECONNECT_MIN_MS;
-      this.#setStatus({ connection: 'online' });
-      this.#sendFocus();
-      void this.#pull();
-      this.#flush();
-    });
-    socket.addEventListener('message', ({ data }: MessageEvent<string>) => {
-      const message: LiveMessage = JSON.parse(data);
-      if (message.type === 'signedOut') {
-        this.#events.signedOut();
-      } else if (message.type === 'sessionChanged') {
-        this.#events.sessionChanged();
-      } else {
-        void this.#pull();
-      }
-    });
-    socket.addEventListener('close', () => {
-      this.#socket = undefined;
-      if (this.#isClosed) {
-        return;
-      }
-      this.#setStatus({ connection: 'offline' });
-      setTimeout(() => this.#socket ?? this.#connect(), this.#reconnectDelay);
-      this.#reconnectDelay = Math.min(this.#reconnectDelay * 2, RECONNECT_MAX_MS);
-    });
-  }
-
-  #sendFocus(): void {
-    if (this.#socket?.readyState === WebSocket.OPEN) {
-      this.#socket.send(JSON.stringify({ projectIds: this.#focus }));
-    }
-  }
-
-  async #pull(): Promise<void> {
-    if (this.#pulling) {
-      this.#pullAgain = true;
-      return this.#pulling;
-    }
-    this.#pulling = this.#pullOnce().finally(() => {
-      this.#pulling = undefined;
-      if (this.#pullAgain) {
-        this.#pullAgain = false;
-        void this.#pull();
-      }
-    });
-    return this.#pulling;
-  }
-
-  async #pullOnce(): Promise<void> {
-    try {
-      for await (const chunk of api.pull(this.#cursor)) {
-        const lines = chunk.filter((line) => 'kind' in line);
-        const cursor = chunk.find((line) => 'cursor' in line)?.cursor ?? null;
-        this.#receive(lines, cursor, false);
-      }
-      this.#setStatus({ isLoaded: true });
-    } catch (error) {
-      this.#handleFailure(error);
-    }
-  }
-
-  #receive(lines: RecordLine[], cursor: number | null, includeLazy: boolean): void {
-    const inMemory = includeLazy
-      ? lines
-      : lines.filter(({ kind, id }) => !LAZY_KINDS.has(kind) || this.store.has(kind, id) || !this.#isLeader);
-    this.store.receive(inMemory);
-    if (cursor !== null) {
-      this.#cursor = cursor;
-    }
-    const database = this.#database;
-    if (database && this.#isLeader) {
-      this.#writing = this.#writing
-        .then(() => database.write(lines, cursor))
-        .catch((error: unknown) => console.warn('the local copy could not be written', error));
-    }
-  }
-
-  #flush(): void {
-    clearTimeout(this.#flushTimer);
-    const waiting = this.store.pending.filter(({ id }) => !this.#inFlight.has(id));
-    const now = Date.now();
-    const due = waiting.filter(({ id }) => (this.#timing.get(id)?.sendAfter ?? 0) <= now);
-    const next = Math.min(...waiting.map(({ id }) => this.#timing.get(id)?.sendAfter ?? 0).filter((time) => time > now));
-    if (Number.isFinite(next)) {
-      this.#flushTimer = setTimeout(() => this.#flush(), next - now);
-    }
-    if (due.length > 0) {
-      void this.#send(due);
-    }
-  }
-
-  async #send(commands: PendingCommand[]): Promise<void> {
-    commands.forEach(({ id }) => this.#inFlight.add(id));
-    try {
-      const outcomes = await api.run(commands);
-      outcomes.forEach((outcome) => this.#settle(outcome));
-    } catch (error) {
-      commands.forEach(({ id }) => this.#inFlight.delete(id));
-      if (error instanceof ApiError && error.status === 400) {
-        commands.forEach(({ id }) => this.#settle({ id, ok: false, message: error.message, retry: false }));
-      } else {
-        this.#retryLater(commands.map(({ id }) => id));
-        this.#handleFailure(error);
-      }
-    }
-  }
-
-  #settle(outcome: CommandOutcome): void {
-    this.#inFlight.delete(outcome.id);
-    const command = this.store.pending.find(({ id }) => id === outcome.id)?.command;
-    if (!command) {
-      return;
-    }
-    if (!outcome.ok && outcome.retry) {
-      this.#retryLater([outcome.id]);
-      return;
-    }
-    this.#timing.delete(outcome.id);
-    void this.#database?.removeFromOutbox(outcome.id);
-    const lines = outcome.ok ? outcome.lines : [];
-    this.store.settle(outcome.id, lines, outcome.ok ? createdBy(command, outcome.createdId) : null);
-    this.#receive(lines, null, false);
-    if (!outcome.ok) {
-      this.#events.refused(command, outcome.message);
-    }
-  }
-
-  #retryLater(commandIds: string[]): void {
-    commandIds.forEach((id) => this.#timing.set(id, { sendAfter: Date.now() + this.#reconnectDelay }));
-    this.#reconnectDelay = Math.min(this.#reconnectDelay * 2, RECONNECT_MAX_MS);
-    this.#flush();
-  }
-
-  #handleFailure(error: unknown): void {
-    if (error instanceof ApiError && error.status === 401) {
-      this.#events.signedOut();
-    }
-  }
 }
 
-function createdBy(command: Command, createdId: string | null): { temporaryId: string; id: string } | null {
-  if (createdId === null) {
-    return null;
-  }
-  if (command.type === 'createTask') {
-    return { temporaryId: command.taskId, id: createdId };
-  }
-  return command.type === 'addComment' ? { temporaryId: command.commentId, id: createdId } : null;
+export function forgetLocalCopies(before: SessionInfo, after: SessionInfo | null): void {
+  const kept = new Set(after === null ? [] : databasesOf(after));
+  databasesOf(before)
+    .filter((name) => !kept.has(name))
+    .forEach((name) => indexedDB.deleteDatabase(name));
 }
 
-export function databaseNameOf({ provider, workspace, userId }: SessionInfo): string {
-  return `vinyasa:${provider.id}:${workspace.id}:${userId}`;
+function databasesOf(session: SessionInfo): string[] {
+  return [homeDatabaseOf(session), ...session.workspaces.map(databaseOf)];
+}
+
+function homeDatabaseOf({ person }: SessionInfo): string {
+  return `vinyasa:${HOME}:${person.id}`;
+}
+
+function databaseOf({ provider, id, userId }: OpenWorkspace): string {
+  return `vinyasa:${provider.id}:${id}:${userId}`;
 }

@@ -1,5 +1,5 @@
 import { EMPTY_DOCUMENT, TEMPORARY_ID_PREFIX, isClosed, positionAmongSiblings } from '@vinyasa/core';
-import type { Command, CommandOf, Priority, RichNode, Status, StatusKind, Task, View } from '@vinyasa/core';
+import type { Command, CommandOf, Label, NewProject, Priority, RichNode, Status, StatusKind, Task, View } from '@vinyasa/core';
 import { insertionsOf, neighborsAtDrop, positionIn, primaryProjectId, returnsOf, statusOf, statusesOf } from '@vinyasa/lists';
 import type { Insertion, Neighbors } from '@vinyasa/lists';
 import { createContext, useContext } from 'react';
@@ -22,6 +22,7 @@ export interface NewTask {
   estimate: number | null;
   dueOn: string | null;
   labelIds: string[];
+  workspace: string | null;
 }
 
 export interface Destination extends Neighbors {
@@ -54,8 +55,16 @@ export class Actions {
   }
 
   update(ids: readonly string[], changes: Changes): void {
+    const tasks = changes.assigneeId ? this.#tasksBeside(ids, 'user', changes.assigneeId) : this.#tasks(ids);
+    this.#run(tasks.map((task) => ({ command: updating(task.id, changes), inverse: updating(task.id, previousValues(task, changes)) })));
+  }
+
+  assignToMe(ids: readonly string[]): void {
     this.#run(
-      this.#tasks(ids).map((task) => ({ command: updating(task.id, changes), inverse: updating(task.id, previousValues(task, changes)) })),
+      this.#tasks(ids).map((task) => ({
+        command: updating(task.id, { assigneeId: this.#store.userIdIn(this.#store.workspaceOf('task', task.id)) }),
+        inverse: updating(task.id, { assigneeId: task.assigneeId }),
+      })),
     );
   }
 
@@ -114,7 +123,7 @@ export class Actions {
 
   setLabel(ids: readonly string[], labelId: string, on: boolean): void {
     this.#run(
-      this.#tasks(ids)
+      this.#tasksBeside(ids, 'label', labelId)
         .filter((task) => task.labelIds.includes(labelId) !== on)
         .map(({ id: taskId }) => ({
           command: { type: 'setLabel', taskId, labelId, on },
@@ -149,7 +158,7 @@ export class Actions {
 
   setProject(ids: readonly string[], projectId: string, on: boolean): void {
     this.#run(
-      this.#tasks(ids)
+      this.#tasksBeside(ids, 'project', projectId)
         .filter((task) => task.placements.some((placement) => placement.projectId === projectId) !== on)
         .map((task) => {
           const statusId = task.placements.find((placement) => placement.projectId === projectId)?.statusId ?? null;
@@ -160,9 +169,9 @@ export class Actions {
     );
   }
 
-  create(task: NewTask): string {
+  create({ workspace, ...task }: NewTask): string {
     const taskId = temporaryId();
-    this.#replica.run([{ type: 'createTask', taskId, ...task }]);
+    this.#replica.run([{ type: 'createTask', taskId, ...task }], { workspace: workspace ?? undefined });
     return taskId;
   }
 
@@ -173,9 +182,9 @@ export class Actions {
     }
     const pending = this.#replica.run(
       tasks.map(({ id }) => ({ type: 'deleteTask', taskId: id })),
-      DELETE_DELAY_MS,
+      { delayMs: DELETE_DELAY_MS },
     );
-    const undo = () => pending.forEach(({ id }) => this.#replica.withdraw(id));
+    const undo = () => pending.forEach((command) => this.#replica.withdraw(command));
     this.remember(`delete ${naming(tasks)}`, undo);
     showToast({ title: tasks.length === 1 ? 'Issue deleted' : `${tasks.length} issues deleted`, action: { label: 'Undo', run: undo } });
   }
@@ -204,6 +213,32 @@ export class Actions {
 
   changeProjectSetting(projectId: string, key: string, value: string): void {
     this.#replica.run([{ type: 'changeProjectSetting', projectId, key, value }]);
+  }
+
+  createProject(workspace: string, project: Omit<NewProject, 'projectId'>): string {
+    const projectId = crypto.randomUUID();
+    this.#replica.run([{ type: 'createProject', projectId, ...project }], { workspace });
+    return projectId;
+  }
+
+  updateProject(projectId: string, changes: CommandOf<'updateProject'>['changes']): void {
+    this.#replica.run([{ type: 'updateProject', projectId, changes }]);
+  }
+
+  setProjectMember(projectId: string, userId: string, on: boolean): void {
+    this.#replica.run([{ type: 'setProjectMember', projectId, userId, on }]);
+  }
+
+  deleteProject(projectId: string): void {
+    this.#replica.run([{ type: 'deleteProject', projectId }]);
+  }
+
+  saveLabel(workspace: string, label: Label): void {
+    this.#replica.run([{ type: 'saveLabel', label }], { workspace });
+  }
+
+  deleteLabel(labelId: string): void {
+    this.#replica.run([{ type: 'deleteLabel', labelId }]);
   }
 
   saveView(view: View): void {
@@ -261,6 +296,21 @@ export class Actions {
 
   #tasks(ids: readonly string[]): Task[] {
     return ids.flatMap((id) => this.#store.get('task', id) ?? []);
+  }
+
+  #tasksBeside(ids: readonly string[], kind: 'user' | 'label' | 'project', recordId: string): Task[] {
+    const tasks = this.#tasks(ids);
+    const beside = tasks.filter(({ id }) => {
+      const workspace = this.#store.workspaceOf('task', id);
+      return workspace !== undefined && this.#store.isIn(workspace, kind, recordId);
+    });
+    if (beside.length < tasks.length) {
+      showToast({
+        title: `${countOf(tasks.length - beside.length)} not changed`,
+        detail: `"${this.#store.get(kind, recordId)?.name ?? 'This'}" is in another workspace.`,
+      });
+    }
+    return beside;
   }
 
   #place(placings: Placing[]): void {
@@ -346,6 +396,7 @@ export function emptyTask(): NewTask {
     estimate: null,
     dueOn: null,
     labelIds: [],
+    workspace: null,
   };
 }
 

@@ -56,6 +56,7 @@ const environmentSchema = z.object({
   ASANA_WORKSPACES: listWithDefault(''),
   COMPLETED_HISTORY_DAYS: z.coerce.number().int().positive().default(90),
   DEMO_TOKEN: optional,
+  OWN_WORKSPACES: flag,
   ADMINS: listWithDefault(''),
   AGENTS: listWithDefault('oauth').pipe(z.array(z.enum(AGENT_ACCESS_KINDS))),
   AGENT_APPS: listWithDefault('*'),
@@ -106,6 +107,7 @@ export interface Config {
   gitHubApp: (ClientConfig & { url: string; webhookSecret: string | null }) | null;
   openId: OpenIdConfig[];
   asana: { url: string; client: ClientConfig | null; signIn: boolean; tokens: boolean; workspaces: string[]; completedHistoryDays: number };
+  ownWorkspaces: boolean;
   demoToken: string | null;
   admins: string[];
   agents: { oauth: boolean; tokens: boolean; apps: string[] };
@@ -148,6 +150,7 @@ export function readConfig(environment: Environment): Config {
       workspaces: values.ASANA_WORKSPACES,
       completedHistoryDays: values.COMPLETED_HISTORY_DAYS,
     },
+    ownWorkspaces: values.OWN_WORKSPACES ?? true,
     demoToken: values.DEMO_TOKEN,
     admins: values.ADMINS.map((entry) => entry.toLowerCase()),
     agents: {

@@ -1,7 +1,9 @@
 import type { PullRequest, ReviewRequests } from './pull-requests.ts';
 import type { RichNode } from './rich-text.ts';
 
-export type StatusKind = 'triage' | 'backlog' | 'unstarted' | 'started' | 'completed' | 'canceled';
+export const STATUS_KINDS = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled'] as const;
+
+export type StatusKind = (typeof STATUS_KINDS)[number];
 
 export type Priority = 0 | 1 | 2 | 3 | 4;
 
@@ -9,6 +11,10 @@ export interface Workspace {
   id: string;
   name: string;
 }
+
+export const WORKSPACE_ROLES = ['owner', 'admin', 'member'] as const;
+
+export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 
 export interface User {
   id: string;
@@ -59,7 +65,9 @@ export interface ProjectSetting {
   choices: { value: string; label: string }[];
 }
 
-export type ProjectHealth = 'onTrack' | 'atRisk' | 'offTrack' | 'onHold' | 'complete';
+export const PROJECT_HEALTHS = ['onTrack', 'atRisk', 'offTrack', 'onHold', 'complete'] as const;
+
+export type ProjectHealth = (typeof PROJECT_HEALTHS)[number];
 
 export interface Project {
   id: string;
@@ -72,6 +80,7 @@ export interface Project {
   dueOn: string | null;
   health: ProjectHealth | null;
   url: string;
+  isPrivate?: boolean;
   statuses: Status[];
   statusLabel?: string;
   properties: Property[];

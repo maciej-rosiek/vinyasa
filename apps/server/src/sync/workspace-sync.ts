@@ -1,6 +1,7 @@
-import type { Project } from '@vinyasa/core';
+import type { Project, Task } from '@vinyasa/core';
 import { isGone } from '../providers/port.ts';
-import type { ProjectSummary } from '../providers/port.ts';
+import type { ProjectSummary, TaskSnapshot } from '../providers/port.ts';
+import type { Draft } from './draft.ts';
 import type { Member } from './member.ts';
 import { WORKSPACE_SCOPE, projectScope, userScope } from './scopes.ts';
 import { removeTasks, setTaskScopes, writeTasks } from './task-writer.ts';
@@ -64,16 +65,21 @@ export async function syncAssignedTasks(member: Member): Promise<string[]> {
     await writeTasks(draft, snapshots, { userId });
     const personal = (await draft.idsIn(userScope(userId), 'task')).filter((taskId) => !assigned.has(taskId));
     await draft.prefetch(personal.map((id) => ({ kind: 'task', id })));
-    const formerlyAssigned: string[] = [];
+    const outdated: string[] = [];
     for (const taskId of personal) {
-      if ((await draft.read('task', taskId))?.assigneeId === userId) {
-        formerlyAssigned.push(taskId);
+      const task = await draft.read('task', taskId);
+      if (task && (task.assigneeId === userId || !(await isPersonal(draft, task, userId)))) {
+        outdated.push(taskId);
       }
     }
-    return formerlyAssigned.slice(0, MAX_REFRESHED_LEFTOVERS);
+    return outdated.slice(0, MAX_REFRESHED_LEFTOVERS);
   });
   await Promise.all(leftovers.map((taskId) => refreshTask(member, taskId, true)));
   return [...new Set(snapshots.flatMap(({ task }) => task.placements.map(({ projectId }) => projectId)))];
+}
+
+async function isPersonal(draft: Draft, { parentId, placements }: Task, userId: string): Promise<boolean> {
+  return parentId === null ? placements.length === 0 : (await draft.scopesOf('task', parentId)).has(userScope(userId));
 }
 
 export async function syncNotifications({ replica, connection, workspaceId, userId }: Member): Promise<void> {
@@ -91,6 +97,27 @@ export async function refreshTask(member: Member, taskId: string, inBackground: 
       throw error;
     }
     await forgetTasks(member, [taskId]);
+  }
+}
+
+export async function refreshTasks(member: Member, taskIds: readonly string[]): Promise<void> {
+  const snapshots: TaskSnapshot[] = [];
+  const gone: string[] = [];
+  for (const taskId of taskIds) {
+    try {
+      snapshots.push(await member.connection.task(taskId));
+    } catch (error) {
+      if (!isGone(error)) {
+        throw error;
+      }
+      gone.push(taskId);
+    }
+  }
+  if (snapshots.length > 0) {
+    await member.replica.change((draft) => writeTasks(draft, snapshots, { userId: member.userId }));
+  }
+  if (gone.length > 0) {
+    await forgetTasks(member, gone);
   }
 }
 

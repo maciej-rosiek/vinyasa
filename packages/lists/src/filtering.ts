@@ -122,8 +122,10 @@ function valueTest(field: FilterField, value: string, context: ListContext): Tes
       return numberTest(field, value, context);
     case 'text':
       return textTest(field, value, context);
-    case 'choice':
-      return choiceTest(field, value === ME ? context.userId : value, context);
+    case 'choice': {
+      const tests = (value === ME ? [...context.userIds] : [value]).map((choice) => choiceTest(field, choice, context));
+      return (task) => tests.some((test) => test(task));
+    }
   }
 }
 

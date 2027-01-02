@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { SignInRefused } from '../auth/index.ts';
 import type { CodeHost, PullRequestAddress } from '../code-hosts/port.ts';
-import type { Member, PullRequestSync, SyncEngine } from '../sync/index.ts';
+import type { PullRequestSync, Reader, SyncEngine } from '../sync/index.ts';
 import { challengeOf } from './redirects.ts';
 import type { Redirects } from './redirects.ts';
 
@@ -25,7 +25,7 @@ export interface PullRequestRoutesOptions {
 export function pullRequestRoutes({ origin, host, redirects, engine, pullRequests }: PullRequestRoutesOptions) {
   const callback = `${origin}/api/code-host/callback`;
 
-  return new Hono<{ Variables: { member: Member } }>()
+  return new Hono<{ Variables: { home: Reader } }>()
     .get('/code-host/connect', (context) => {
       const { state, codeVerifier } = redirects.begin(context, PURPOSE);
       return context.redirect(host.oauth.authorizeUrl({ redirectUrl: callback, state, codeChallenge: challengeOf(codeVerifier) }));
@@ -40,7 +40,7 @@ export function pullRequestRoutes({ origin, host, redirects, engine, pullRequest
           if (code === undefined) {
             throw new SignInRefused(`${host.name} did not confirm the connection`);
           }
-          await engine.connectCodeHost(context.get('member'), await host.oauth.exchange({ code, redirectUrl: callback, codeVerifier }));
+          await engine.connectCodeHost(context.get('home'), await host.oauth.exchange({ code, redirectUrl: callback, codeVerifier }));
           return REVIEWS_PATH;
         },
         REVIEWS_PATH,
@@ -48,29 +48,29 @@ export function pullRequestRoutes({ origin, host, redirects, engine, pullRequest
     )
 
     .delete('/code-host', async (context) => {
-      await engine.disconnectCodeHost(context.get('member'));
+      await engine.disconnectCodeHost(context.get('home'));
       return context.body(null, 204);
     })
 
     .get('/pull-requests/:owner/:name/:number', async (context) =>
-      context.json(await pullRequests.details(context.get('member'), addressOf(context.req.param()))),
+      context.json(await pullRequests.details(context.get('home'), addressOf(context.req.param()))),
     )
 
     .get('/pull-requests/:owner/:name/:number/files', async (context) =>
-      context.json(await pullRequests.files(context.get('member'), addressOf(context.req.param()))),
+      context.json(await pullRequests.files(context.get('home'), addressOf(context.req.param()))),
     )
 
     .get('/pull-requests/:owner/:name/:number/options', async (context) =>
-      context.json(await pullRequests.options(context.get('member'), addressOf(context.req.param()))),
+      context.json(await pullRequests.options(context.get('home'), addressOf(context.req.param()))),
     )
 
     .post('/pull-requests/:owner/:name/:number/actions', async (context) => {
       const { id, action } = actionRequestSchema.parse(await context.req.json());
-      const member = context.get('member');
-      await pullRequests.act(member, id, action);
+      const home = context.get('home');
+      await pullRequests.act(home, id, action);
       return action.type === 'setViewed'
         ? context.body(null, 204)
-        : context.json(await pullRequests.details(member, addressOf(context.req.param())));
+        : context.json(await pullRequests.details(home, addressOf(context.req.param())));
     });
 }
 

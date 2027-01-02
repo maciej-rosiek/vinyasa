@@ -154,7 +154,7 @@ function NotificationRow({ notification, isOpened, onOpen }: { notification: Not
           </span>
         </span>
       </button>
-      <OpenInProviderOnHover url={task?.url} className="absolute top-1/2 right-1.5 -translate-y-1/2" />
+      <OpenInProviderOnHover kind="task" record={task} className="absolute top-1/2 right-1.5 -translate-y-1/2" />
     </div>
   );
 }

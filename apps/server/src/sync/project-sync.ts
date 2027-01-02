@@ -65,6 +65,11 @@ export class ProjectSyncs {
     this.#remember(replicaId, projectId, this.known(replicaId).get(projectId) ?? { hasWebhook: false });
   }
 
+  async forget(replicaId: string, projectId: string): Promise<void> {
+    await this.#database.remove(tables.projectSyncs, { replica: replicaId, project_id: projectId });
+    this.#known.get(replicaId)?.delete(projectId);
+  }
+
   async startWebhook(replicaId: string, projectId: string): Promise<string> {
     const key = randomBytes(24).toString('hex');
     const webhook = { webhook_key: key, webhook_secret: null };

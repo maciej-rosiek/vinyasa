@@ -2,6 +2,7 @@ import type { Agent, AgentLogEntry, Person } from '@vinyasa/core';
 import { randomUUID } from 'node:crypto';
 import { findOne, tables } from '../storage/index.ts';
 import type { Database } from '../storage/index.ts';
+import { workspacesIn } from './tokens.ts';
 import type { FoundAgent } from './tokens.ts';
 
 const LOG_SIZE = 200;
@@ -32,17 +33,21 @@ export class AgentDirectory {
       { orderBy: 'created_at', descending: true },
     );
     const people = await this.#people(agents);
-    return agents.map(({ id, kind, name, access, person_id, created_at, used_at, expires_at }) => ({
-      id,
-      kind,
-      name,
-      access,
-      person: people.get(person_id) ?? UNKNOWN_PERSON,
-      isOwn: person_id === personId,
-      createdAt: created_at,
-      usedAt: used_at,
-      expiresAt: expires_at,
-    }));
+    return agents.map((agent) => {
+      const isOwn = agent.person_id === personId;
+      return {
+        id: agent.id,
+        kind: agent.kind,
+        name: agent.name,
+        access: agent.access,
+        person: people.get(agent.person_id) ?? UNKNOWN_PERSON,
+        workspaces: isOwn ? workspacesIn(agent) : [],
+        isOwn,
+        createdAt: agent.created_at,
+        usedAt: agent.used_at,
+        expiresAt: agent.expires_at,
+      };
+    });
   }
 
   async ownerOf(agentId: string): Promise<string | null> {

@@ -6,6 +6,7 @@ import { ApiError, api } from '../replica/index.ts';
 import { Card, Problem, WIDE, useAttempt } from '../sign-in/form.tsx';
 import { Button } from '../ui/button.tsx';
 import { AccessChoice } from './access-choice.tsx';
+import { WorkspaceChoice } from './workspace-choice.tsx';
 
 type Found =
   | { state: 'loading' }
@@ -16,6 +17,7 @@ type Found =
 export function ApprovePage({ session, onSessionChanged }: { session: SessionInfo; onSessionChanged(): Promise<void> }) {
   const [found, setFound] = useState<Found>({ state: 'loading' });
   const [access, setAccess] = useState<AgentAccess>('read');
+  const [workspaces, setWorkspaces] = useState(() => session.workspaces.map(({ key }) => key));
   const { problem, isBusy, attempt } = useAttempt();
 
   useEffect(() => {
@@ -65,8 +67,15 @@ export function ApprovePage({ session, onSessionChanged }: { session: SessionInf
   return (
     <Card title={`Connect ${appName} to Vinyasa?`}>
       <p className="-mt-3 mb-1 text-center text-ink-muted">
-        It will work in <strong className="font-medium text-ink">{session.workspace.name}</strong> as {session.person.email}.
+        It will work{' '}
+        {session.workspaces.length === 1 && (
+          <>
+            in <strong className="font-medium text-ink">{session.workspaces[0]?.name}</strong>{' '}
+          </>
+        )}
+        as {session.person.email}.
       </p>
+      <WorkspaceChoice workspaces={session.workspaces} chosen={workspaces} onChange={setWorkspaces} />
       {request.access === 'write' ? (
         <AccessChoice value={access} onChange={setAccess} />
       ) : (
@@ -93,8 +102,8 @@ export function ApprovePage({ session, onSessionChanged }: { session: SessionInf
         <Button
           variant="primary"
           className="h-10 flex-1 rounded-lg"
-          disabled={isBusy}
-          onClick={() => answer(() => api.approveAgent({ requestId: request.id, access }))}
+          disabled={isBusy || workspaces.length === 0}
+          onClick={() => answer(() => api.approveAgent({ requestId: request.id, access, workspaces }))}
         >
           Connect
         </Button>

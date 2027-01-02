@@ -1,4 +1,5 @@
-import type { Person, ProviderInfo, SessionAnswer, SignInOptions } from '@vinyasa/core';
+import { HOME } from '@vinyasa/core';
+import type { SessionAnswer, SignInOptions } from '@vinyasa/core';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -9,6 +10,8 @@ import type { Auth, Identity } from '../auth/index.ts';
 import type { Config } from '../config/index.ts';
 import type { Credentials, Provider } from '../providers/port.ts';
 import type { Accounts, CodeAccounts } from '../sync/index.ts';
+import { providerInfoOf } from '../workspaces/index.ts';
+import type { Workspaces } from '../workspaces/index.ts';
 import { challengeOf, cookieFor, redirectsWith } from './redirects.ts';
 
 export const SESSION_COOKIE = 'vinyasa_session';
@@ -21,16 +24,16 @@ const emailSchema = z.object({
     .transform((email) => email.toLowerCase()),
 });
 const tokenSchema = z.object({ token: z.string().trim().min(1).max(1000) });
-const workspaceSchema = z.object({ workspaceId: z.string() });
 
 export interface SignInRoutesOptions {
   config: Config;
   auth: Auth;
   accounts: Accounts;
+  workspaces: Workspaces;
   codeAccounts: CodeAccounts | null;
 }
 
-export function signInRoutes({ config, auth, accounts, codeAccounts }: SignInRoutesOptions): Hono {
+export function signInRoutes({ config, auth, accounts, workspaces, codeAccounts }: SignInRoutesOptions): Hono {
   const { people, sessions, signIns, methods, emailLinks } = auth;
   const { origin, asana, agents } = config;
   const cookie = cookieFor(origin);
@@ -38,8 +41,8 @@ export function signInRoutes({ config, auth, accounts, codeAccounts }: SignInRou
 
   const currentSession = (context: Context) => sessions.find(getCookie(context, SESSION_COOKIE));
 
-  async function startSession(context: Context, personId: string, providerId: string | null): Promise<void> {
-    setCookie(context, SESSION_COOKIE, await sessions.start(personId, providerId), { ...cookie, maxAge: sessions.days * DAY_SECONDS });
+  async function startSession(context: Context, personId: string): Promise<void> {
+    setCookie(context, SESSION_COOKIE, await sessions.start(personId), { ...cookie, maxAge: sessions.days * DAY_SECONDS });
   }
 
   const landing = (context: Context) => (getCookie(context, REQUEST_COOKIE) === undefined ? '/' : APPROVE_PATH);
@@ -47,8 +50,7 @@ export function signInRoutes({ config, auth, accounts, codeAccounts }: SignInRou
   async function signIn(context: Context, identity: Identity): Promise<void> {
     const personId = await people.signIn(identity);
     await signIns.record(personId, identity.method, identity.refreshToken);
-    const links = await Promise.all(accounts.providers().map(async ({ id }) => ((await people.connection(personId, id)) ? [id] : [])));
-    await startSession(context, personId, links.flat()[0] ?? null);
+    await startSession(context, personId);
   }
 
   async function connect(context: Context, provider: Provider, credentials: Credentials): Promise<void> {
@@ -56,9 +58,9 @@ export function signInRoutes({ config, auth, accounts, codeAccounts }: SignInRou
     if (!session && !asana.signIn) {
       throw new SignInRefused('Sign in first, then connect your account');
     }
-    const { user, workspaces } = await accounts.signIn(provider.id, credentials);
-    const [workspace] = allowedWorkspaces(workspaces, asana.workspaces);
-    if (!workspace) {
+    const account = await accounts.signIn(provider.id, credentials);
+    const { user } = account;
+    if (!workspaces.mayUse(provider, account)) {
       throw new SignInRefused('Your account is not in a workspace that may use this server');
     }
     const personId =
@@ -70,13 +72,10 @@ export function signInRoutes({ config, auth, accounts, codeAccounts }: SignInRou
         emailVerified: false,
         name: user.name,
       }));
-    await people.connect(personId, provider.id, { userId: user.id, workspaceId: workspace.id });
-    const token = getCookie(context, SESSION_COOKIE);
-    if (session && token !== undefined) {
-      await sessions.useProvider(token, provider.id);
-    } else {
+    await workspaces.connect(personId, provider, account);
+    if (!session) {
       await signIns.record(personId, provider.id, undefined);
-      await startSession(context, personId, provider.id);
+      await startSession(context, personId);
     }
   }
 
@@ -86,40 +85,23 @@ export function signInRoutes({ config, auth, accounts, codeAccounts }: SignInRou
     if (!session || !person) {
       return { state: 'signedOut', options: signInOptions() };
     }
-    return (await connectedAnswer(session, person)) ?? { state: 'unconnected', person, providers: accounts.providers().map(infoOf) };
-  }
-
-  async function connectedAnswer(
-    { personId, providerId }: { personId: string; providerId: string | null },
-    person: Person,
-  ): Promise<SessionAnswer | null> {
-    const link = providerId === null ? null : await people.connection(personId, providerId);
-    if (providerId === null || !link || !(await accounts.isActive(providerId, link.userId))) {
-      return null;
+    const open = await workspaces.openOf(person.id);
+    if (!open.some(({ isConnected }) => isConnected)) {
+      return { state: 'unconnected', person, overview: await workspaces.overviewOf(person.id) };
     }
-    const profile = await accounts.profile(providerId, link.userId);
-    const workspaces = allowedWorkspaces(profile?.workspaces ?? [], asana.workspaces);
-    const workspace = workspaces.find(({ id }) => id === link.workspaceId);
-    if (!workspace) {
-      return null;
-    }
-    const { id, name } = accounts.provider(providerId);
     return {
       state: 'connected',
       session: {
         person,
-        userId: link.userId,
-        provider: { id, name },
-        workspace,
-        workspaces,
+        workspaces: open,
         hasAgents: agents.oauth || agents.tokens,
-        codeHost: codeAccounts && (await codeAccounts.infoFor({ providerId, userId: link.userId })),
+        codeHost: codeAccounts && (await codeAccounts.infoFor({ providerId: HOME, userId: person.id })),
       },
     };
   }
 
   function signInOptions(): SignInOptions {
-    const providers = asana.signIn ? accounts.providers().map(infoOf) : [];
+    const providers = asana.signIn ? workspaces.connectable().map(providerInfoOf) : [];
     const oauthProviders = providers.filter(({ oauth }) => oauth).map(({ id, name }) => ({ id, label: name, kind: 'provider' as const }));
     return {
       methods: [...[...methods.values()].map(({ info }) => info), ...oauthProviders],
@@ -138,17 +120,6 @@ export function signInRoutes({ config, auth, accounts, codeAccounts }: SignInRou
         await sessions.end(token);
       }
       deleteCookie(context, SESSION_COOKIE, cookie);
-      return context.body(null, 204);
-    })
-
-    .post('/session/workspace', async (context) => {
-      const { workspaceId } = workspaceSchema.parse(await context.req.json());
-      const answer = await sessionAnswer(context);
-      const session = await currentSession(context);
-      if (!session || answer.state !== 'connected' || !answer.session.workspaces.some(({ id }) => id === workspaceId)) {
-        return context.json({ message: 'This workspace is not available' }, 403);
-      }
-      await people.connect(session.personId, answer.session.provider.id, { userId: answer.session.userId, workspaceId });
       return context.body(null, 204);
     })
 
@@ -233,10 +204,6 @@ export function signInRoutes({ config, auth, accounts, codeAccounts }: SignInRou
     });
 }
 
-function allowedWorkspaces<T extends { id: string }>(workspaces: T[], allowed: string[]): T[] {
-  return allowed.length === 0 ? workspaces : workspaces.filter(({ id }) => allowed.includes(id));
-}
-
 function connecting({ id }: Provider): string {
   return `connect:${id}`;
 }
@@ -247,8 +214,4 @@ function signInCallback(origin: string, methodId: string): string {
 
 function connectCallback(origin: string, providerId: string): string {
   return `${origin}/api/connect/${providerId}/callback`;
-}
-
-function infoOf({ id, name, oauth, token }: Provider): ProviderInfo {
-  return { id, name, oauth: oauth !== null, token };
 }

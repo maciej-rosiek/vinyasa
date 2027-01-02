@@ -6,6 +6,7 @@ import { deleteCookie, getCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import type { Auth } from '../auth/index.ts';
 import type { Config } from '../config/index.ts';
+import type { Workspaces } from '../workspaces/index.ts';
 import type { AgentDirectory } from './directory.ts';
 import { REQUEST_COOKIE, resourceUrlOf, returnUrl } from './oauth.ts';
 import { hostOf, returnsToThisComputer } from './redirect-urls.ts';
@@ -13,31 +14,35 @@ import { smallerAccess } from './requests.ts';
 import type { AgentRequests, PendingRequest } from './requests.ts';
 import type { AgentOwner, AgentTokens } from './tokens.ts';
 
+const UNKNOWN_WORKSPACE = 'One of these workspaces is not open any more. Reload the page';
+
 export interface AgentRoutesOptions {
   config: Config;
   auth: Auth;
+  workspaces: Workspaces;
   requests: AgentRequests;
   tokens: AgentTokens;
   directory: AgentDirectory;
-  ownerFor(context: Context): Promise<AgentOwner | null>;
+  personFor(context: Context): Promise<string | null>;
 }
 
 export function agentRoutes({
   config,
   auth,
+  workspaces,
   requests,
   tokens,
   directory,
-  ownerFor,
-}: AgentRoutesOptions): Hono<{ Variables: { owner: AgentOwner } }> {
+  personFor,
+}: AgentRoutesOptions): Hono<{ Variables: { personId: string } }> {
   const { origin, agents } = config;
 
-  const signedIn = createMiddleware<{ Variables: { owner: AgentOwner } }>(async (context, next) => {
-    const owner = await ownerFor(context);
-    if (!owner) {
+  const signedIn = createMiddleware<{ Variables: { personId: string } }>(async (context, next) => {
+    const personId = await personFor(context);
+    if (personId === null) {
       return context.json({ message: 'You are signed out' }, 401);
     }
-    context.set('owner', owner);
+    context.set('personId', personId);
     return next();
   });
 
@@ -47,14 +52,19 @@ export function agentRoutes({
     return id !== undefined && request ? { id, request } : null;
   }
 
+  async function ownerOf(personId: string, keys: readonly string[]): Promise<AgentOwner | null> {
+    const own = await workspaces.keysOf(personId);
+    return keys.every((key) => own.includes(key)) ? { personId, workspaces: [...new Set(keys)] } : null;
+  }
+
   const expired = (context: Context) =>
     context.json({ message: 'This request is too old, or it was already answered. Start again in the agent' }, 410);
 
-  return new Hono<{ Variables: { owner: AgentOwner } }>()
+  return new Hono<{ Variables: { personId: string } }>()
     .use(signedIn)
 
     .get('/', async (context) => {
-      const { personId } = context.get('owner');
+      const personId = context.get('personId');
       const isAdmin = await auth.people.isAdmin(personId);
       const overview: AgentOverview = {
         url: resourceUrlOf(origin),
@@ -85,17 +95,20 @@ export function agentRoutes({
     })
 
     .post('/request/approve', async (context) => {
-      const { requestId, access } = agentApprovalSchema.parse(await context.req.json());
+      const { requestId, access, workspaces: keys } = agentApprovalSchema.parse(await context.req.json());
       const found = await pending(context);
       if (found && found.id !== requestId) {
         return context.json({ message: 'Another app asked in the meantime. Reload the page to see which one' }, 409);
+      }
+      const owner = await ownerOf(context.get('personId'), keys);
+      if (!owner) {
+        return context.json({ message: UNKNOWN_WORKSPACE }, 403);
       }
       deleteCookie(context, REQUEST_COOKIE, { path: '/' });
       if (!found || !agents.oauth || !(await requests.finish(found.id))) {
         return expired(context);
       }
       const { appId, appName, redirectUrl, codeChallenge } = found.request;
-      const owner = context.get('owner');
       await auth.signIns.recordIfUnknown(owner.personId);
       const code = await tokens.startApp(owner, { id: appId, name: appName }, smallerAccess(access, found.request.access), {
         redirectUrl,
@@ -117,14 +130,17 @@ export function agentRoutes({
       if (!agents.tokens) {
         return context.json({ message: 'This server accepts no access tokens' }, 404);
       }
-      const { name, access, days } = newAgentTokenSchema.parse(await context.req.json());
-      const owner = context.get('owner');
+      const { name, access, days, workspaces: keys } = newAgentTokenSchema.parse(await context.req.json());
+      const owner = await ownerOf(context.get('personId'), keys);
+      if (!owner) {
+        return context.json({ message: UNKNOWN_WORKSPACE }, 403);
+      }
       await auth.signIns.recordIfUnknown(owner.personId);
       return context.json({ token: await tokens.createPersonal(owner, name, access, days) });
     })
 
     .delete('/:id', async (context) => {
-      const { personId } = context.get('owner');
+      const personId = context.get('personId');
       const id = context.req.param('id');
       const ownerId = await directory.ownerOf(id);
       if (ownerId === null || (ownerId !== personId && !(await auth.people.isAdmin(personId)))) {

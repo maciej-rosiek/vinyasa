@@ -23,7 +23,7 @@ import { typedValueOptions } from './typed-values.ts';
 
 const CONTEXT: ListContext = {
   projectId: null,
-  userId: 'ada',
+  userIds: new Set(['ada']),
   properties: new Map(),
   keyFields: [],
   statusLabel: 'Status',
@@ -120,8 +120,11 @@ describe('the filter of a list', () => {
 
 test('the order of the issues is also the order of the groups of people, with nobody at the end', () => {
   // given
-  const store = new Store({ userId: 'ada', userName: 'ada' });
-  store.receive(['ada', 'grace', 'tom'].map((id) => ({ kind: 'user', id, revision: 1, data: { id, name: id, email: null, photo: null } })));
+  const store = new Store({ userIds: new Map([['demo', 'ada']]), userName: 'ada' });
+  store.receive(
+    ['ada', 'grace', 'tom'].map((id) => ({ kind: 'user', id, revision: 1, data: { id, name: id, email: null, photo: null } })),
+    'demo',
+  );
   const updated = (title: string, assigneeId: string | null, day: number) =>
     task(title, { assigneeId, updatedAt: `2026-01-0${day}T10:00:00.000Z` });
   const tasks = [updated('old', 'ada', 1), updated('new', 'tom', 5), updated('newest', null, 9), updated('newer', 'grace', 6)];

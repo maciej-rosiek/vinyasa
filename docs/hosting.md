@@ -8,7 +8,7 @@ Copy `.env.example` to `.env` and set `ORIGIN` to the address that people open, 
 
 ## 2. Task tracker
 
-Connect it as its page describes: [Asana](providers/asana.md).
+Connect it as its page describes: [Asana](providers/asana.md). Without one, people create workspaces in the [built-in tracker](providers/vinyasa.md). Both work at the same time. `OWN_WORKSPACES=0` turns the built-in one off.
 
 ## 3. Sign-in
 
@@ -52,11 +52,11 @@ For an agent, "today" in a filter is the day of the server. Set `TZ`, for exampl
 
 ## Database
 
-The data is in one SQLite file in the volume `vinyasa`. That is right for most teams. To use Postgres or MongoDB, set `DATABASE_URL` and `SECRET`, see [Database](configuration.md#database). The volume is not needed then: leave out `-v vinyasa:/data`.
+The data is in one SQLite file in the volume `vinyasa`. That is right for most teams. To use Postgres or MongoDB, set `DATABASE_URL` and `SECRET`, see [Database](configuration.md#database). With `OWN_WORKSPACES=0` the volume is not needed then: leave out `-v vinyasa:/data`. Otherwise keep it, because it has the files of the built-in workspaces.
 
 ## Backup
 
-The issues live in your task tracker. Only Vinyasa has the saved views, the favorites, the project settings, the connections of the people and their agents. Stop the server and copy the whole volume, or back up the Postgres or MongoDB database together with `SECRET`. Without the key, everybody has to connect their account again.
+The issues of a connected tracker live there. Only Vinyasa has the [built-in workspaces](providers/vinyasa.md) with their issues and files, the saved views, the favorites, the project settings, the connections of the people and their agents. Stop the server and copy the whole volume, or back up the Postgres or MongoDB database together with `SECRET` and the folder `files` of the volume. Without the key, everybody has to connect their account again.
 
 ## Update
 

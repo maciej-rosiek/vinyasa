@@ -1,12 +1,26 @@
 import { projectIdOfSource } from '@vinyasa/core';
 import type { Project } from '@vinyasa/core';
 import { byName } from '@vinyasa/lists';
-import { ChevronDown, CircleUserRound, Folder, GitPullRequest, Inbox, Layers, ListTodo, PanelLeft, Search, SquarePen } from 'lucide-react';
+import {
+  ChevronDown,
+  CircleUserRound,
+  Folder,
+  GitPullRequest,
+  Inbox,
+  Layers,
+  ListTodo,
+  PanelLeft,
+  Plus,
+  Search,
+  SquarePen,
+  TriangleAlert,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { isOwnView } from '../lists/views.tsx';
 import { ProjectMark } from '../pickers/options.tsx';
+import { newProjectIsOpen } from '../projects/new-project.tsx';
 import { useSidebarProjects } from '../projects/own-projects.ts';
 import { useConnection, useQuery, useReplica } from '../replica/index.ts';
 import { useReviewCount } from '../reviews/review-lists.ts';
@@ -15,6 +29,7 @@ import { IconButton } from '../ui/button.tsx';
 import { Logo } from '../ui/icons.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { ResizablePanel, panelSize } from '../ui/resizable-panel.tsx';
+import { builtInWorkspacesOf } from '../workspaces/built-in.ts';
 import { AccountMenu } from './account-menu.tsx';
 import { commandMenuIsOpen } from './command-menu.tsx';
 import { sidebarIsOpen } from './screen-header.tsx';
@@ -22,7 +37,7 @@ import { sidebarIsOpen } from './screen-header.tsx';
 const SIZE = 15;
 const sidebarSize = panelSize('sidebar', { initial: 244, min: 180, max: 480 });
 
-export function Sidebar({ onSessionChanged }: { onSessionChanged(): Promise<void> }) {
+export function Sidebar() {
   const isOpen = useSharedValue(sidebarIsOpen);
   const [path] = useLocation();
   useEffect(() => {
@@ -31,16 +46,20 @@ export function Sidebar({ onSessionChanged }: { onSessionChanged(): Promise<void
     }
   }, [path]);
   const { session } = useReplica();
+  const [firstWorkspace, secondWorkspace] = session.workspaces;
   const [menuAnchor, setMenuAnchor] = useState<Element | null>(null);
   const unread = useQuery(['notification'], (store) => store.all('notification').filter(({ read }) => !read).length, []);
   const views = useQuery(
-    ['view'],
+    ['view', 'project'],
     (store) =>
       store
         .all('view')
-        .filter((view) => isOwnView(view, session.userId) || projectIdOfSource(view.source) === null)
+        .filter((view) => {
+          const projectId = projectIdOfSource(view.source);
+          return projectId === null || (isOwnView(view, store.userIds) && store.has('project', projectId));
+        })
         .toSorted(byName),
-    [session.userId],
+    [],
   );
   const waitingReviews = useReviewCount();
   const { favorites, own } = useSidebarProjects();
@@ -62,7 +81,7 @@ export function Sidebar({ onSessionChanged }: { onSessionChanged(): Promise<void
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 hover:bg-active"
           >
             <Logo size={20} />
-            <span className="truncate font-semibold">{session.workspace.name}</span>
+            <span className="truncate font-semibold">{secondWorkspace ? 'All workspaces' : firstWorkspace?.name}</span>
             <ChevronDown size={12} className="shrink-0 text-ink-faint" />
           </button>
           <IconButton label="Search and commands" onClick={() => commandMenuIsOpen.set(true)}>
@@ -72,7 +91,7 @@ export function Sidebar({ onSessionChanged }: { onSessionChanged(): Promise<void
             <SquarePen size={SIZE} />
           </IconButton>
         </div>
-        {menuAnchor && <AccountMenu anchor={menuAnchor} onClose={() => setMenuAnchor(null)} onSessionChanged={onSessionChanged} />}
+        {menuAnchor && <AccountMenu anchor={menuAnchor} onClose={() => setMenuAnchor(null)} />}
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           <NavItem href="/inbox" icon={<Inbox size={SIZE} />} badge={unread}>
             Inbox
@@ -101,14 +120,47 @@ export function Sidebar({ onSessionChanged }: { onSessionChanged(): Promise<void
             </Section>
           )}
           <ProjectSection title="Favorites" projects={favorites} />
-          <ProjectSection title="My projects" projects={own} />
-          {favorites.length + own.length === 0 && (
-            <p className="mt-5 px-2 text-mini text-ink-faint">Star a project on the Projects page to keep it here.</p>
-          )}
+          <OwnProjects projects={own} />
+          {session.workspaces
+            .filter(({ isConnected }) => !isConnected)
+            .map(({ key, name, provider }) => (
+              <Link
+                key={key}
+                href="/workspaces"
+                className="mt-5 flex items-start gap-2 rounded-md px-2 py-1 text-mini text-ink-muted hover:bg-hover hover:text-ink"
+              >
+                <TriangleAlert size={13} className="mt-0.5 shrink-0 text-danger" />
+                {name} is not up to date. Connect {provider.name} again
+              </Link>
+            ))}
+          {favorites.length + own.length === 0 && <EmptyProjects canCreate={builtInWorkspacesOf(session).length > 0} />}
         </div>
         <Footer />
       </nav>
     </ResizablePanel>
+  );
+}
+
+function OwnProjects({ projects }: { projects: Project[] }) {
+  const { session, store } = useReplica();
+  if (session.workspaces.length === 1) {
+    return <ProjectSection title="My projects" projects={projects} />;
+  }
+  const byWorkspace = Map.groupBy(projects, ({ id }) => store.workspaceOf('project', id));
+  return session.workspaces.map(({ key, name }) => <ProjectSection key={key} title={name} projects={byWorkspace.get(key) ?? []} />);
+}
+
+function EmptyProjects({ canCreate }: { canCreate: boolean }) {
+  return canCreate ? (
+    <button
+      type="button"
+      onClick={() => newProjectIsOpen.set(true)}
+      className="mt-5 flex h-7 w-full items-center gap-2.5 rounded-md px-2 font-medium text-ink-muted hover:bg-hover hover:text-ink"
+    >
+      <Plus size={SIZE} /> New project
+    </button>
+  ) : (
+    <p className="mt-5 px-2 text-mini text-ink-faint">Star a project on the Projects page to keep it here.</p>
   );
 }
 

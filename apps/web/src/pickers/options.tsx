@@ -1,9 +1,9 @@
-import type { Priority, Status, User } from '@vinyasa/core';
+import type { Priority, RecordTypes, Status } from '@vinyasa/core';
 import { PRIORITY_LABEL, byName, inDays, parseDay, progressOf, weekdayLabel } from '@vinyasa/lists';
 import { useMemo } from 'react';
 import { ProjectPeople } from '../projects/project-people.tsx';
 import { rankedProjects } from '../projects/ranked-projects.ts';
-import { useQuery, useReplica } from '../replica/index.ts';
+import { useQuery, useReplica, useStore } from '../replica/index.ts';
 import { Avatar } from '../ui/avatar.tsx';
 import { PriorityIcon, StatusIcon } from '../ui/icons.tsx';
 import type { MenuOption } from '../ui/menu.tsx';
@@ -47,59 +47,92 @@ export function priorityFrom(id: string): Priority {
   return ALL_PRIORITIES.find((priority) => String(priority) === id) ?? 0;
 }
 
-export function useUserOptions(currentId: string | null | undefined, { withNone = true }: { withNone?: boolean } = {}): MenuOption[] {
-  const { session } = useReplica();
-  const users = useQuery(['user'], (store) => store.all('user').toSorted(byName), []);
+function useRecordsIn<Kind extends 'user' | 'label'>(
+  kind: Kind,
+  workspaces: readonly string[] | undefined,
+): { record: RecordTypes[Kind]; hint: string | undefined }[] {
+  const replica = useReplica();
+  const isShared = (workspaces ?? replica.store.workspaces).length > 1;
+  return useQuery(
+    [kind],
+    (store) => {
+      const ids = new Set(workspaces?.flatMap((workspace) => store.allIn(workspace, kind).map(({ id }) => id)));
+      return store
+        .all(kind)
+        .filter(({ id }) => workspaces === undefined || ids.has(id))
+        .toSorted(byName)
+        .map((record) => ({ record, hint: isShared ? replica.workspaceOf(kind, record.id)?.name : undefined }));
+    },
+    [replica, isShared, workspaces?.join()],
+  );
+}
+
+export function useUserOptions(
+  currentId: string | null | undefined,
+  { withNone = true, workspaces }: { withNone?: boolean; workspaces?: readonly string[] | undefined } = {},
+): MenuOption[] {
+  const { userIds } = useStore();
+  const users = useRecordsIn('user', workspaces);
   return useMemo(() => {
-    const optionOf = (user: User): MenuOption => ({
+    const optionOf = ({ record: user, hint }: (typeof users)[number]): MenuOption => ({
+      hint,
       id: user.id,
       label: user.name,
       icon: <Avatar user={user} />,
-      keywords: `${user.email ?? ''} ${user.id === session.userId ? 'me' : ''}`,
+      keywords: `${user.email ?? ''} ${userIds.has(user.id) ? 'me' : ''}`,
       checked: user.id === currentId,
     });
-    const me = users.filter(({ id }) => id === session.userId);
-    const others = users.filter(({ id }) => id !== session.userId);
+    const me = users.filter(({ record }) => userIds.has(record.id));
+    const others = users.filter(({ record }) => !userIds.has(record.id));
     const none: MenuOption = { id: NONE, label: 'No assignee', icon: <Avatar user={undefined} />, checked: currentId === null };
     return [...(withNone ? [none] : []), ...[...me, ...others].map(optionOf)];
-  }, [users, currentId, withNone, session.userId]);
+  }, [users, currentId, withNone, userIds]);
 }
 
-export function useLabelOptions(checkedIds: readonly string[]): MenuOption[] {
-  const labels = useQuery(['label'], (store) => store.all('label').toSorted(byName), []);
-  return labels.map(({ id, name, color }) => ({ id, label: name, icon: <Dot color={color} />, checked: checkedIds.includes(id) }));
+export function useLabelOptions(checkedIds: readonly string[], workspaces?: readonly string[]): MenuOption[] {
+  const labels = useRecordsIn('label', workspaces);
+  return labels.map(({ record: { id, name, color }, hint }) => ({
+    id,
+    hint,
+    label: name,
+    icon: <Dot color={color} />,
+    checked: checkedIds.includes(id),
+  }));
 }
 
 export interface ProjectOptionsContext {
   withNone?: boolean;
   selectedFirst?: readonly string[];
   parentIds?: readonly string[];
+  workspaces?: readonly string[] | undefined;
 }
 
 export function useProjectOptions(
   checkedIds: readonly string[],
-  { withNone = false, selectedFirst = checkedIds, parentIds = [] }: ProjectOptionsContext = {},
+  { withNone = false, selectedFirst = checkedIds, parentIds = [], workspaces }: ProjectOptionsContext = {},
 ): MenuOption[] {
-  const { session } = useReplica();
+  const replica = useReplica();
+  const isShared = (workspaces ?? replica.store.workspaces).length > 1;
   const projects = useQuery(
     ['project', 'team', 'favorite'],
     (store) =>
-      rankedProjects(store, { userId: session.userId, selectedIds: selectedFirst, parentIds }).map((ranked) => ({
+      rankedProjects(store, { selectedIds: selectedFirst, parentIds, workspaces }).map((ranked) => ({
         ...ranked,
         team: store.get('team', ranked.project.teamId ?? '')?.name,
+        workspace: isShared ? replica.workspaceOf('project', ranked.project.id)?.name : undefined,
       })),
-    [session.userId, selectedFirst.join(), parentIds.join()],
+    [replica, isShared, selectedFirst.join(), parentIds.join(), workspaces?.join()],
   );
   return [
     ...(withNone ? [{ id: NONE, label: 'No project', checked: checkedIds.length === 0 }] : []),
-    ...projects.map(({ project, section, isOfParent, team }) => ({
+    ...projects.map(({ project, section, isOfParent, team, workspace }) => ({
       id: project.id,
       label: project.name,
       icon: <ProjectMark color={project.color} />,
-      detail: [team, isOfParent ? 'project of the parent issue' : undefined].filter((part) => part !== undefined).join(' · '),
+      detail: [workspace, team, isOfParent ? 'project of the parent issue' : undefined].filter((part) => part !== undefined).join(' · '),
       trailing: <ProjectPeople project={project} />,
       section,
-      keywords: team,
+      keywords: `${team ?? ''} ${workspace ?? ''}`,
       checked: checkedIds.includes(project.id),
     })),
   ];

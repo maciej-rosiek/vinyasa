@@ -1,3 +1,4 @@
+import { HOME } from '@vinyasa/core';
 import type {
   AgentApproval,
   AgentOverview,
@@ -12,8 +13,16 @@ import type {
   PullRequestDetails,
   PullRequestOptions,
   RecordLine,
+  Invitation,
+  InvitationPreview,
+  NewInvitation,
+  NewWorkspace,
   SearchResult,
+  SentInvitation,
   SessionAnswer,
+  WorkspaceDetails,
+  WorkspaceMember,
+  WorkspaceOverview,
 } from '@vinyasa/core';
 
 export type PullRequestAddress = Pick<PullRequest, 'repository' | 'number'>;
@@ -36,8 +45,12 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   return answer;
 }
 
+function send(method: 'POST' | 'PUT', path: string, body: unknown): Promise<Response> {
+  return request(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+}
+
 function post(path: string, body: unknown): Promise<Response> {
-  return request(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return send('POST', path, body);
 }
 
 export const api = {
@@ -49,8 +62,60 @@ export const api = {
     await request('/session', { method: 'DELETE' });
   },
 
-  async switchWorkspace(workspaceId: string): Promise<void> {
-    await post('/session/workspace', { workspaceId });
+  async workspaces(): Promise<WorkspaceOverview> {
+    return (await request('/workspaces')).json();
+  },
+
+  async createWorkspace(workspace: NewWorkspace): Promise<{ key: string }> {
+    return (await post('/workspaces', workspace)).json();
+  },
+
+  async openWorkspace(key: string): Promise<void> {
+    await post(`${pathOfWorkspace(key)}/open`, {});
+  },
+
+  async closeWorkspace(key: string): Promise<void> {
+    await post(`${pathOfWorkspace(key)}/close`, {});
+  },
+
+  async workspace(key: string): Promise<WorkspaceDetails> {
+    return (await request(pathOfWorkspace(key))).json();
+  },
+
+  async renameWorkspace(key: string, name: string): Promise<void> {
+    await send('PUT', pathOfWorkspace(key), { name });
+  },
+
+  async deleteWorkspace(key: string): Promise<void> {
+    await request(pathOfWorkspace(key), { method: 'DELETE' });
+  },
+
+  async invite(key: string, invitation: NewInvitation): Promise<SentInvitation> {
+    return (await post(`${pathOfWorkspace(key)}/invitations`, invitation)).json();
+  },
+
+  async takeInvitationBack(key: string, { id }: Invitation): Promise<void> {
+    await request(`${pathOfWorkspace(key)}/invitations/${id}`, { method: 'DELETE' });
+  },
+
+  async changeRole(key: string, { personId, role }: Pick<WorkspaceMember, 'personId' | 'role'>): Promise<void> {
+    await send('PUT', `${pathOfWorkspace(key)}/members/${personId}`, { role });
+  },
+
+  async removeMember(key: string, personId: string): Promise<void> {
+    await request(`${pathOfWorkspace(key)}/members/${personId}`, { method: 'DELETE' });
+  },
+
+  async invitation(token: string): Promise<InvitationPreview> {
+    return (await post('/workspaces/invitation', { token })).json();
+  },
+
+  async join(token: string): Promise<{ key: string }> {
+    return (await post('/workspaces/join', { token })).json();
+  },
+
+  async renamePerson(name: string): Promise<void> {
+    await send('PUT', '/workspaces/person', { name });
   },
 
   async sendSignInLink(email: string): Promise<void> {
@@ -65,8 +130,8 @@ export const api = {
     await post(`/connect/${providerId}/token`, { token });
   },
 
-  async *pull(cursor: number): AsyncGenerator<PullLine[]> {
-    const { body } = await post('/pull', { cursor });
+  async *pull(workspace: string, cursor: number): AsyncGenerator<PullLine[]> {
+    const { body } = await post(`${pathOfRecords(workspace)}/pull`, { cursor });
     if (!body) {
       return;
     }
@@ -80,22 +145,22 @@ export const api = {
     }
   },
 
-  async run(commands: CommandEnvelope[]): Promise<CommandOutcome[]> {
-    return (await post('/commands', { commands })).json();
+  async run(workspace: string, commands: CommandEnvelope[]): Promise<CommandOutcome[]> {
+    return (await post(`${pathOfRecords(workspace)}/commands`, { commands })).json();
   },
 
-  async openTask(taskId: string): Promise<RecordLine[]> {
-    return (await request(`/tasks/${taskId}/open`, { method: 'POST' })).json();
+  async openTask(workspace: string, taskId: string): Promise<RecordLine[]> {
+    return (await request(`${pathOfRecords(workspace)}/tasks/${taskId}/open`, { method: 'POST' })).json();
   },
 
-  async loadSubIssues(taskIds: string[]): Promise<RecordLine[]> {
-    return (await post('/tasks/sub-issues', { taskIds })).json();
+  async loadSubIssues(workspace: string, taskIds: string[]): Promise<RecordLine[]> {
+    return (await post(`${pathOfRecords(workspace)}/tasks/sub-issues`, { taskIds })).json();
   },
 
-  async upload(taskId: string, file: File): Promise<RecordLine[]> {
+  async upload(workspace: string, taskId: string, file: File): Promise<RecordLine[]> {
     const form = new FormData();
     form.set('file', file);
-    return (await request(`/tasks/${taskId}/attachments`, { method: 'POST', body: form })).json();
+    return (await request(`${pathOfRecords(workspace)}/tasks/${taskId}/attachments`, { method: 'POST', body: form })).json();
   },
 
   async agents(): Promise<AgentOverview> {
@@ -143,10 +208,18 @@ export const api = {
     await request('/code-host', { method: 'DELETE' });
   },
 
-  async search(query: string, signal: AbortSignal): Promise<SearchResult[]> {
-    return (await request(`/search?query=${encodeURIComponent(query)}`, { signal })).json();
+  async search(workspace: string, query: string, signal: AbortSignal): Promise<SearchResult[]> {
+    return (await request(`${pathOfRecords(workspace)}/search?query=${encodeURIComponent(query)}`, { signal })).json();
   },
 };
+
+function pathOfWorkspace(key: string): string {
+  return `/workspaces/${encodeURIComponent(key)}`;
+}
+
+function pathOfRecords(workspace: string): string {
+  return workspace === HOME ? `/${HOME}` : `/w/${encodeURIComponent(workspace)}`;
+}
 
 function pathOf({ repository, number }: PullRequestAddress): string {
   return `/pull-requests/${repository}/${number}`;

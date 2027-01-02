@@ -20,7 +20,6 @@ import {
 } from '@vinyasa/lists';
 import type { Condition, Display, TaskGroup, TaskSource } from '@vinyasa/lists';
 import { z } from 'zod';
-import { ProviderError } from '../../providers/port.ts';
 import { toMarkdown } from '../markdown.ts';
 import { filledFields, pullRequestOf, summaryOf, withoutEmpty } from './present.ts';
 import { answering } from './results.ts';
@@ -60,7 +59,7 @@ const listInput = z.object({
 type ListInput = z.output<typeof listInput>;
 
 export function addReadingTools(server: McpServer, bench: Workbench): void {
-  const { records, member, engine, origin } = bench;
+  const { records, origin } = bench;
 
   server.registerTool(
     'search_issues',
@@ -73,12 +72,7 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
     ({ query, limit: most }) =>
       answering(async () => {
         const known = findTasks(records, query, most);
-        const remote = await member.connection.search(member.workspaceId, query).catch((error: unknown) => {
-          if (error instanceof ProviderError) {
-            return [];
-          }
-          throw error;
-        });
+        const remote = await bench.search(query);
         const knownIds = new Set(known.map(({ id }) => id));
         const others = remote.filter(({ id }) => !knownIds.has(id)).map(({ id, title }) => summaryById(id) ?? { id, title });
         return { issues: [...known.map((task) => summaryOf(records, task)), ...others].slice(0, most) };
@@ -97,7 +91,7 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
     ({ issue }) =>
       answering(async () => {
         const { id } = await bench.task(issue);
-        const lines = await engine.openTask(member, id);
+        const lines = await bench.openTask(id);
         await records.refresh();
         const task = records.get('task', id);
         if (!task) {
@@ -115,7 +109,7 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
           updatedAt: task.updatedAt,
           completedAt: task.completedAt,
           url: `${origin}/issue/${task.id}`,
-          trackerUrl: task.url,
+          trackerUrl: task.url === '' ? undefined : task.url,
           fields: filledFields(records, task),
           description: description ? toMarkdown(description.body) : '',
           descriptionIsReadOnly: description?.editable === false ? true : undefined,
@@ -181,9 +175,8 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
     ({ search, limit: most }) =>
       answering(async () => {
         const wanted = search?.trim().toLowerCase() ?? '';
-        const { userId } = member;
         const isOwn = ({ memberIds, ownerId }: { memberIds: string[]; ownerId: string | null }) =>
-          ownerId === userId || memberIds.includes(userId);
+          [ownerId ?? '', ...memberIds].some((id) => bench.userIds.has(id));
         const found = records.all('project').filter(({ name }) => name.toLowerCase().includes(wanted));
         const ordered = found.toSorted((left, right) => Number(isOwn(right)) - Number(isOwn(left)) || byName(left, right));
         return {
@@ -193,6 +186,7 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
               id: project.id,
               name: project.name,
               team: project.teamId === null ? undefined : records.get('team', project.teamId)?.name,
+              workspace: bench.workspaceName(bench.workspaceOf(project.id)),
               isMember: isOwn(project),
               due: project.dueOn,
             }),
@@ -220,7 +214,8 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
           start: project.startOn,
           due: project.dueOn,
           health: project.health,
-          trackerUrl: project.url,
+          trackerUrl: project.url === '' ? undefined : project.url,
+          workspace: bench.workspaceName(bench.workspaceOf(project.id)),
           statuses: project.statuses.map(({ name, kind }) => ({ name, kind })),
           statusesAreCalled: project.statusLabel,
           priorities: project.priorities.map((priority) => PRIORITY_LABEL[priority]),
@@ -236,7 +231,7 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
     'find_people',
     {
       title: 'Find people',
-      description: 'People of the workspace by name or email address, with the ids for mentions.',
+      description: 'People of the workspaces by name or email address, with the ids for mentions.',
       inputSchema: z.object({ search: z.string().max(200).default(''), limit: limit(100, 20) }),
       annotations: READ_ONLY,
     },
@@ -245,7 +240,7 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
         const wanted = search.trim().toLowerCase();
         const people = records.all('user').filter(({ name, email }) => `${name} ${email ?? ''}`.toLowerCase().includes(wanted));
         return {
-          me: member.userId,
+          me: [...bench.userIds],
           people: people
             .toSorted(byName)
             .slice(0, most)
@@ -258,7 +253,7 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
     'find_labels',
     {
       title: 'Find labels',
-      description: 'Labels of the workspace by name.',
+      description: 'Labels of the workspaces by name.',
       inputSchema: z.object({ search: z.string().max(200).default(''), limit: limit(200, 50) }),
       annotations: READ_ONLY,
     },
@@ -283,13 +278,13 @@ export function addReadingTools(server: McpServer, bench: Workbench): void {
 }
 
 async function listIssues(bench: Workbench, input: ListInput) {
-  const { records, member } = bench;
+  const { records, userIds } = bench;
   const { source, display, view } = await chosenList(bench, input);
   const projectId = source.kind === 'project' ? source.projectId : null;
-  const context = listContextOf(records, projectId, member.userId, true);
+  const context = listContextOf(records, projectId, userIds, true);
   const shown = input.includeClosed || input.status !== undefined ? { ...display, closed: 'all' as const } : display;
   const conditions = conditionsOf(bench, input, projectId);
-  const listed = visibleTasks(tasksFrom(records, source, member.userId), shown, context);
+  const listed = visibleTasks(tasksFrom(records, source, userIds), shown, context);
   const narrowed = visibleTasks(listed.tasks, { ...shown, closed: 'all', filters: { match: 'all', rules: conditions } }, context).tasks;
   const wanted = input.search?.trim() ?? '';
   const matching = wanted === '' ? narrowed : matchingTasks(bench, narrowed, wanted);
@@ -336,14 +331,14 @@ async function chosenList(
   if ([viewReference, project, mine].filter((choice) => choice !== undefined).length > 1) {
     throw new ToolProblem('Choose only one of view, project and mine');
   }
-  const { records, engine, member } = bench;
+  const { records } = bench;
   if (viewReference !== undefined) {
     const view = records.get('view', viewReference) ?? named(records.all('view'), viewReference, 'view');
     const source = sourceFrom(view.source);
     if (source.kind === 'project') {
       await bench.project(source.projectId);
     } else {
-      await engine.catchUpAssigned(member);
+      await bench.catchUpAssigned();
       await records.refresh();
     }
     return { source, display: parseDisplay(view.display, defaultDisplayOf(source)), view };
@@ -353,7 +348,7 @@ async function chosenList(
     const source: TaskSource = { kind: 'project', projectId: id };
     return { source, display: defaultDisplayOf(source), view: null };
   }
-  await engine.catchUpAssigned(member);
+  await bench.catchUpAssigned();
   await records.refresh();
   const source: TaskSource = mine === undefined ? { kind: 'all' } : { kind: 'mine', tab: mine };
   return { source, display: { ...defaultDisplayOf(source), subIssues: 'flat' }, view: null };
@@ -373,9 +368,11 @@ function conditionsOf(bench: Workbench, { status, assignee, label, priority, due
     }
     throw new ToolProblem('Outside of a project, status can only be open, closed, ' + KIND_ORDER.join(', '));
   };
+  const personIds = (reference: string) =>
+    reference.toLowerCase() === 'me' ? [...bench.userIds] : [reference === 'none' ? 'none' : bench.user(reference).id];
   return [
     ...(status === undefined ? [] : [is('status', status.map(statusValue))]),
-    ...(assignee === undefined ? [] : [is('assignee', [assignee === 'none' ? 'none' : bench.user(assignee).id])]),
+    ...(assignee === undefined ? [] : [is('assignee', personIds(assignee))]),
     ...(label === undefined ? [] : [is('label', [bench.label(label).id])]),
     ...(priority === undefined ? [] : [is('priority', [String(PRIORITY_NUMBER[priority])])]),
     ...(dueUntil === undefined ? [] : [is('due', [rangeOf({ from: '0000-01-01', to: dueUntil })])]),
@@ -394,12 +391,13 @@ function withoutListedChildren({ records }: Workbench, { tasks }: TaskGroup): Ta
   return tasks.filter((task) => !hasListedAncestor(records, task, listedIds));
 }
 
-async function loadTrees({ records, engine, member }: Workbench, roots: Task[]): Promise<void> {
+async function loadTrees(bench: Workbench, roots: Task[]): Promise<void> {
+  const { records } = bench;
   let level = roots;
   for (let depth = 0; depth < MAX_DEPTH && level.length > 0; depth += 1) {
     const incomplete = level.filter(({ id, childCount }) => records.childrenOf(id).length < childCount).map(({ id }) => id);
     for (let start = 0; start < incomplete.length; start += MAX_PARENTS_PER_LOAD) {
-      await engine.loadSubIssues(member, incomplete.slice(start, start + MAX_PARENTS_PER_LOAD));
+      await bench.loadSubIssues(incomplete.slice(start, start + MAX_PARENTS_PER_LOAD));
     }
     if (incomplete.length > 0) {
       await records.refresh();

@@ -15,12 +15,13 @@ import type { Direction, Display, TaskGroup, TaskSource } from '@vinyasa/lists';
 import type { ReactNode } from 'react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
-import { useQuery, useRecord, useReplica } from '../replica/index.ts';
+import { useQuery, useRecord } from '../replica/index.ts';
 import { openComposer } from '../tasks/composer-state.ts';
 import { useActions } from '../tasks/actions.ts';
 import type { NewTask } from '../tasks/actions.ts';
 import { useArrangement } from '../tasks/use-arrangement.ts';
 import { useHasPullRequests } from '../reviews/code-account.ts';
+import { useProviderPage } from '../shell/open-in-provider.tsx';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
 import { useShortcuts } from '../ui/shortcuts.ts';
@@ -60,7 +61,6 @@ export interface TaskScreenProps {
 }
 
 export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay, onDisplay, onReset }: TaskScreenProps) {
-  const { session } = useReplica();
   const actions = useActions();
   const [, navigate] = useLocation();
   const [filterButton, setFilterButton] = useState<HTMLButtonElement | null>(null);
@@ -68,18 +68,19 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
   const [isDisplaying, setDisplaying] = useState(false);
   const projectId = source.kind === 'project' ? source.projectId : null;
   const project = useRecord('project', projectId);
+  const providerPage = useProviderPage('project', project);
   const hasPullRequests = useHasPullRequests();
   const context = useQuery(
     conditionsIn(display.filters).some(({ field }) => field === 'pullRequest') ? PULL_REQUEST_KINDS : PROJECT_KINDS,
-    (store) => listContextOf(store, projectId, session.userId, hasPullRequests),
-    [projectId, session.userId, hasPullRequests],
+    (store) => listContextOf(store, projectId, store.userIds, hasPullRequests),
+    [projectId, hasPullRequests],
   );
   const [query, setQuery] = useListQuery();
   const wanted = useDeferredValue(query.trim());
   const { groups, listed, total, hiddenClosed, hasKeys, found } = useQuery(
     TASK_KINDS,
     (store) => {
-      const all = tasksFrom(store, source, session.userId);
+      const all = tasksFrom(store, source, store.userIds);
       const visible = visibleTasks(all, display, context);
       const search = (tasks: Task[]) => (wanted === '' ? { tasks, found: null } : searchTasks(tasks, wanted, display, context, store));
       const result = search(visible.tasks);
@@ -158,7 +159,7 @@ export function TaskScreen({ source, title, tabs, extra, display, defaultDisplay
 
   return (
     <>
-      <ScreenHeader title={title} url={project?.url}>
+      <ScreenHeader title={title} providerPage={providerPage}>
         {extra}
         {display.layout !== 'board' && !isEmpty && (
           <FoldButtons groups={display.groupBy === 'none' ? NO_GROUPS : groups} isSearching={found !== null} />

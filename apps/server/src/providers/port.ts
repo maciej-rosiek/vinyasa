@@ -1,6 +1,7 @@
 import type {
   Description,
   Label,
+  ManagementCommand,
   Notification,
   Placement,
   Project,
@@ -11,6 +12,7 @@ import type {
   Thread,
   User,
   Workspace,
+  WorkspaceRole,
 } from '@vinyasa/core';
 
 export interface OAuthCredentials {
@@ -22,9 +24,13 @@ export interface OAuthCredentials {
 
 export type Credentials = { kind: 'token'; token: string } | OAuthCredentials;
 
+export interface AccountWorkspace extends Workspace {
+  role?: WorkspaceRole;
+}
+
 export interface Account {
   user: User;
-  workspaces: Workspace[];
+  workspaces: AccountWorkspace[];
 }
 
 export interface Directory {
@@ -74,7 +80,28 @@ export interface UploadedFile {
   content: Blob;
 }
 
+export type StoredAttachment = { kind: 'link'; url: string } | ({ kind: 'content' } & UploadedFile);
+
+export interface CommandResult {
+  createdId: string | null;
+  alertedUserIds?: string[];
+  deletedTaskIds?: string[];
+  changedTaskIds?: string[];
+  changedProjectIds?: string[];
+}
+
+export interface ManagementResult {
+  deletedTaskIds: string[];
+  changedTaskIds: string[];
+}
+
+export interface WorkspaceManager {
+  memberIds(workspaceId: string): Promise<string[]>;
+  execute(workspaceId: string, command: ManagementCommand): Promise<ManagementResult>;
+}
+
 export interface ProviderConnection {
+  manager: WorkspaceManager | null;
   background(): ProviderConnection;
   account(): Promise<Account>;
   directory(workspaceId: string): Promise<Directory>;
@@ -89,9 +116,9 @@ export interface ProviderConnection {
   assignedTasks(workspaceId: string): Promise<TaskSnapshot[]>;
   notifications(workspaceId: string): Promise<Notification[]>;
   markNotifications(workspaceId: string, notificationIds: string[], read: boolean): Promise<void>;
-  execute(workspaceId: string, command: TaskCommand, task: Task | null, fieldProjectIds: string[]): Promise<{ createdId: string | null }>;
+  execute(workspaceId: string, command: TaskCommand, task: Task | null, fieldProjectIds: string[]): Promise<CommandResult>;
   search(workspaceId: string, query: string): Promise<SearchResult[]>;
-  attachmentUrl(attachmentId: string): Promise<string | null>;
+  attachment(attachmentId: string): Promise<StoredAttachment | null>;
   upload(taskId: string, file: UploadedFile): Promise<void>;
   subscribe(projectId: string, callbackUrl: string): Promise<void>;
 }
@@ -132,6 +159,7 @@ export interface WebhookAnswer {
 export interface Provider {
   id: string;
   name: string;
+  isBuiltIn: boolean;
   token: { label: string; helpUrl: string } | null;
   oauth: OAuthSupport | null;
   connect(credentials: Credentials, host: ProviderHost): ProviderConnection;

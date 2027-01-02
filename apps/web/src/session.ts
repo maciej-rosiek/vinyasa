@@ -1,20 +1,25 @@
 import type { Command, SessionAnswer, SessionInfo } from '@vinyasa/core';
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, Replica, api } from './replica/index.ts';
+import { ApiError, Replica, api, forgetLocalCopies } from './replica/index.ts';
 import { showToast } from './ui/toasts.tsx';
 import { readStored, writeStored } from './ui/storage.ts';
 
 export type SessionView = { state: 'loading' } | { state: 'unreachable' } | SessionAnswer;
+
+const STORED_SESSION = 'open-session';
+const STORED_COPIES = 'local-copies';
 
 const REFUSED_TITLE: Partial<Record<Command['type'], string>> = {
   createTask: 'The issue was not created',
   deleteTask: 'The issue was not deleted',
   addComment: 'The comment was not added',
   describeTask: 'The description was not saved',
+  createProject: 'The project was not created',
+  deleteProject: 'The project was not deleted',
 };
 
 export function useSession(): { view: SessionView; replica: Replica | null; reload(): Promise<void> } {
-  const [view, setView] = useState<SessionView>(rememberedSession);
+  const [view, setView] = useState<SessionView>(rememberedView);
   const [replica, setReplica] = useState<Replica | null>(null);
 
   const reload = useCallback(async () => {
@@ -54,18 +59,38 @@ export function useSession(): { view: SessionView; replica: Replica | null; relo
     };
   }, [session, reload]);
 
-  return { view, replica: replica?.session === session ? replica : null, reload };
+  return { view, replica: replica?.session.person.id === session?.person.id ? replica : null, reload };
 }
 
 function remember(answer: SessionAnswer | null): void {
-  writeStored('session', answer?.state === 'connected' ? JSON.stringify(answer.session) : '');
+  const session = answer?.state === 'connected' ? answer.session : null;
+  writeStored(STORED_SESSION, session === null ? '' : JSON.stringify(session));
+  if (session === null) {
+    return;
+  }
+  const before = storedSession(STORED_COPIES);
+  if (before && before.person.id === session.person.id) {
+    forgetLocalCopies(before, session);
+  }
+  writeStored(STORED_COPIES, JSON.stringify(session));
 }
 
-function rememberedSession(): SessionView {
-  const stored = readStored('session');
-  if (!stored) {
-    return { state: 'loading' };
+export async function signOut(): Promise<void> {
+  await api.signOut();
+  const session = storedSession(STORED_COPIES);
+  if (session) {
+    forgetLocalCopies(session, null);
   }
-  const session: SessionInfo = JSON.parse(stored);
-  return { state: 'connected', session };
+  writeStored(STORED_COPIES, '');
+  remember(null);
+}
+
+function storedSession(key: string): SessionInfo | null {
+  const stored = readStored(key);
+  return stored ? JSON.parse(stored) : null;
+}
+
+function rememberedView(): SessionView {
+  const session = storedSession(STORED_SESSION);
+  return session ? { state: 'connected', session } : { state: 'loading' };
 }

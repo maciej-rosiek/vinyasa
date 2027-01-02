@@ -4,17 +4,17 @@ import { IconButton } from '../ui/button.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { storedFlag } from '../ui/storage.ts';
 import { OpenInProvider } from './open-in-provider.tsx';
+import type { ProviderPage } from './open-in-provider.tsx';
 
 export const sidebarIsOpen = storedFlag('sidebar', matchMedia('(min-width: 900px)').matches);
 
 export interface ScreenHeaderProps {
   title: ReactNode;
-  url?: string | undefined;
-  urlOwner?: string | undefined;
+  providerPage?: ProviderPage | null;
   children?: ReactNode;
 }
 
-export function ScreenHeader({ title, url, urlOwner, children }: ScreenHeaderProps) {
+export function ScreenHeader({ title, providerPage = null, children }: ScreenHeaderProps) {
   const isOpen = useSharedValue(sidebarIsOpen);
   return (
     <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line pr-3 pl-4">
@@ -25,7 +25,7 @@ export function ScreenHeader({ title, url, urlOwner, children }: ScreenHeaderPro
       )}
       <h1 className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">{title}</h1>
       {children}
-      <OpenInProvider url={url} owner={urlOwner} />
+      <OpenInProvider page={providerPage} />
     </header>
   );
 }

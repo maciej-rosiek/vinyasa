@@ -1,5 +1,5 @@
-import { EMPTY_DOCUMENT, PERSONAL_STATUSES, isClosed, positionAmongSiblings, positionBetween } from '@vinyasa/core';
-import type { Command, CommandOf, Placement, RecordKind, RecordTypes, Status, Task, Thread } from '@vinyasa/core';
+import { EMPTY_DOCUMENT, PERSONAL_STATUSES, builtInProject, isClosed, positionAmongSiblings, positionBetween } from '@vinyasa/core';
+import type { Command, CommandOf, Placement, Project, RecordKind, RecordTypes, Status, Task, Thread } from '@vinyasa/core';
 
 export interface RecordKey {
   kind: RecordKind;
@@ -43,7 +43,15 @@ export function touchedRecords(command: Command): RecordKey[] {
     case 'removeFavorite':
       return [{ kind: 'favorite', id: command.favoriteId }];
     case 'changeProjectSetting':
+    case 'createProject':
+    case 'updateProject':
+    case 'setProjectMember':
+    case 'deleteProject':
       return [{ kind: 'project', id: command.projectId }];
+    case 'saveLabel':
+      return [{ kind: 'label', id: command.label.id }];
+    case 'deleteLabel':
+      return [{ kind: 'label', id: command.labelId }];
     default:
       return [{ kind: 'task', id: command.taskId }];
   }
@@ -60,7 +68,12 @@ function taskKeys(id: string): RecordKey[] {
 export const projections: { [Kind in RecordKind]: Projection<Kind> } = {
   user: (_command, _id, current) => current,
   team: (_command, _id, current) => current,
-  label: (_command, _id, current) => current,
+  label: (command, _id, current) => {
+    if (command.type === 'saveLabel') {
+      return command.label;
+    }
+    return command.type === 'deleteLabel' ? undefined : current;
+  },
   pullRequest: (_command, _id, current) => current,
   reviewRequests: (_command, _id, current) => current,
   task: projectTask,
@@ -118,14 +131,32 @@ export const projections: { [Kind in RecordKind]: Projection<Kind> } = {
     return command.type === 'removeFavorite' ? undefined : current;
   },
 
-  project: (command, _id, current) =>
-    command.type === 'changeProjectSetting' && current
-      ? {
-          ...current,
-          settings: current.settings.map((setting) => (setting.key === command.key ? { ...setting, value: command.value } : setting)),
-        }
-      : current,
+  project: projectProject,
 };
+
+function projectProject(command: Command, _id: string, current: Project | undefined, { userId }: OverlayContext): Project | undefined {
+  if (command.type === 'createProject') {
+    return builtInProject(command, userId);
+  }
+  if (!current) {
+    return undefined;
+  }
+  switch (command.type) {
+    case 'changeProjectSetting':
+      return {
+        ...current,
+        settings: current.settings.map((setting) => (setting.key === command.key ? { ...setting, value: command.value } : setting)),
+      };
+    case 'updateProject':
+      return { ...current, ...definedOnly(command.changes) };
+    case 'setProjectMember':
+      return { ...current, memberIds: toggled(current.memberIds, command.userId, command.on) };
+    case 'deleteProject':
+      return undefined;
+    default:
+      return current;
+  }
+}
 
 function projectTask(command: Command, id: string, current: Task | undefined, context: OverlayContext): Task | undefined {
   if (command.type === 'createTask') {

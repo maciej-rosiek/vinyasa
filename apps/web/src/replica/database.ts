@@ -28,6 +28,7 @@ export class ReplicaDatabase {
           upgraded.createObjectStore('meta');
         },
       });
+      database.addEventListener('versionchange', () => database.close());
       return new ReplicaDatabase(database);
     } catch {
       return null;

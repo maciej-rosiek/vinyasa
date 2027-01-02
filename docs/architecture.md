@@ -14,6 +14,9 @@ optimistic outbox    commands -> command runner   writes ->
 - The answer of the server replaces the guess. A refused command disappears, and the person gets the reason.
 - Several tabs share one database. One tab, chosen with Web Locks, writes to it.
 - Lists are virtual. A row subscribes only to its own record.
+- Each open workspace has a `WorkspaceReplica`: its own database in IndexedDB, outbox, cursor and WebSocket. `Replica` joins them in one `Store`, so the screens do not know about it. `routing.ts` decides which workspace gets a command.
+- The store keeps the last known state per workspace, because each has its own revisions, and because a person can be in two workspaces of one tracker. `store.userIds` are all accounts of the person, and "me" is any of them.
+- A workspace that lost its connection shows its local copy and keeps the changes until the person connects it again.
 
 ## The server
 
@@ -21,6 +24,7 @@ optimistic outbox    commands -> command runner   writes ->
 - `storage/` is the port to the database, with SQLite, Postgres and MongoDB behind it. The port finds, saves and removes rows of typed tables. Only what a client gets since its last revision is a query of its own: one statement in SQL, a few reads of one snapshot in MongoDB.
 - Every change of the mirror goes through `Replica.change`. It takes the next revision first, which locks the replica, so changes happen one after the other and a client never misses one. The `Draft` collects the writes and saves them in batches at the end.
 - The WebSocket only says that something changed. The data always comes through the pull, so a lost message loses nothing.
+- Each workspace is a replica with its own revisions. The address of a request names it (`/api/w/<key>/...`), and the server takes the account that the person has there. `home` is the replica for what belongs to no workspace.
 - Webhooks only make the server look earlier. The event cursor of each project decides what changed.
 - The project that somebody looks at is synced before all others.
 
@@ -38,13 +42,21 @@ The provider finds the issues in the text of a pull request (`taskIdsIn`), becau
 
 In the browser, `reviews/projection.ts` shows an action at once, and the answer replaces the guess.
 
+### The built-in tracker
+
+`providers/vinyasa/` implements the same port as the others, over the tables `own_*`. It is the only place that reads and writes them. The mirror on top of it is the usual one, so scopes, pulls and agents work without a special case. Because nobody changes these tables from outside, a command tells at once which records changed, and the others see it without a poll.
+
+Two things exist only there. `ProviderConnection.manager` executes the commands for projects and labels. It is `null` for a tracker that manages them itself, and the app then hides these actions. `workspaces/` has the people of a workspace: roles, invitations, leaving.
+
+Files are in the folder `files/` of `DATA`.
+
 ### Who you are
 
-`auth/` answers who the person is (OpenID Connect, GitHub, a link by mail). The connection to a provider is separate, so the way to sign in and the task system can change independently.
+`auth/` answers who the person is (OpenID Connect, GitHub, a link by mail). The connection to a provider is separate, so the way to sign in and the task system can change independently. `workspaces/` knows which workspaces a person has open, and with which account.
 
 ### Coding agents
 
-`agents/` is an MCP server and the OAuth server that gives agents their access. The tools read the same mirror as the browser, through `MemberRecords`, with the grants of the person. They change issues with the same commands. Filters, groups and orders come from `packages/lists/`, which the web app uses too, so an agent sees a list as the person sees it.
+`agents/` is an MCP server and the OAuth server that gives agents their access. The tools read the same mirror as the browser, through `MemberRecords`, with the grants of the person in each workspace that they chose for the agent. They change issues with the same commands. Filters, groups and orders come from `packages/lists/`, which the web app uses too, so an agent sees a list as the person sees it.
 
 The OAuth server is our own code, because the known libraries do not support Bun. `agents.test.ts` runs the client of the MCP SDK against it.
 
@@ -59,7 +71,7 @@ The rest of the server knows a task system only through `apps/server/src/provide
 3. Throw `ProviderError` with the failure (`unauthorized`, `notFound`, `rejected`, `unavailable`). The engine retries, takes back or signs out.
 4. Add it to `providersOf` in `apps/server/src/index.ts`, and its settings to `config/`.
 
-The web app needs no change. It shows the name of the provider that the session reports.
+The web app needs no change. It shows the name of the provider of each workspace that the session reports.
 
 ## Add a code host
 

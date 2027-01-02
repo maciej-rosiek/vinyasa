@@ -40,7 +40,10 @@ export default defineConfig({
       },
       {
         text: 'Task trackers',
-        items: [{ text: 'Asana', link: '/providers/asana' }],
+        items: [
+          { text: 'The built-in tracker', link: '/providers/vinyasa' },
+          { text: 'Asana', link: '/providers/asana' },
+        ],
       },
       {
         text: 'Pull requests',

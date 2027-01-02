@@ -7,6 +7,8 @@ const FIXED_NAMES: Record<string, string> = {
   projects: 'Projects',
   agents: 'Connected agents',
   reviews: 'Reviews',
+  workspaces: 'Workspaces',
+  workspace: 'Workspace settings',
 };
 
 export function usePageName(path: string): string | undefined {

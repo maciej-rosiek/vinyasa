@@ -5,9 +5,10 @@ import type { Database, Queries } from '../storage/index.ts';
 import type { Identity } from './identity.ts';
 import { SignInRefused } from './identity.ts';
 
-export interface ProviderLink {
-  userId: string;
+export interface WorkspaceLink {
+  providerId: string;
   workspaceId: string;
+  userId: string;
 }
 
 export class People {
@@ -37,22 +38,30 @@ export class People {
     });
   }
 
-  async find(personId: string): Promise<Person | null> {
+  async find(personId: string): Promise<(Person & { id: string }) | null> {
     const person = await findOne(this.#database, tables.people, { id: personId });
-    return person ? { email: person.email, name: person.name } : null;
+    return person ? { id: person.id, email: person.email, name: person.name } : null;
   }
 
-  async connect(personId: string, providerId: string, link: ProviderLink): Promise<void> {
+  async rename(personId: string, name: string): Promise<void> {
+    await this.#database.update(tables.people, { id: personId }, { name });
+  }
+
+  async open(personId: string, { providerId, workspaceId, userId }: WorkspaceLink): Promise<void> {
     await this.#database.upsert(
-      tables.connections,
-      [{ person_id: personId, provider: providerId, user_id: link.userId, workspace_id: link.workspaceId }],
-      ['user_id', 'workspace_id'],
+      tables.openWorkspaces,
+      [{ person_id: personId, provider: providerId, workspace_id: workspaceId, user_id: userId, opened_at: Date.now() }],
+      ['user_id'],
     );
   }
 
-  async connection(personId: string, providerId: string): Promise<ProviderLink | null> {
-    const link = await findOne(this.#database, tables.connections, { person_id: personId, provider: providerId });
-    return link ? { userId: link.user_id, workspaceId: link.workspace_id } : null;
+  async close(personId: string, { providerId, workspaceId }: Pick<WorkspaceLink, 'providerId' | 'workspaceId'>): Promise<void> {
+    await this.#database.remove(tables.openWorkspaces, { person_id: personId, provider: providerId, workspace_id: workspaceId });
+  }
+
+  async openWorkspaces(personId: string): Promise<WorkspaceLink[]> {
+    const rows = await this.#database.find(tables.openWorkspaces, { person_id: personId }, { orderBy: 'opened_at' });
+    return rows.map(({ provider, workspace_id, user_id }) => ({ providerId: provider, workspaceId: workspace_id, userId: user_id }));
   }
 
   async isAdmin(personId: string): Promise<boolean> {

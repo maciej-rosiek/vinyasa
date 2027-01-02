@@ -16,7 +16,8 @@ import {
   useProjectOptions,
   useUserOptions,
 } from '../pickers/options.tsx';
-import { useQuery, useRecord } from '../replica/index.ts';
+import { useQuery, useRecord, useReplica } from '../replica/index.ts';
+import type { Store } from '../replica/index.ts';
 import { RichTextEditor } from '../rich-text/index.tsx';
 import { Avatar } from '../ui/avatar.tsx';
 import { Button } from '../ui/button.tsx';
@@ -24,11 +25,15 @@ import { Dialog } from '../ui/dialog.tsx';
 import { PriorityIcon, StatusIcon } from '../ui/icons.tsx';
 import { useSharedValue } from '../ui/keyed-state.ts';
 import { Menu } from '../ui/menu.tsx';
-import type { MenuProps } from '../ui/menu.tsx';
+import type { MenuOption, MenuProps } from '../ui/menu.tsx';
+import { readStored, writeStored } from '../ui/storage.ts';
 import { showToast } from '../ui/toasts.tsx';
 import { emptyTask, useActions } from './actions.ts';
 import type { NewTask } from './actions.ts';
 import { composer } from './composer-state.ts';
+
+const LAST_WORKSPACE = 'composer-workspace';
+const NO_PROJECT_IN = `${NONE}/`;
 
 export function ComposerHost() {
   const defaults = useSharedValue(composer);
@@ -37,8 +42,9 @@ export function ComposerHost() {
 
 function Composer({ defaults }: { defaults: Partial<NewTask> }) {
   const actions = useActions();
+  const { session, store } = useReplica();
   const [, navigate] = useLocation();
-  const [task, setTask] = useState<NewTask>(() => ({ ...emptyTask(), ...defaults }));
+  const [task, setTask] = useState<NewTask>(() => ({ ...emptyTask(), workspace: workspaceFor(store, defaults), ...defaults }));
   const [createsMore, setCreatesMore] = useState(false);
   const [round, setRound] = useState(0);
   const change = (part: Partial<NewTask>) => setTask((current) => ({ ...current, ...part }));
@@ -47,7 +53,38 @@ function Composer({ defaults }: { defaults: Partial<NewTask> }) {
   const statuses = useQuery(['project'], (store) => statusesOf(store, task.projectId), [task.projectId]);
   const status = statuses.find(({ id }) => id === task.statusId) ?? statuses.find(({ kind }) => kind === 'unstarted') ?? statuses[0];
   const assignee = useRecord('user', task.assigneeId);
-  const labels = useLabelOptions(task.labelIds);
+  const workspace = placeOf(store, task) ?? task.workspace;
+  const workspaces = workspace === null ? [] : [workspace];
+  const isMixed = session.workspaces.length > 1 && task.parentId === null;
+  const workspaceName = session.workspaces.find(({ key }) => key === workspace)?.name;
+  const labels = useLabelOptions(task.labelIds, workspaces);
+  const projects = useProjectOptions(task.projectId === null ? [] : [task.projectId], {
+    withNone: !isMixed,
+    parentIds: task.parentId === null ? [] : [task.parentId],
+    workspaces: isMixed ? undefined : workspaces,
+  });
+  const places: MenuOption[] = isMixed
+    ? session.workspaces.map(({ key, name }) => ({
+        id: `${NO_PROJECT_IN}${key}`,
+        label: 'No project',
+        detail: name,
+        section: 'Without a project',
+        keywords: name,
+        checked: task.projectId === null && key === workspace,
+      }))
+    : [];
+
+  function moveTo(id: string): void {
+    const projectId = id === NONE || id.startsWith(NO_PROJECT_IN) ? null : id;
+    const next =
+      projectId === null
+        ? id.startsWith(NO_PROJECT_IN)
+          ? id.slice(NO_PROJECT_IN.length)
+          : workspace
+        : (store.workspaceOf('project', projectId) ?? null);
+    change({ projectId, statusId: null, workspace: next, ...(next === workspace ? {} : { assigneeId: null, labelIds: [] }) });
+  }
+
   const close = () => composer.set(null);
 
   function create(): void {
@@ -55,8 +92,12 @@ function Composer({ defaults }: { defaults: Partial<NewTask> }) {
     if (title === '') {
       return;
     }
+    if (workspace !== null) {
+      writeStored(LAST_WORKSPACE, workspace);
+    }
     const id = actions.create({
       ...task,
+      workspace,
       title,
       statusId: status?.id ?? null,
       description: task.description && !isEmptyDocument(task.description) ? task.description : null,
@@ -77,15 +118,12 @@ function Composer({ defaults }: { defaults: Partial<NewTask> }) {
           button={
             <>
               {project ? <ProjectMark color={project.color} /> : null}
-              {project?.name ?? 'No project'}
+              <span className="truncate">{project?.name ?? (isMixed ? `No project in ${workspaceName ?? ''}` : 'No project')}</span>
             </>
           }
-          options={useProjectOptions(task.projectId === null ? [] : [task.projectId], {
-            withNone: true,
-            parentIds: task.parentId === null ? [] : [task.parentId],
-          })}
+          options={[...projects, ...places]}
           placeholder="Project..."
-          onChoose={(id) => change({ projectId: id === NONE ? null : id, statusId: null })}
+          onChoose={moveTo}
         />
         {parent && (
           <span className="flex min-w-0 items-center gap-1">
@@ -116,6 +154,7 @@ function Composer({ defaults }: { defaults: Partial<NewTask> }) {
             hasTables
             key={`description/${round}`}
             label="Description"
+            workspace={workspace ?? undefined}
             body={task.description ?? { type: 'doc' }}
             placeholder="Add a description..."
             onChange={(description) => change({ description })}
@@ -157,7 +196,7 @@ function Composer({ defaults }: { defaults: Partial<NewTask> }) {
               {assignee?.name ?? 'Assignee'}
             </>
           }
-          options={useUserOptions(task.assigneeId)}
+          options={useUserOptions(task.assigneeId, { workspaces })}
           placeholder="Assignee..."
           onChoose={(id) => change({ assigneeId: id === NONE ? null : id })}
         />
@@ -209,6 +248,18 @@ function Composer({ defaults }: { defaults: Partial<NewTask> }) {
       </div>
     </Dialog>
   );
+}
+
+function placeOf(store: Store, { parentId, projectId }: Partial<NewTask>): string | undefined {
+  return parentId ? store.workspaceOf('task', parentId) : projectId ? store.workspaceOf('project', projectId) : undefined;
+}
+
+function workspaceFor(store: Store, defaults: Partial<NewTask>): string | null {
+  const { assigneeId, labelIds: [labelId] = [] } = defaults;
+  const ofPerson = assigneeId ? store.workspaceOf('user', assigneeId) : undefined;
+  const ofLabel = labelId === undefined ? undefined : store.workspaceOf('label', labelId);
+  const lastUsed = store.workspaces.find((key) => key === readStored(LAST_WORKSPACE));
+  return placeOf(store, defaults) ?? ofPerson ?? ofLabel ?? lastUsed ?? store.workspaces[0] ?? null;
 }
 
 function PropertyMenu({ button, ...menu }: { button: ReactNode } & Omit<MenuProps, 'anchor' | 'onClose'>) {

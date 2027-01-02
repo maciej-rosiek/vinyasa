@@ -10,7 +10,7 @@ import { startHarness } from './testing/harness.ts';
 import type { Harness } from './testing/harness.ts';
 import { smallWorld } from './testing/small-world.ts';
 import type { SmallWorld } from './testing/small-world.ts';
-import { TestAgent, approveRequest } from './testing/test-agent.ts';
+import { TestAgent, approveRequest, openWorkspaceKeys } from './testing/test-agent.ts';
 
 const ADA = { subject: '1', email: 'ada@example.com', emailVerified: true, name: 'Ada' };
 const issue = z.looseObject({ id: z.string(), title: z.string() });
@@ -160,7 +160,7 @@ describe('an agent', () => {
     world.createTask(ada.gid, { name: 'Mine', assigneeId: ada.gid }, { projectId: roadmap.gid, sectionId: todo?.gid });
     world.createTask(ada.gid, { name: 'Of Grace', assigneeId: grace.gid }, { projectId: roadmap.gid, sectionId: inProgress?.gid });
     await start();
-    const client = await browser.post(`${origin}/api/commands`, {
+    const client = await browser.post(`${origin}/api/w/asana:${world.workspace.gid}/commands`, {
       commands: [
         {
           id: 'command-1',
@@ -289,9 +289,16 @@ describe('the access of an agent', () => {
     await browser.post(`${origin}/api/sign-in/email/redeem`, { token: mail.mails[0]?.text.match(/sign-in#(\S+)/)?.[1] });
     const agent = new TestAgent(origin);
     await agent.connect(browser, 'read');
-    const { token } = z
-      .object({ token: z.string() })
-      .parse(await (await browser.post(`${origin}/api/agents/tokens`, { name: 'Nightly', access: 'read', days: 30 })).json());
+    const { token } = z.object({ token: z.string() }).parse(
+      await (
+        await browser.post(`${origin}/api/agents/tokens`, {
+          name: 'Nightly',
+          access: 'read',
+          days: 30,
+          workspaces: await openWorkspaceKeys(browser, origin),
+        })
+      ).json(),
+    );
     const before = [await status(agent.tokens?.access_token ?? ''), await status(token)];
 
     // when

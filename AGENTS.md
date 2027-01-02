@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Vinyasa is a fast client for a task tracker with two-way sync. TypeScript on Bun 1.5+, a Bun workspace: the server in `apps/server/` (Hono, SQLite, Postgres or MongoDB), the web app in `apps/web/` (React), the homepage in `apps/site/` (static files without a build), the documentation website in `apps/docs/` (VitePress over `docs/`), the shared types in `packages/core/`, the logic of lists for the browser and for agents in `packages/lists/`, a simulated Asana in `packages/fake-asana/` and GitHub in `packages/fake-github/`. Bun runs the `.ts` files directly.
+Vinyasa is a fast client for a task tracker with two-way sync, with a built-in tracker for people who have none. TypeScript on Bun 1.5+, a Bun workspace: the server in `apps/server/` (Hono, SQLite, Postgres or MongoDB), the web app in `apps/web/` (React), the homepage in `apps/site/` (static files without a build), the documentation website in `apps/docs/` (VitePress over `docs/`), the shared types in `packages/core/`, the logic of lists for the browser and for agents in `packages/lists/`, a simulated Asana in `packages/fake-asana/` and GitHub in `packages/fake-github/`. Bun runs the `.ts` files directly.
 
 ## Read first
 
@@ -32,7 +32,7 @@ When a change makes one of them wrong, correct it in the same commit. A new deci
 - Exact dependency versions. No emoji.
 - The UI must be ultra fast: that is the point of the product. Keep the goals in [docs/product.md](docs/product.md#speed), and try a change of a list with the 2,000 issues of the demo.
 - The web app never waits for the server to show a change. A new action is a command in `packages/core/src/commands.ts`, its projection in `apps/web/src/replica/overlay.ts` and its execution in the provider.
-- Only `apps/server/src/providers/asana/` knows Asana, and only `apps/server/src/code-hosts/github/` knows GitHub pull requests. A new provider, sign-in method, mail service or database is one file or folder plus one line in its list.
+- Only `apps/server/src/providers/asana/` knows Asana, only `apps/server/src/providers/vinyasa/` reads and writes the tables `own_*` of the built-in tracker, and only `apps/server/src/code-hosts/github/` knows GitHub pull requests. A new provider, sign-in method, mail service or database is one file or folder plus one line in its list.
 - Only `apps/server/src/storage/` knows the databases. The rest reads and writes through `Queries` with the tables of `tables.ts`, without SQL. The work of a `transaction` can run twice, so it changes nothing outside of the database and calls no other service.
 - Nothing from a real workspace and no names of organizations in code, tests, docs and commits. Screenshots show only the demo workspace.
 - Code and pull requests are read and changed only with the own token of the person who asks. Never show one person what another one could read.

@@ -1,5 +1,5 @@
-import type { User, Workspace } from '@vinyasa/core';
-import type { Account, Credentials, Provider, ProviderConnection } from '../providers/port.ts';
+import type { User } from '@vinyasa/core';
+import type { Account, AccountWorkspace, Credentials, Provider, ProviderConnection } from '../providers/port.ts';
 import { findOne, tables } from '../storage/index.ts';
 import type { Database, RowOf, SecretBox } from '../storage/index.ts';
 
@@ -9,7 +9,7 @@ export function replicaIdOf(providerId: string, workspaceId: string): string {
 
 export interface AccountProfile {
   user: User;
-  workspaces: Workspace[];
+  workspaces: AccountWorkspace[];
 }
 
 export class Accounts {
@@ -73,6 +73,9 @@ export class Accounts {
 
   async profile(providerId: string, userId: string): Promise<AccountProfile | null> {
     const row = await this.#row(providerId, userId);
+    if (row && this.provider(providerId).isBuiltIn) {
+      return (await this.connection(providerId, userId)).account();
+    }
     return row ? JSON.parse(row.profile) : null;
   }
 

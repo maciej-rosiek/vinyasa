@@ -31,7 +31,7 @@ export function sourceFrom(key: string): TaskSource {
   return { kind: 'all' };
 }
 
-export function tasksFrom(records: Records, source: TaskSource, userId: string): Task[] {
+export function tasksFrom(records: Records, source: TaskSource, userIds: ReadonlySet<string>): Task[] {
   if (source.kind === 'project') {
     return records.tasksIn(source.projectId);
   }
@@ -41,11 +41,11 @@ export function tasksFrom(records: Records, source: TaskSource, userId: string):
   }
   switch (source.tab) {
     case 'assigned':
-      return tasks.filter(({ assigneeId }) => assigneeId === userId);
+      return tasks.filter(({ assigneeId }) => assigneeId !== null && userIds.has(assigneeId));
     case 'created':
-      return tasks.filter(({ creatorId }) => creatorId === userId);
+      return tasks.filter(({ creatorId }) => creatorId !== null && userIds.has(creatorId));
     case 'subscribed':
-      return tasks.filter(({ subscriberIds }) => subscriberIds.includes(userId));
+      return tasks.filter(({ subscriberIds }) => subscriberIds.some((id) => userIds.has(id)));
   }
 }
 

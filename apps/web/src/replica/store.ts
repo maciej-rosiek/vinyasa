@@ -1,11 +1,17 @@
 import { isOpenPullRequest } from '@vinyasa/core';
 import type { Command, PullRequest, RecordKind, RecordLine, RecordTypes, Task } from '@vinyasa/core';
 import { projections, touchedRecords } from './overlay.ts';
-import type { OverlayContext, RecordKey } from './overlay.ts';
+import type { RecordKey } from './overlay.ts';
 
 export interface PendingCommand {
   id: string;
   command: Command;
+  workspace: string;
+}
+
+export interface StoreOwner {
+  userName: string;
+  userIds: ReadonlyMap<string, string>;
 }
 
 type RevisionedMaps = { [Kind in RecordKind]: Map<string, { revision: number; data: RecordTypes[Kind] }> };
@@ -15,20 +21,7 @@ type Listener = () => void;
 const NO_PULL_REQUESTS: readonly PullRequest[] = [];
 
 export class Store {
-  readonly #base: RevisionedMaps = {
-    user: new Map(),
-    team: new Map(),
-    label: new Map(),
-    project: new Map(),
-    task: new Map(),
-    description: new Map(),
-    thread: new Map(),
-    notification: new Map(),
-    view: new Map(),
-    favorite: new Map(),
-    pullRequest: new Map(),
-    reviewRequests: new Map(),
-  };
+  readonly #bases = new Map<string, RevisionedMaps>();
   readonly #view: ViewMaps = {
     user: new Map(),
     team: new Map(),
@@ -63,11 +56,44 @@ export class Store {
   readonly #tasksByParent = new Map<string, Set<string>>();
   readonly #pullRequestsByTask = new Map<string, readonly PullRequest[]>();
   readonly #aliases = new Map<string, string>();
-  readonly #context: OverlayContext;
+  readonly #owner: StoreOwner;
   #pending: PendingCommand[] = [];
+  readonly userIds: ReadonlySet<string>;
 
-  constructor({ userId, userName }: { userId: string; userName: string }) {
-    this.#context = { userId, userName, read: (kind, id) => this.get(kind, id) };
+  constructor(owner: StoreOwner) {
+    this.#owner = owner;
+    this.userIds = new Set(owner.userIds.values());
+  }
+
+  get workspaces(): string[] {
+    return [...this.#owner.userIds.keys()];
+  }
+
+  userIdIn(workspace: string | undefined): string {
+    return (workspace === undefined ? undefined : this.#owner.userIds.get(workspace)) ?? '';
+  }
+
+  workspaceOf(kind: RecordKind, id: string): string | undefined {
+    const realId = this.realId(id);
+    for (const [workspace, base] of this.#bases) {
+      if (base[kind].has(realId)) {
+        return workspace;
+      }
+    }
+    const isTouched = (key: RecordKey) => key.kind === kind && key.id === realId;
+    return this.#pending.find(({ command }) => touchedRecords(command).some(isTouched))?.workspace;
+  }
+
+  workspacesOf(tasks: readonly Pick<Task, 'id'>[]): string[] {
+    return [...new Set(tasks.flatMap(({ id }) => this.workspaceOf('task', id) ?? []))];
+  }
+
+  isIn(workspace: string, kind: RecordKind, id: string): boolean {
+    return this.#bases.get(workspace)?.[kind].has(this.realId(id)) || this.workspaceOf(kind, id) === workspace;
+  }
+
+  allIn<Kind extends RecordKind>(workspace: string, kind: Kind): RecordTypes[Kind][] {
+    return this.all(kind).filter(({ id }) => this.isIn(workspace, kind, id));
   }
 
   get pending(): readonly PendingCommand[] {
@@ -120,8 +146,8 @@ export class Store {
     return subscribe(this.#recordListeners, `${kind}/${this.realId(id)}`, listener);
   }
 
-  receive(lines: readonly RecordLine[]): void {
-    this.#refresh(this.#writeBase(lines));
+  receive(lines: readonly RecordLine[], workspace: string): void {
+    this.#refresh(this.#writeBase(lines, workspace));
   }
 
   begin(pending: PendingCommand[]): void {
@@ -143,31 +169,34 @@ export class Store {
       waiting.push(...this.#pending.flatMap(({ command }) => touchedRecords(command)));
       touched.push(...waiting);
     }
-    this.#refresh([...touched, ...this.#writeBase(lines)]);
+    this.#refresh([...touched, ...this.#writeBase(lines, settled.workspace)]);
     if (created) {
       this.#notifyRecord('task', created.temporaryId);
     }
   }
 
-  #writeBase(lines: readonly RecordLine[]): RecordKey[] {
+  #writeBase(lines: readonly RecordLine[], workspace: string): RecordKey[] {
+    const maps = this.#bases.get(workspace) ?? emptyBase();
+    this.#bases.set(workspace, maps);
     return lines.flatMap((line) => {
-      const base = this.#base[line.kind];
-      const known = base.get(line.id);
+      const known = maps[line.kind].get(line.id);
       if (known && known.revision > line.revision) {
         return [];
       }
-      this.#setBase(line);
+      setBase(maps, line);
       return [{ kind: line.kind, id: line.id }];
     });
   }
 
-  #setBase<Kind extends RecordKind>(line: { kind: Kind; id: string; revision: number; data: RecordTypes[Kind] | null }): void {
-    const base: Map<string, { revision: number; data: RecordTypes[Kind] }> = this.#base[line.kind];
-    if (line.data === null) {
-      base.delete(line.id);
-    } else {
-      base.set(line.id, { revision: line.revision, data: line.data });
+  #received<Kind extends RecordKind>(kind: Kind, id: string): RecordTypes[Kind] | undefined {
+    for (const maps of this.#bases.values()) {
+      const base: Map<string, { revision: number; data: RecordTypes[Kind] }> = maps[kind];
+      const known = base.get(id);
+      if (known) {
+        return known.data;
+      }
     }
+    return undefined;
   }
 
   #refresh(keys: RecordKey[]): void {
@@ -191,30 +220,34 @@ export class Store {
     changedKinds.forEach((kind) => this.#kindListeners.get(kind)?.forEach((listener) => listener()));
   }
 
-  #pendingByRecord(): Map<string, Command[]> {
-    const byRecord = new Map<string, Command[]>();
-    for (const { command } of this.#pending) {
-      for (const { kind, id } of touchedRecords(command)) {
+  #pendingByRecord(): Map<string, PendingCommand[]> {
+    const byRecord = new Map<string, PendingCommand[]>();
+    for (const pending of this.#pending) {
+      for (const { kind, id } of touchedRecords(pending.command)) {
         const key = `${kind}/${id}`;
         const commands = byRecord.get(key);
         if (commands) {
-          commands.push(command);
+          commands.push(pending);
         } else {
-          byRecord.set(key, [command]);
+          byRecord.set(key, [pending]);
         }
       }
     }
     return byRecord;
   }
 
-  #refreshRecord<Kind extends RecordKind>(kind: Kind, id: string, commands: Command[]): boolean {
-    const base: Map<string, { revision: number; data: RecordTypes[Kind] }> = this.#base[kind];
+  #refreshRecord<Kind extends RecordKind>(kind: Kind, id: string, commands: PendingCommand[]): boolean {
     const view: Map<string, RecordTypes[Kind]> = this.#view[kind];
     const project = projections[kind];
     const previous = view.get(id);
     const next = commands.reduce<RecordTypes[Kind] | undefined>(
-      (current, command) => project(command, id, current, this.#context),
-      base.get(id)?.data,
+      (current, { command, workspace }) =>
+        project(command, id, current, {
+          userId: this.userIdIn(workspace),
+          userName: this.#owner.userName,
+          read: (readKind, readId) => this.get(readKind, readId),
+        }),
+      this.#received(kind, id),
     );
     if (previous === next) {
       return false;
@@ -272,6 +305,35 @@ export class Store {
 
   #notifyRecord(kind: RecordKind, id: string): void {
     this.#recordListeners.get(`${kind}/${id}`)?.forEach((listener) => listener());
+  }
+}
+
+function emptyBase(): RevisionedMaps {
+  return {
+    user: new Map(),
+    team: new Map(),
+    label: new Map(),
+    project: new Map(),
+    task: new Map(),
+    description: new Map(),
+    thread: new Map(),
+    notification: new Map(),
+    view: new Map(),
+    favorite: new Map(),
+    pullRequest: new Map(),
+    reviewRequests: new Map(),
+  };
+}
+
+function setBase<Kind extends RecordKind>(
+  maps: RevisionedMaps,
+  line: { kind: Kind; id: string; revision: number; data: RecordTypes[Kind] | null },
+): void {
+  const base: Map<string, { revision: number; data: RecordTypes[Kind] }> = maps[line.kind];
+  if (line.data === null) {
+    base.delete(line.id);
+  } else {
+    base.set(line.id, { revision: line.revision, data: line.data });
   }
 }
 

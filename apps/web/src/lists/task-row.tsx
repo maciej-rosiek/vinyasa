@@ -87,7 +87,7 @@ export const TaskRow = memo(function TaskRow({
       {shown.has('assignee') && <TaskAssignee task={task} />}
       {shown.has('updated') && <RowDate label="Last updated" instant={task.updatedAt} />}
       {shown.has('created') && <RowDate label="Created" instant={task.createdAt} />}
-      <OpenInProviderOnHover url={task.url} className="absolute right-1.5" />
+      <OpenInProviderOnHover kind="task" record={task} className="absolute right-1.5" />
     </div>
   );
 });

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { Notice } from '../lists/task-screen.tsx';
-import { api } from '../replica/index.ts';
+import { api, useReplica } from '../replica/index.ts';
 import { ScreenHeader } from '../shell/screen-header.tsx';
 import { Button } from '../ui/button.tsx';
 import { showToast } from '../ui/toasts.tsx';
@@ -88,9 +88,11 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 function AgentRow({ agent, onDisconnect }: { agent: Agent; onDisconnect(): void }) {
-  const { name, kind, access, person, isOwn, usedAt, expiresAt } = agent;
+  const { name, kind, access, workspaces, person, isOwn, usedAt, expiresAt } = agent;
+  const { session } = useReplica();
   const facts = [
     ACCESS_LABEL[access],
+    ...session.workspaces.filter(({ key }) => session.workspaces.length > 1 && workspaces.includes(key)).map((workspace) => workspace.name),
     ...(isOwn ? [] : [person.name || person.email]),
     usedAt === null ? 'not used yet' : `last used ${agoOf(usedAt)}`,
     ...(kind === 'token' ? [`ends on ${exactDate(new Date(expiresAt).toISOString())}`] : []),

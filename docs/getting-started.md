@@ -25,12 +25,13 @@ Some things to try:
 3. Press `X` on a few issues, then `A` to give them all to one person.
 4. Press `Ctrl Z` to take it back.
 5. Open **Reviews**, connect the simulated GitHub, and review and merge a pull request.
-6. Press `Ctrl Shift B` to see the list as a board, and drag a card.
+6. Open **Workspaces** in the menu at the top left, and create a workspace of your own next to the simulated Asana.
+7. Press `Ctrl Shift B` to see the list as a board, and drag a card.
 
 ## Your own workspace
 
 1. Copy `.env.example` to `.env`.
-2. Connect your task tracker, as its page describes: [Asana](providers/asana.md).
+2. To use your task tracker, connect it as its page describes: [Asana](providers/asana.md). To keep your issues in Vinyasa, choose a [way to sign in](configuration.md#sign-in-methods) and create a workspace in the [built-in tracker](providers/vinyasa.md).
 3. Build the app and start the server:
 
 ```sh
@@ -41,7 +42,7 @@ bun run start
 Open <http://localhost:4800> and sign in. The first load takes a while in a large workspace. After that, only changes are loaded.
 
 > [!IMPORTANT]
-> This is your real workspace. What you change here changes in the task tracker for everybody.
+> In a connected workspace, what you change here changes in the task tracker for everybody.
 
 ## Next
 

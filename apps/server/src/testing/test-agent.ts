@@ -5,7 +5,7 @@ import type {
   StoredOAuthClientInformation,
   StoredOAuthTokens,
 } from '@modelcontextprotocol/client';
-import type { AgentAccess } from '@vinyasa/core';
+import type { AgentAccess, SessionAnswer } from '@vinyasa/core';
 import { z } from 'zod';
 import type { Browser } from './browser.ts';
 
@@ -90,9 +90,18 @@ async function approve(browser: Browser, url: URL, access: AgentAccess): Promise
 export async function approveRequest(browser: Browser, origin: string, access: AgentAccess): Promise<URL> {
   const request = await browser.open(`${origin}/api/agents/request`);
   const { id: requestId } = z.object({ id: z.string() }).parse(await request.json());
-  const answer = await browser.post(`${origin}/api/agents/request/approve`, { requestId, access });
+  const answer = await browser.post(`${origin}/api/agents/request/approve`, {
+    requestId,
+    access,
+    workspaces: await openWorkspaceKeys(browser, origin),
+  });
   if (!answer.ok) {
     throw new Error(await answer.text());
   }
   return new URL(z.object({ url: z.string() }).parse(await answer.json()).url);
+}
+
+export async function openWorkspaceKeys(browser: Browser, origin: string): Promise<string[]> {
+  const answer: SessionAnswer = JSON.parse(await (await browser.open(`${origin}/api/session`)).text());
+  return answer.state === 'connected' ? answer.session.workspaces.map(({ key }) => key) : [];
 }

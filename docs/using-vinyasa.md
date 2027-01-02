@@ -4,6 +4,20 @@
 
 `Ctrl K` opens the command menu. Type a part of a title or a key such as `WEB-42` to open an issue, the name of a project to go there, or what you want to do.
 
+## Workspaces
+
+You can have several workspaces open at the same time, from a task tracker and from Vinyasa itself. My issues, all issues, the inbox, the search and your views show them together. The sidebar lists your projects by workspace.
+
+Click the name at the top left and open **Workspaces** to:
+
+- create a workspace that lives on this server, alone or with a team. [More about it](providers/vinyasa.md)
+- connect your account in a task tracker, or open another workspace of it
+- close a workspace. It disappears from your lists, and nothing in it changes. You can open it again.
+
+An issue stays in its workspace. The menus show only the people, labels and projects of the same one. In the window for a new issue, the project decides the workspace.
+
+When the connection to a tracker ends, its issues stay visible, and the sidebar asks you to connect it again. Your changes wait until then.
+
 ## Lists and boards
 
 **My issues**, **All issues** and every project show their issues as a list, a table or a board. `Ctrl Shift B` switches between list and board.
@@ -57,7 +71,7 @@ In the table layout, the `+` at the end of the header adds and removes columns. 
 
 The views of a project are tabs at its top. Click the name of a view to rename it. The `...` button also duplicates and deletes it.
 
-A view is yours alone until you share it. **Share** has three choices: only you, everyone who sees the project (or everyone in the workspace, for a view that is not of a project), or everyone, and they can change it too.
+A view is yours alone until you share it. **Share** has three choices: only you, everyone who sees the project (or everyone in your first workspace, for a view that is not of a project), or everyone, and they can change it too.
 
 You can always filter and sort a view for yourself. Your changes stay in your browser, and **Discard** drops them. Nobody else sees them until you press **Save for everyone**. **Save as my copy** keeps them as your own view. The menu of a shared view also copies its link.
 
@@ -101,7 +115,7 @@ The arrow button opens an issue or a project in the task tracker. It is always a
 
 The sidebar has the projects that you own or are a member of, and your favorites. The **Projects** page has all the others. Find them by name, team or lead, and star one to keep it in the sidebar.
 
-The settings of a project choose which of its fields hold the status, the priority and the estimate. They apply to everybody.
+The settings of a project from a task tracker choose which of its fields hold the status, the priority and the estimate. They apply to everybody. In a workspace of Vinyasa, **New project** creates a project, and its settings change the name, the people, the statuses and who sees it.
 
 Some projects have two things that look like a status: the sections that their issues move through, and a field named Status. There the round icon and the default groups are the **section**, and the **Status** field is a colored label in each row, card and sub-issue. Click it to change it, or press `Shift S`. An issue without a status shows an empty label when you point at its row. With several issues selected, the change applies to all of them that have the field. In lists across projects, the built-in groups are called **Progress**, so that they are not mistaken for that field.
 
@@ -126,7 +140,7 @@ The filter and the display options have **Pull request**, for example to find al
 
 ## Coding agents
 
-An agent such as Claude Code can find, create, change and reorder issues for you. Click the name of the workspace and open **Connected agents** to connect one, to see what agents changed, and to disconnect them. [More about it](agents.md)
+An agent such as Claude Code can find, create, change and reorder issues for you. Click the name at the top left and open **Connected agents** to connect one, to see what agents changed, and to disconnect them. [More about it](agents.md)
 
 ## Without a connection
 

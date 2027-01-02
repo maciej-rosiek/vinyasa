@@ -8,7 +8,7 @@ import type { Database } from '../storage/index.ts';
 import type { Accounts } from './accounts.ts';
 import type { CodeAccounts } from './code-accounts.ts';
 import type { Draft } from './draft.ts';
-import type { Member } from './member.ts';
+import type { Reader } from './member.ts';
 import { repositoryScope, userScope } from './scopes.ts';
 
 const HISTORY_MS = 180 * 86_400_000;
@@ -43,7 +43,7 @@ export interface PullRequestSyncOptions {
   accounts: Accounts;
   codeAccounts: CodeAccounts;
   pace: PullRequestPace;
-  onDisconnected(member: Member): void;
+  onDisconnected(member: Reader): void;
 }
 
 export class PullRequestSync {
@@ -51,13 +51,13 @@ export class PullRequestSync {
   readonly #repositories = new Map<string, Repository[]>();
   readonly #checkedAt = new Map<string, number>();
   readonly #open = new Map<string, Map<string, OpenPullRequest>>();
-  readonly #news = new Map<string, { member: Member; ids: Set<string>; timer: NodeJS.Timeout }>();
+  readonly #news = new Map<string, { member: Reader; ids: Set<string>; timer: NodeJS.Timeout }>();
 
   constructor(options: PullRequestSyncOptions) {
     this.#options = options;
   }
 
-  learn(member: Pick<Member, 'providerId' | 'userId'>): Promise<void> {
+  learn(member: Pick<Reader, 'providerId' | 'userId'>): Promise<void> {
     return this.#options.codeAccounts.learn(member);
   }
 
@@ -65,7 +65,7 @@ export class PullRequestSync {
     this.#news.forEach(({ timer }) => clearTimeout(timer));
   }
 
-  jobsOf(member: Member): PullRequestJob[] {
+  jobsOf(member: Reader): PullRequestJob[] {
     const { codeAccounts, pace } = this.#options;
     const connection = codeAccounts.connection(member);
     if (!connection) {
@@ -89,12 +89,12 @@ export class PullRequestSync {
     ];
   }
 
-  async connect(member: Member, credentials: Credentials): Promise<void> {
+  async connect(member: Reader, credentials: Credentials): Promise<void> {
     this.#repositories.delete(keyOf(member));
     await this.#options.codeAccounts.connect(member, credentials);
   }
 
-  async disconnect(member: Member): Promise<void> {
+  async disconnect(member: Reader): Promise<void> {
     await this.#options.codeAccounts.disconnect(member);
     this.#repositories.delete(keyOf(member));
     await member.replica.change(async (draft) => {
@@ -103,27 +103,27 @@ export class PullRequestSync {
     });
   }
 
-  details(member: Member, address: PullRequestAddress): Promise<PullRequestDetails> {
+  details(member: Reader, address: PullRequestAddress): Promise<PullRequestDetails> {
     return this.#guarded(member, async () => {
       const { snapshot, ...details } = await this.#connectionOf(member).details(address);
       await this.#write(member, [snapshot]);
-      return { ...details, pullRequest: this.#pullRequestOf(member, snapshot) };
+      return { ...details, pullRequest: this.#pullRequestOf(snapshot) };
     });
   }
 
-  files(member: Member, address: PullRequestAddress): Promise<ChangedFiles> {
+  files(member: Reader, address: PullRequestAddress): Promise<ChangedFiles> {
     return this.#guarded(member, () => this.#connectionOf(member).files(address));
   }
 
-  options(member: Member, address: PullRequestAddress): Promise<PullRequestOptions> {
+  options(member: Reader, address: PullRequestAddress): Promise<PullRequestOptions> {
     return this.#guarded(member, () => this.#connectionOf(member).options(address));
   }
 
-  act(member: Member, pullRequestId: string, action: PullRequestAction): Promise<void> {
+  act(member: Reader, pullRequestId: string, action: PullRequestAction): Promise<void> {
     return this.#guarded(member, () => this.#connectionOf(member).act(pullRequestId, action));
   }
 
-  receiveNews({ repositoryId, pullRequestIds, commits }: CodeHostNews, members: readonly Member[]): void {
+  receiveNews({ repositoryId, pullRequestIds, commits }: CodeHostNews, members: readonly Reader[]): void {
     if (repositoryId === null) {
       return;
     }
@@ -136,7 +136,7 @@ export class PullRequestSync {
     }
   }
 
-  async #guarded<T>(member: Member, work: () => Promise<T>): Promise<T> {
+  async #guarded<T>(member: Reader, work: () => Promise<T>): Promise<T> {
     try {
       return await work();
     } catch (error) {
@@ -148,7 +148,7 @@ export class PullRequestSync {
     }
   }
 
-  #connectionOf(member: Member): CodeHostConnection {
+  #connectionOf(member: Reader): CodeHostConnection {
     const { codeAccounts } = this.#options;
     const connection = codeAccounts.connection(member);
     if (!connection) {
@@ -157,7 +157,7 @@ export class PullRequestSync {
     return connection;
   }
 
-  async #syncRepositories(member: Member, connection: CodeHostConnection): Promise<void> {
+  async #syncRepositories(member: Reader, connection: CodeHostConnection): Promise<void> {
     const repositories = await connection.repositories();
     await member.replica.change((draft) => this.#grant(member, repositories, draft));
     if (!this.#repositories.has(keyOf(member))) {
@@ -172,12 +172,15 @@ export class PullRequestSync {
     this.#repositories.set(keyOf(member), repositories);
   }
 
-  async #grant(member: Member, repositories: Repository[], draft: Draft): Promise<void> {
+  async #grant(member: Reader, repositories: Repository[], draft: Draft): Promise<void> {
     const others = [...(await draft.grantsOf(member.userId))].filter((scope) => !scope.startsWith(repositoryScope('')));
-    await draft.setGrants(member.userId, new Set([...others, ...repositories.map(({ id }) => repositoryScope(id))]));
+    await draft.setGrants(
+      member.userId,
+      new Set([...others, userScope(member.userId), ...repositories.map(({ id }) => repositoryScope(id))]),
+    );
   }
 
-  async #syncChanges(member: Member, connection: CodeHostConnection, interval: number): Promise<void> {
+  async #syncChanges(member: Reader, connection: CodeHostConnection, interval: number): Promise<void> {
     const { replica } = member;
     const dueBefore = Date.now() - interval;
     const due = (this.#repositories.get(keyOf(member)) ?? [])
@@ -198,7 +201,7 @@ export class PullRequestSync {
     }
   }
 
-  async #syncRepository(member: Member, connection: CodeHostConnection, repositoryId: string, latest: string): Promise<void> {
+  async #syncRepository(member: Reader, connection: CodeHostConnection, repositoryId: string, latest: string): Promise<void> {
     const { database } = this.#options;
     const key = { replica: member.replica.id, repository_id: repositoryId };
     const known = await findOne(database, tables.repositorySyncs, key);
@@ -212,7 +215,7 @@ export class PullRequestSync {
     await database.upsert(tables.repositorySyncs, [{ ...key, cursor: latest }], ['cursor']);
   }
 
-  async #refreshUnsettled(member: Member, connection: CodeHostConnection, interval: number): Promise<void> {
+  async #refreshUnsettled(member: Reader, connection: CodeHostConnection, interval: number): Promise<void> {
     const now = Date.now();
     const due = [...this.#openIn(member.replica.id)].filter(
       ([, { repositoryId, settlesAt, refreshedAt }]) => settlesAt > now && refreshedAt <= now - interval && mayRead(member, repositoryId),
@@ -228,7 +231,7 @@ export class PullRequestSync {
     );
   }
 
-  async #syncReviewRequests(member: Member, connection: CodeHostConnection): Promise<void> {
+  async #syncReviewRequests(member: Reader, connection: CodeHostConnection): Promise<void> {
     const { replica, userId } = member;
     const pullRequestIds = await connection.reviewRequests();
     const unknown = pullRequestIds.filter((id) => !this.#openIn(replica.id).has(id));
@@ -239,13 +242,13 @@ export class PullRequestSync {
     });
   }
 
-  async #refresh(member: Member, connection: CodeHostConnection, ids: string[]): Promise<void> {
+  async #refresh(member: Reader, connection: CodeHostConnection, ids: string[]): Promise<void> {
     if (ids.length > 0) {
       await this.#write(member, await connection.pullRequests(ids));
     }
   }
 
-  #refreshSoon(member: Member, ids: string[]): void {
+  #refreshSoon(member: Reader, ids: string[]): void {
     const waiting = this.#news.get(member.replica.id);
     if (waiting) {
       ids.forEach((id) => waiting.ids.add(id));
@@ -267,7 +270,7 @@ export class PullRequestSync {
     this.#news.set(member.replica.id, news);
   }
 
-  async #write(member: Member, snapshots: PullRequestSnapshot[]): Promise<void> {
+  async #write(member: Reader, snapshots: PullRequestSnapshot[]): Promise<void> {
     const readable = snapshots.filter(({ repositoryId }) => mayRead(member, repositoryId));
     if (readable.length === 0) {
       return;
@@ -275,7 +278,7 @@ export class PullRequestSync {
     await member.replica.change(async (draft) => {
       await draft.prefetch(readable.map(({ pullRequest: { id } }) => ({ kind: 'pullRequest', id })));
       for (const snapshot of readable) {
-        const pullRequest = this.#pullRequestOf(member, snapshot);
+        const pullRequest = this.#pullRequestOf(snapshot);
         const isWanted = isOpenPullRequest(pullRequest) || pullRequest.taskIds.length > 0;
         if (isWanted || (await draft.read('pullRequest', pullRequest.id)) !== null) {
           await draft.setScopes('pullRequest', pullRequest.id, new Set([repositoryScope(snapshot.repositoryId)]));
@@ -286,11 +289,12 @@ export class PullRequestSync {
     readable.forEach(({ repositoryId, pullRequest }) => this.#follow(member, repositoryId, pullRequest));
   }
 
-  #pullRequestOf({ providerId }: Member, { pullRequest, text }: PullRequestSnapshot): PullRequest {
-    return { ...pullRequest, taskIds: this.#options.accounts.provider(providerId).taskIdsIn(text) };
+  #pullRequestOf({ pullRequest, text }: PullRequestSnapshot): PullRequest {
+    const taskIds = this.#options.accounts.providers().flatMap((provider) => provider.taskIdsIn(text));
+    return { ...pullRequest, taskIds: [...new Set(taskIds)] };
   }
 
-  #follow({ replica }: Member, repositoryId: string, pullRequest: Omit<PullRequest, 'taskIds'>): void {
+  #follow({ replica }: Reader, repositoryId: string, pullRequest: Omit<PullRequest, 'taskIds'>): void {
     const open = this.#openIn(replica.id);
     if (!isOpenPullRequest(pullRequest)) {
       open.delete(pullRequest.id);
@@ -308,10 +312,10 @@ export class PullRequestSync {
   }
 }
 
-function mayRead({ replica, userId }: Member, repositoryId: string): boolean {
+function mayRead({ replica, userId }: Reader, repositoryId: string): boolean {
   return replica.knownGrantsOf(userId).has(repositoryScope(repositoryId));
 }
 
-function keyOf({ replica, userId }: Member): string {
+function keyOf({ replica, userId }: Reader): string {
   return `${replica.id}/${userId}`;
 }

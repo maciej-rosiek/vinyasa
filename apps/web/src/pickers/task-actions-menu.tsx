@@ -16,7 +16,7 @@ import {
   Trash2,
   UserRound,
 } from 'lucide-react';
-import { useReplica } from '../replica/index.ts';
+import { useStore, useWorkspaceOf } from '../replica/index.ts';
 import { useActions } from '../tasks/actions.ts';
 import { arrangement, clearSelection } from '../tasks/targets.ts';
 import { copyText } from '../ui/copy.ts';
@@ -39,8 +39,9 @@ const SIZE = 15;
 
 export function TaskActionsMenu({ tasks, anchor }: { tasks: Task[] } & Pick<MenuProps, 'anchor'>) {
   const actions = useActions();
-  const { session, store } = useReplica();
+  const store = useStore();
   const [first] = tasks;
+  const workspace = useWorkspaceOf('task', first?.id ?? null);
   const arranged = arrangement.value;
   const keyProperties = keyPropertiesOf(store, tasks);
   const canMove = arranged !== null && tasks.every(({ id }) => arranged.taskIds.includes(id));
@@ -67,7 +68,7 @@ export function TaskActionsMenu({ tasks, anchor }: { tasks: Task[] } & Pick<Menu
     { id: 'copyLink', label: 'Copy link', icon: <Link2 size={SIZE} />, separated: true },
     { id: 'copyTitle', label: 'Copy title', icon: <Copy size={SIZE} /> },
     ...(tasks.length === 1 && first?.url
-      ? [{ id: 'open', label: `Open in ${session.provider.name}`, icon: <ExternalLink size={SIZE} />, hint: 'O' }]
+      ? [{ id: 'open', label: `Open in ${workspace?.provider.name}`, icon: <ExternalLink size={SIZE} />, hint: 'O' }]
       : []),
     { id: 'delete', label: 'Delete', icon: <Trash2 size={SIZE} />, hint: 'Del', separated: true },
   ];

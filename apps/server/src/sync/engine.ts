@@ -1,3 +1,4 @@
+import { HOME } from '@vinyasa/core';
 import type { CommandEnvelope, CommandOutcome, Focus, RecordLine } from '@vinyasa/core';
 import { CodeHostError } from '../code-hosts/port.ts';
 import { ProviderError, isGone } from '../providers/port.ts';
@@ -7,7 +8,8 @@ import type { Accounts } from './accounts.ts';
 import { replicaIdOf } from './accounts.ts';
 import type { CodeAccounts } from './code-accounts.ts';
 import { CommandRunner } from './command-runner.ts';
-import type { Member } from './member.ts';
+import { forgetProject, refreshGrantsOfColleagues } from './management.ts';
+import type { Member, Reader } from './member.ts';
 import { ProjectSyncs, loadProject, pollProject } from './project-sync.ts';
 import { PullRequestSync } from './pull-request-sync.ts';
 import type { PullRequestPace } from './pull-request-sync.ts';
@@ -17,6 +19,7 @@ import {
   loadSubIssues,
   refreshTask,
   refreshTaskDetails,
+  refreshTasks,
   syncAssignedTasks,
   syncDirectory,
   syncNotifications,
@@ -63,7 +66,7 @@ export interface LiveListener {
 }
 
 interface Presence {
-  member: Member;
+  member: Reader;
   focus: Focus;
   listener: LiveListener;
 }
@@ -96,12 +99,18 @@ export class SyncEngine {
       new PullRequestSync({
         ...options,
         codeAccounts: options.codeAccounts,
-        onDisconnected: (member) => this.#announceSession(member),
+        onDisconnected: (member) => this.announceSession(member),
       });
     this.#syncs = new ProjectSyncs(options.database);
-    this.#commands = new CommandRunner(options.database, options.accounts, (member, projectId) =>
-      loadProject(this.#syncs, member, projectId, false),
-    );
+    this.#commands = new CommandRunner({
+      database: options.database,
+      accounts: options.accounts,
+      reloadProject: (member, projectId) => loadProject(this.#syncs, member, projectId, false),
+      forgetProject: (member, projectId) => forgetProject(this.#syncs, member, projectId),
+      refreshGrants: (member) => refreshGrantsOfColleagues(member, (userId) => this.member(member.providerId, member.workspaceId, userId)),
+      alert: (member, userIds) => this.#alert(member.replica.id, userIds),
+      refused: (member) => this.signOut(member),
+    });
   }
 
   start(): void {
@@ -118,11 +127,17 @@ export class SyncEngine {
   async member(providerId: string, workspaceId: string, userId: string): Promise<Member> {
     const replica = await this.#replica(replicaIdOf(providerId, workspaceId));
     await replica.learnGrantsOf(userId);
-    await this.pullRequests?.learn({ providerId, userId });
     return { providerId, workspaceId, userId, replica, connection: await this.#options.accounts.connection(providerId, userId) };
   }
 
-  join(member: Member, listener: LiveListener): { focus(focus: Focus): void; leave(): void } {
+  async home(personId: string): Promise<Reader> {
+    const replica = await this.#replica(HOME);
+    await replica.learnGrantsOf(personId);
+    await this.pullRequests?.learn({ providerId: HOME, userId: personId });
+    return { providerId: HOME, workspaceId: HOME, userId: personId, replica, connection: null };
+  }
+
+  join(member: Reader, listener: LiveListener): { focus(focus: Focus): void; leave(): void } {
     const presence: Presence = { member, focus: { projectIds: [] }, listener };
     this.#presences.add(presence);
     this.#tick();
@@ -137,13 +152,11 @@ export class SyncEngine {
     };
   }
 
-  async visit(member: Member): Promise<void> {
+  async visit(member: Reader): Promise<void> {
     const key = keyOf(member);
-    const knowsProjects = [...member.replica.knownGrantsOf(member.userId)].some((scope) => scope.startsWith(projectScope('')));
-    if (!knowsProjects && !this.#prepared.has(key)) {
-      await this.#prepare(member, `${key}/directory`);
+    if (hasConnection(member)) {
+      await this.#prepareOnce(member, key);
     }
-    this.#prepared.add(key);
     const known = this.#visits.get(key);
     if (known) {
       clearTimeout(known.end);
@@ -156,6 +169,37 @@ export class SyncEngine {
     }, VISIT_MS);
     this.#visits.set(key, { presence, end });
     this.#presences.add(presence);
+  }
+
+  async leaveWorkspace(member: Member): Promise<void> {
+    await member.replica.change((draft) => draft.setGrants(member.userId, new Set()));
+    this.disconnect(member.providerId, member.userId, member.workspaceId);
+  }
+
+  async deleteWorkspace(member: Member, userIds: readonly string[]): Promise<void> {
+    const { providerId, workspaceId, replica } = member;
+    await replica.erase(userIds);
+    for (const projectId of this.#syncs.known(replica.id).keys()) {
+      await this.#syncs.forget(replica.id, projectId);
+    }
+    userIds.forEach((userId) => this.disconnect(providerId, userId, workspaceId));
+  }
+
+  async refreshTasks(member: Member, taskIds: readonly string[]): Promise<void> {
+    await refreshTasks(member, taskIds);
+  }
+
+  async refreshWorkspace(member: Member): Promise<void> {
+    await syncDirectory(member);
+    await syncProjectList(member);
+  }
+
+  announceSession({ providerId, userId }: Pick<Reader, 'providerId' | 'userId'>): void {
+    for (const { member, listener } of this.#presences) {
+      if (member.providerId === providerId && member.userId === userId) {
+        listener.sessionChanged();
+      }
+    }
   }
 
   async catchUpProject(member: Member, projectId: string): Promise<void> {
@@ -175,10 +219,12 @@ export class SyncEngine {
   }
 
   async openTask(member: Member, taskId: string): Promise<RecordLine[]> {
-    await refreshTask(member, taskId, false);
-    if (await member.replica.isShared('task', taskId)) {
-      await refreshTaskDetails(member, taskId, false);
-    }
+    await this.#guarded(member, async () => {
+      await refreshTask(member, taskId, false);
+      if (await member.replica.isShared('task', taskId)) {
+        await refreshTaskDetails(member, taskId, false);
+      }
+    });
     return member.replica.linesFor(member.userId, [
       { kind: 'task', id: taskId },
       { kind: 'description', id: taskId },
@@ -187,8 +233,8 @@ export class SyncEngine {
   }
 
   async loadSubIssues(member: Member, parentIds: string[]): Promise<RecordLine[]> {
-    const ids = await Promise.all(
-      parentIds.map(async (id) => ((await member.replica.isShared('task', id)) ? loadSubIssues(member, id) : [])),
+    const ids = await this.#guarded(member, () =>
+      Promise.all(parentIds.map(async (id) => ((await member.replica.isShared('task', id)) ? loadSubIssues(member, id) : []))),
     );
     return member.replica.linesFor(
       member.userId,
@@ -213,16 +259,16 @@ export class SyncEngine {
     return answer;
   }
 
-  async connectCodeHost(member: Member, credentials: Credentials): Promise<void> {
+  async connectCodeHost(member: Reader, credentials: Credentials): Promise<void> {
     await this.pullRequests?.connect(member, credentials);
     this.#lastRun.delete(`${keyOf(member)}/repositories`);
-    this.#announceSession(member);
+    this.announceSession(member);
     this.#tick();
   }
 
-  async disconnectCodeHost(member: Member): Promise<void> {
+  async disconnectCodeHost(member: Reader): Promise<void> {
     await this.pullRequests?.disconnect(member);
-    this.#announceSession(member);
+    this.announceSession(member);
   }
 
   receiveCodeHostWebhook(header: (name: string) => string | undefined, body: string): boolean {
@@ -239,11 +285,13 @@ export class SyncEngine {
     return true;
   }
 
-  #announceSession(changed: Member): void {
-    for (const { member, listener } of this.#presences) {
-      if (member.providerId === changed.providerId && member.userId === changed.userId) {
-        listener.sessionChanged();
-      }
+  #alert(replicaId: string, userIds: readonly string[]): void {
+    for (const userId of userIds) {
+      this.#lastRun.delete(`${replicaId}/${userId}/assigned`);
+      this.#lastRun.delete(`${replicaId}/${userId}/notifications`);
+    }
+    if (userIds.length > 0) {
+      this.#tick();
     }
   }
 
@@ -273,27 +321,31 @@ export class SyncEngine {
 
   #tick(): void {
     const { pace } = this.#options;
-    const members = new Map<string, Member>();
+    const readers = new Map<string, Reader>();
     const focusedBy = new Map<string, Member>();
-    for (const { member, focus } of this.#presences) {
-      members.set(keyOf(member), member);
+    const presences = [...this.#presences].flatMap(({ member, focus }) => (hasConnection(member) ? [{ member, focus }] : []));
+    this.#presences.forEach(({ member }) => readers.set(keyOf(member), member));
+    for (const { member, focus } of presences) {
       focus.projectIds.forEach((projectId) => focusedBy.set(projectJob(member.replica.id, projectId), member));
     }
-    for (const { member, focus } of this.#presences) {
+    for (const { member, focus } of presences) {
       for (const projectId of focus.projectIds) {
         const interval = this.#syncs.known(member.replica.id).get(projectId)?.hasWebhook ? pace.webhookProjectMs : pace.focusedProjectMs;
         this.#runEvery(interval, projectJob(member.replica.id, projectId), member, () => this.#syncProject(member, projectId, false), true);
       }
     }
-    for (const [key, member] of members) {
+    for (const [key, member] of readers) {
+      if (!hasConnection(member)) {
+        for (const { name, interval, work } of this.pullRequests?.jobsOf(member) ?? []) {
+          this.#runEvery(interval, `${key}/${name}`, member, work, true);
+        }
+        continue;
+      }
       this.#runEvery(pace.projectListMs, `${key}/projects`, member, () => this.#syncProjects(member));
       this.#runEvery(pace.directoryMs, `${key}/directory`, member, () => syncDirectory(member));
       this.#runEvery(pace.notificationsMs, `${key}/notifications`, member, () => syncNotifications(member));
       this.#runEvery(pace.assignedMs, `${key}/assigned`, member, () => this.#syncAssigned(member));
       this.#pollOtherProjects(member, focusedBy);
-      for (const { name, interval, work } of this.pullRequests?.jobsOf(member) ?? []) {
-        this.#runEvery(interval, `${key}/${name}`, member, work, true);
-      }
     }
   }
 
@@ -305,6 +357,14 @@ export class SyncEngine {
         this.#runEvery(this.#options.pace.otherProjectMs, job, member, () => this.#syncProject(member, projectId, true));
       }
     }
+  }
+
+  async #prepareOnce(member: Member, key: string): Promise<void> {
+    const knowsProjects = [...member.replica.knownGrantsOf(member.userId)].some((scope) => scope.startsWith(projectScope('')));
+    if (!knowsProjects && !this.#prepared.has(key)) {
+      await this.#prepare(member, `${key}/directory`);
+    }
+    this.#prepared.add(key);
   }
 
   async #prepare(member: Member, job: string): Promise<void> {
@@ -321,7 +381,8 @@ export class SyncEngine {
 
   async #syncProjects(member: Member): Promise<void> {
     const projects = await syncProjectList(member);
-    const own = projects.filter(({ memberIds, ownerId }) => ownerId === member.userId || memberIds.includes(member.userId));
+    const isLocal = this.#options.accounts.provider(member.providerId).isBuiltIn;
+    const own = projects.filter(({ memberIds, ownerId }) => isLocal || ownerId === member.userId || memberIds.includes(member.userId));
     await this.#loadMissing(
       member,
       own.map(({ id }) => id),
@@ -352,7 +413,8 @@ export class SyncEngine {
 
   async #ensureWebhook(member: Member, projectId: string): Promise<void> {
     const { webhookBaseUrl } = this.#options;
-    if (webhookBaseUrl === null || (await this.#syncs.find(member.replica.id, projectId))?.webhook_key !== null) {
+    const isPushed = webhookBaseUrl !== null && member.connection.manager === null;
+    if (!isPushed || (await this.#syncs.find(member.replica.id, projectId))?.webhook_key !== null) {
       return;
     }
     const key = await this.#syncs.startWebhook(member.replica.id, projectId);
@@ -363,7 +425,7 @@ export class SyncEngine {
     }
   }
 
-  #runEvery(interval: number, job: string, member: Member, work: () => Promise<void>, urgent = false): void {
+  #runEvery(interval: number, job: string, member: Reader, work: () => Promise<void>, urgent = false): void {
     const isDue = Date.now() - (this.#lastRun.get(job) ?? 0) >= interval;
     if (!isDue || this.#running.has(job) || (!urgent && this.#running.size >= MAX_CONCURRENT_JOBS * Math.max(1, this.#presences.size))) {
       return;
@@ -375,7 +437,18 @@ export class SyncEngine {
     this.#running.set(job, run);
   }
 
-  async #handleFailure(member: Member, job: string, error: unknown): Promise<void> {
+  async #guarded<T>(member: Member, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof ProviderError && error.failure === 'unauthorized') {
+        await this.signOut(member);
+      }
+      throw error;
+    }
+  }
+
+  async #handleFailure(member: Reader, job: string, error: unknown): Promise<void> {
     if (error instanceof ProviderError && error.failure === 'unauthorized') {
       await this.signOut(member);
       return;
@@ -385,14 +458,16 @@ export class SyncEngine {
     console.warn(`${job} failed: ${messageOf(error)}`);
   }
 
-  async signOut({ providerId, userId }: Member): Promise<void> {
+  async signOut({ providerId, userId }: Reader): Promise<void> {
     await this.#options.accounts.deactivate(providerId, userId);
     this.disconnect(providerId, userId);
   }
 
-  disconnect(providerId: string, userId: string): void {
+  disconnect(providerId: string, userId: string, workspaceId?: string): void {
     for (const presence of this.#presences) {
-      if (presence.member.providerId === providerId && presence.member.userId === userId) {
+      const { member } = presence;
+      const isMeant = member.providerId === providerId && member.userId === userId;
+      if (isMeant && (workspaceId === undefined || member.workspaceId === workspaceId)) {
         this.#presences.delete(presence);
         presence.listener.signedOut();
       }
@@ -400,7 +475,11 @@ export class SyncEngine {
   }
 }
 
-function keyOf({ replica, userId }: Member): string {
+function hasConnection(reader: Reader): reader is Member {
+  return reader.connection !== null;
+}
+
+function keyOf({ replica, userId }: Reader): string {
   return `${replica.id}/${userId}`;
 }
 

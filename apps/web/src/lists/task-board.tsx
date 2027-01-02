@@ -151,7 +151,7 @@ const TaskCard = memo(function TaskCard({ task, groupId, projectId, fields, onOp
       {hasTop && (
         <div className="flex h-5 items-center justify-between text-mini text-ink-faint">
           <span className="flex-1 tabular-nums">{task.key}</span>
-          <OpenInProviderOnHover url={task.url} className="mr-1" />
+          <OpenInProviderOnHover kind="task" record={task} className="mr-1" />
           {shown.has('assignee') && <TaskAssignee task={task} />}
         </div>
       )}
@@ -162,7 +162,7 @@ const TaskCard = memo(function TaskCard({ task, groupId, projectId, fields, onOp
         </span>
         {!hasTop && (
           <span className="ml-auto flex items-center">
-            <OpenInProviderOnHover url={task.url} className="mr-1" />
+            <OpenInProviderOnHover kind="task" record={task} className="mr-1" />
             {shown.has('assignee') && <TaskAssignee task={task} />}
           </span>
         )}

@@ -102,7 +102,7 @@ function SubIssue({ task, groupId, onOpen, onDrop }: SubIssueProps) {
         <TaskProperty key={property.id} task={task} property={property} />
       ))}
       <TaskAssignee task={task} />
-      <OpenInProviderOnHover url={task.url} className="absolute -right-6" />
+      <OpenInProviderOnHover kind="task" record={task} className="absolute -right-6" />
     </div>
   );
 }

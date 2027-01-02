@@ -186,6 +186,7 @@ async function createIssue(bench: Workbench, issue: NewIssue, parentId: string |
   const statuses = project?.statuses ?? [];
   const usual = statuses.find(({ kind }) => kind === 'unstarted') ?? statuses.find(({ kind }) => kind === 'backlog') ?? statuses[0];
   const status = project && issue.status !== undefined ? bench.status(project.id, issue.status) : usual;
+  const workspace = bench.workspaceFor(project?.id ?? null, parentId);
   const id = await bench.run(
     {
       type: 'createTask',
@@ -195,11 +196,11 @@ async function createIssue(bench: Workbench, issue: NewIssue, parentId: string |
       parentId,
       title: issue.title,
       description: issue.description === undefined ? null : fromMarkdown(issue.description),
-      assigneeId: issue.assignee === undefined ? null : bench.user(issue.assignee).id,
+      assigneeId: issue.assignee === undefined ? null : bench.user(issue.assignee, workspace).id,
       priority: project && issue.priority !== undefined ? PRIORITY_NUMBER[issue.priority] : 0,
       estimate: project ? (issue.estimate ?? null) : null,
       dueOn: issue.due ?? null,
-      labelIds: (issue.labels ?? []).map((label) => bench.label(label).id),
+      labelIds: (issue.labels ?? []).map((label) => bench.label(label, workspace).id),
     },
     'created it',
     { id: '', title: issue.title },
@@ -270,7 +271,7 @@ async function updateIssue(bench: Workbench, task: Task, wanted: Changes): Promi
     await bench.run({ type: 'describeTask', taskId, body: await descriptionOf(bench, taskId, wanted) }, 'changed the description', task);
   }
   for (const [names, on] of [[wanted.addLabels, true] as const, [wanted.removeLabels, false] as const]) {
-    for (const label of (names ?? []).map((name) => bench.label(name))) {
+    for (const label of (names ?? []).map((name) => bench.label(name, bench.workspaceOfTask(task)))) {
       if (task.labelIds.includes(label.id) !== on) {
         await bench.run(
           { type: 'setLabel', taskId, labelId: label.id, on },
@@ -294,13 +295,14 @@ async function updateIssue(bench: Workbench, task: Task, wanted: Changes): Promi
 }
 
 function taskChangesOf(bench: Workbench, task: Task, wanted: Changes): TaskChanges {
+  const workspace = bench.workspaceOfTask(task);
   const properties = Object.entries(wanted.fields ?? {}).map(([name, value]): [string, PropertyValue] => {
     const property = bench.field(task, name);
-    return [property.id, propertyValueOf(bench, property, value)];
+    return [property.id, propertyValueOf(property, value, (reference) => bench.user(reference, workspace).id)];
   });
   return {
     ...(wanted.title === undefined ? {} : { title: wanted.title }),
-    ...(wanted.assignee === undefined ? {} : { assigneeId: wanted.assignee === null ? null : bench.user(wanted.assignee).id }),
+    ...(wanted.assignee === undefined ? {} : { assigneeId: wanted.assignee === null ? null : bench.user(wanted.assignee, workspace).id }),
     ...(wanted.priority === undefined ? {} : { priority: PRIORITY_NUMBER[wanted.priority] }),
     ...(wanted.estimate === undefined ? {} : { estimate: wanted.estimate }),
     ...(wanted.start === undefined ? {} : { startOn: wanted.start }),
@@ -321,7 +323,7 @@ function changedNames({ title: name, assignee, priority: level, estimate, start,
   return [...Object.entries(known).flatMap(([label, value]) => (value === undefined ? [] : [label])), ...Object.keys(own ?? {})];
 }
 
-function propertyValueOf(bench: Workbench, { name, type, options }: Property, value: PropertyValue): PropertyValue {
+function propertyValueOf({ name, type, options }: Property, value: PropertyValue, userIdOf: (reference: string) => string): PropertyValue {
   if (value === null) {
     return type === 'multiSelect' || type === 'people' ? [] : null;
   }
@@ -335,7 +337,7 @@ function propertyValueOf(bench: Workbench, { name, type, options }: Property, va
     case 'multiSelect':
       return many.map((option) => optionId(options, option, name));
     case 'people':
-      return many.map((reference) => bench.user(reference).id);
+      return many.map(userIdOf);
     case 'number':
       if (Array.isArray(value) || !Number.isFinite(Number(value))) {
         throw new ToolProblem(`The field "${name}" takes a number`);
@@ -357,15 +359,11 @@ function optionId(options: Property['options'], reference: string, fieldName: st
   return (options.find(({ id }) => id === reference) ?? named(options, reference, `option of ${fieldName}`)).id;
 }
 
-async function descriptionOf(
-  { engine, member }: Workbench,
-  taskId: string,
-  { description, appendToDescription }: Changes,
-): Promise<RichNode> {
+async function descriptionOf(bench: Workbench, taskId: string, { description, appendToDescription }: Changes): Promise<RichNode> {
   if (description !== undefined && appendToDescription !== undefined) {
     throw new ToolProblem('Choose only one of description and appendToDescription');
   }
-  const lines = await engine.openTask(member, taskId);
+  const lines = await bench.openTask(taskId);
   const current = lines.find((line) => line.kind === 'description')?.data;
   if (!current) {
     throw new ToolProblem('The present description could not be read, so it was not changed. Try it again');

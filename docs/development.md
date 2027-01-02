@@ -7,7 +7,8 @@ How the parts work together: [How it works](architecture.md). Commands and rules
 | Folder | What is in it |
 | --- | --- |
 | `packages/core/src/` | The model, the commands, the contract between browser and server, rich text |
-| `apps/server/src/providers/` | The port to a task tracker, and one folder for each |
+| `apps/server/src/providers/` | The port to a task tracker, and one folder for each. `vinyasa/` is the built-in tracker |
+| `apps/server/src/workspaces/` | Which workspaces a person has open, and the people of the built-in ones |
 | `apps/server/src/code-hosts/` | The port to a service with pull requests, and one folder for each |
 | `apps/server/src/sync/` | The mirror, who sees what, the jobs that sync, the execution of commands |
 | `apps/server/src/storage/` | The database port, the tables, SQLite, Postgres and MongoDB, the encryption of tokens |
@@ -18,7 +19,7 @@ How the parts work together: [How it works](architecture.md). Commands and rules
 | `apps/web/src/lists/` | The screens of lists, tables, boards, filters and views, sub-issue trees |
 | `apps/web/src/tasks/` | The page of an issue, the actions on issues, the composer |
 | `apps/web/src/reviews/` | Pull requests: the lists, the page, the changes, the review |
-| `apps/web/src/pickers/`, `projects/`, `inbox/`, `agents/`, `shell/`, `sign-in/` | The menus that change a value, and the other screens |
+| `apps/web/src/pickers/`, `projects/`, `inbox/`, `agents/`, `workspaces/`, `shell/`, `sign-in/` | The menus that change a value, and the other screens |
 | `apps/web/src/rich-text/` | The editor and the read-only view |
 | `apps/web/src/ui/` | Building blocks without knowledge of issues. Look here before you write a new one |
 | `packages/fake-asana/` | The simulated Asana, its seed for the demo, and its made-up colleagues |
@@ -31,7 +32,7 @@ How the parts work together: [How it works](architecture.md). Commands and rules
 
 1. Add the command to `packages/core/src/commands.ts`.
 2. Project it in `apps/web/src/replica/overlay.ts`, so the person sees it at once.
-3. Execute it in the provider, for Asana in `execute.ts`.
+3. Execute it in each provider, in its `execute.ts`. When its target is not an issue, say in `apps/web/src/replica/routing.ts` which workspace gets it.
 4. Offer it in `apps/web/src/tasks/actions.ts`. All menus, shortcuts and drags go through there, and it makes the action work for a selection and with undo.
 5. When it helps an agent, offer it in `apps/server/src/agents/tools/`.
 
@@ -72,6 +73,7 @@ TEST_DATABASE='mongodb://127.0.0.1:27017/?directConnection=true' bun run test ap
 
 - An issue that was just created has a temporary id until the tracker answers. `store.realId` and the server translate it. Do not store it anywhere else.
 - `task.placements` can be empty: a sub-issue, or an issue without a project. For the fields use `fieldsOf` in `packages/lists/src/inherited-fields.ts`, not the placements.
+- Ids are unique across workspaces, except for people: one person of a tracker can be in two of its workspaces. Ask `store.workspaceOf` and `store.isIn`, and never compare with one id of the user, use `store.userIds`.
 - An action on a row applies to the selection when the row is selected. Use `idsWithSelection` in `targets.ts`.
 - For a field with several values, change one option with `setPropertyOption`. Writing the whole list to several issues overwrites what each of them had.
 - What must survive a reload goes through `apps/web/src/ui/storage.ts`: `storedFlag` for the browser, `keptInTab` for the tab.

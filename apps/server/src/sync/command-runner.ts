@@ -1,5 +1,15 @@
-import { isTemporaryId, positionAmongSiblings, positionBetween } from '@vinyasa/core';
-import type { Command, CommandEnvelope, CommandOf, CommandOutcome, Favorite, RecordLine, Task, TaskCommand } from '@vinyasa/core';
+import { isManagementCommand, isTemporaryId, positionAmongSiblings, positionBetween } from '@vinyasa/core';
+import type {
+  Command,
+  CommandEnvelope,
+  CommandOf,
+  CommandOutcome,
+  Favorite,
+  ManagementCommand,
+  RecordLine,
+  Task,
+  TaskCommand,
+} from '@vinyasa/core';
 import { ProviderError } from '../providers/port.ts';
 import { findOne, tables } from '../storage/index.ts';
 import type { Database, RowOf } from '../storage/index.ts';
@@ -7,10 +17,10 @@ import type { Accounts } from './accounts.ts';
 import type { Member } from './member.ts';
 import type { RecordKey } from './records.ts';
 import type { Replica } from './replica.ts';
-import { userScope } from './scopes.ts';
+import { projectScope, userScope } from './scopes.ts';
 import { deleteView, saveView } from './shared-views.ts';
 import { removeTasks, taskRecords, writeTasks } from './task-writer.ts';
-import { refreshTask, refreshTaskDetails } from './workspace-sync.ts';
+import { refreshTask, refreshTaskDetails, refreshTasks, syncDirectory } from './workspace-sync.ts';
 
 const MAX_PARENTS = 8;
 
@@ -19,16 +29,24 @@ interface Effect {
   touched: RecordKey[];
 }
 
+export interface CommandRunnerOptions {
+  database: Database;
+  accounts: Accounts;
+  reloadProject(member: Member, projectId: string): Promise<void>;
+  forgetProject(member: Member, projectId: string): Promise<void>;
+  refreshGrants(member: Member): Promise<void>;
+  alert(member: Member, userIds: readonly string[]): void;
+  refused(member: Member): Promise<void>;
+}
+
 export class CommandRunner {
+  readonly #options: CommandRunnerOptions;
   readonly #database: Database;
-  readonly #accounts: Accounts;
-  readonly #reloadProject: (member: Member, projectId: string) => Promise<void>;
   readonly #lastCommandOf = new Map<string, Promise<unknown>>();
 
-  constructor(database: Database, accounts: Accounts, reloadProject: (member: Member, projectId: string) => Promise<void>) {
-    this.#database = database;
-    this.#accounts = accounts;
-    this.#reloadProject = reloadProject;
+  constructor(options: CommandRunnerOptions) {
+    this.#options = options;
+    this.#database = options.database;
   }
 
   async runAll(member: Member, envelopes: CommandEnvelope[]): Promise<CommandOutcome[]> {
@@ -59,7 +77,11 @@ export class CommandRunner {
       return { id, ok: true, createdId, lines: await member.replica.linesFor(member.userId, touched) };
     } catch (error) {
       if (error instanceof ProviderError) {
-        const retry = error.failure === 'unavailable' || error.failure === 'unauthorized';
+        const isRefused = error.failure === 'unauthorized';
+        if (isRefused) {
+          await this.#options.refused(member);
+        }
+        const retry = error.failure === 'unavailable' || isRefused;
         return { id, ok: false, message: error.message, retry };
       }
       console.error(error);
@@ -82,12 +104,59 @@ export class CommandRunner {
         await connection.markNotifications(workspaceId, command.notificationIds, command.read);
         return { createdId: null, touched: await markRead(replica, command) };
       case 'changeProjectSetting':
-        await this.#accounts.saveSetting(replica.id, command.projectId, command.key, command.value);
-        await this.#reloadProject(member, command.projectId);
+        await this.#options.accounts.saveSetting(replica.id, command.projectId, command.key, command.value);
+        await this.#options.reloadProject(member, command.projectId);
         return { createdId: null, touched: [{ kind: 'project', id: command.projectId }] };
-      default:
-        return executeTaskCommand(member, command);
+      default: {
+        if (isManagementCommand(command)) {
+          return this.#manage(member, command);
+        }
+        return this.#changeTask(member, command);
+      }
     }
+  }
+
+  async #changeTask(member: Member, command: TaskCommand): Promise<Effect> {
+    const { replica, connection, workspaceId } = member;
+    const task = command.type === 'createTask' ? null : await replica.read('task', command.taskId);
+    const result = await connection.execute(workspaceId, command, task, await fieldProjectIds(member, task));
+    const { createdId, alertedUserIds = [], deletedTaskIds = [], changedTaskIds = [], changedProjectIds = [] } = result;
+    const effect = await mirrorTaskCommand(member, command, task, createdId);
+    if (deletedTaskIds.length > 0) {
+      await replica.change((draft) => removeTasks(draft, deletedTaskIds));
+    }
+    await refreshTasks(member, changedTaskIds);
+    for (const projectId of changedProjectIds) {
+      await this.#options.reloadProject(member, projectId);
+    }
+    this.#options.alert(member, alertedUserIds);
+    return { createdId, touched: [...effect.touched, ...[...deletedTaskIds, ...changedTaskIds].flatMap(taskRecords)] };
+  }
+
+  async #manage(member: Member, command: ManagementCommand): Promise<Effect> {
+    const { connection, replica, workspaceId } = member;
+    const { reloadProject, forgetProject, refreshGrants } = this.#options;
+    if (!connection.manager) {
+      throw new ProviderError('rejected', 'Change projects and labels of this workspace in its task tracker');
+    }
+    const { deletedTaskIds, changedTaskIds } = await connection.manager.execute(workspaceId, command);
+    if (command.type === 'saveLabel' || command.type === 'deleteLabel') {
+      await syncDirectory(member);
+    } else {
+      await refreshGrants(member);
+    }
+    if (command.type === 'deleteProject') {
+      await replica.change((draft) => removeTasks(draft, deletedTaskIds));
+      await forgetProject(member, command.projectId);
+    } else if ('projectId' in command && replica.knownGrantsOf(member.userId).has(projectScope(command.projectId))) {
+      await reloadProject(member, command.projectId);
+    }
+    await refreshTasks(member, changedTaskIds);
+    const subject: RecordKey =
+      'projectId' in command
+        ? { kind: 'project', id: command.projectId }
+        : { kind: 'label', id: command.type === 'saveLabel' ? command.label.id : command.labelId };
+    return { createdId: null, touched: [subject, ...changedTaskIds.flatMap(taskRecords)] };
   }
 
   async #withRealIds(member: Member, command: Command): Promise<Command> {
@@ -123,7 +192,7 @@ export class CommandRunner {
       case 'changeProjectSetting':
         return command;
       default:
-        return { ...command, taskId: await real(command.taskId) };
+        return isManagementCommand(command) ? command : { ...command, taskId: await real(command.taskId) };
     }
   }
 
@@ -169,7 +238,7 @@ function subjectsOf(command: Command): string[] {
   if (command.type === 'placeTask' && (command.beforeId !== null || command.afterId !== null)) {
     return [command.taskId, `order/${command.projectId}`];
   }
-  return ['taskId' in command ? command.taskId : command.type];
+  return ['taskId' in command ? command.taskId : 'projectId' in command ? command.projectId : command.type];
 }
 
 function temporaryIdOf(command: Command): string | null {
@@ -207,10 +276,8 @@ async function fieldProjectIds({ replica }: Member, task: Task | null): Promise<
   return [];
 }
 
-async function executeTaskCommand(member: Member, command: TaskCommand): Promise<Effect> {
-  const { replica, connection, workspaceId, userId } = member;
-  const task = command.type === 'createTask' ? null : await replica.read('task', command.taskId);
-  const { createdId } = await connection.execute(workspaceId, command, task, await fieldProjectIds(member, task));
+async function mirrorTaskCommand(member: Member, command: TaskCommand, task: Task | null, createdId: string | null): Promise<Effect> {
+  const { replica, connection, userId } = member;
   switch (command.type) {
     case 'createTask': {
       const taskId = createdId ?? command.taskId;

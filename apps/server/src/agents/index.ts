@@ -5,7 +5,8 @@ import { cors } from 'hono/cors';
 import type { Auth } from '../auth/index.ts';
 import type { Config } from '../config/index.ts';
 import type { Database } from '../storage/index.ts';
-import type { Accounts, SyncEngine } from '../sync/index.ts';
+import type { SyncEngine } from '../sync/index.ts';
+import type { Workspaces } from '../workspaces/index.ts';
 import { AgentApps } from './apps.ts';
 import { AgentDirectory } from './directory.ts';
 import { mcpEndpoint } from './mcp.ts';
@@ -14,10 +15,8 @@ import { isLocalHost } from './redirect-urls.ts';
 import { AgentRequests } from './requests.ts';
 import { agentRoutes } from './routes.ts';
 import { AgentTokens } from './tokens.ts';
-import type { AgentOwner } from './tokens.ts';
 
 export { APPROVE_PATH, REQUEST_COOKIE } from './oauth.ts';
-export type { AgentOwner } from './tokens.ts';
 
 const MCP_HEADERS = [
   'authorization',
@@ -34,17 +33,17 @@ export interface AgentsOptions {
   config: Config;
   database: Database;
   auth: Auth;
-  accounts: Accounts;
+  workspaces: Workspaces;
   engine: SyncEngine;
 }
 
 export interface Agents {
   publicRoutes: Hono;
-  apiRoutes(ownerFor: (context: Context) => Promise<AgentOwner | null>): Hono<{ Variables: { owner: AgentOwner } }>;
+  apiRoutes(personFor: (context: Context) => Promise<string | null>): Hono<{ Variables: { personId: string } }>;
 }
 
-export function createAgents({ config, database, auth, accounts, engine }: AgentsOptions): Agents {
-  const { origin, agents, asana } = config;
+export function createAgents({ config, database, auth, workspaces, engine }: AgentsOptions): Agents {
+  const { origin, agents } = config;
   const apps = new AgentApps(database, agents.apps, isLocalHost(new URL(origin).hostname));
   const requests = new AgentRequests(database);
   const tokens = new AgentTokens(database);
@@ -67,10 +66,9 @@ export function createAgents({ config, database, auth, accounts, engine }: Agent
       origin,
       acceptsApps: agents.oauth,
       acceptsTokens: agents.tokens,
-      acceptsWorkspace: (workspaceId) => asana.workspaces.length === 0 || asana.workspaces.includes(workspaceId),
       mayConnect: async ({ appId }) => appId === null || apps.isStillAllowed(appId),
       auth,
-      accounts,
+      workspaces,
       engine,
       tokens,
       directory,
@@ -82,5 +80,5 @@ export function createAgents({ config, database, auth, accounts, engine }: Agent
   publicRoutes.all('/oauth/*', (context) => context.notFound());
   publicRoutes.all('/mcp', (context) => context.notFound());
 
-  return { publicRoutes, apiRoutes: (ownerFor) => agentRoutes({ config, auth, requests, tokens, directory, ownerFor }) };
+  return { publicRoutes, apiRoutes: (personFor) => agentRoutes({ config, auth, workspaces, requests, tokens, directory, personFor }) };
 }

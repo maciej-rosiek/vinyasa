@@ -3,7 +3,7 @@ import type { Activity, RichNode, Task } from '@vinyasa/core';
 import { exactDate, timeAgo } from '@vinyasa/lists';
 import { ArrowUp, Bell, BellOff, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { useRecord, useReplica } from '../replica/index.ts';
+import { useRecord, useStore } from '../replica/index.ts';
 import { RichTextEditor, RichTextView } from '../rich-text/index.tsx';
 import { Avatar } from '../ui/avatar.tsx';
 import { Button, IconButton } from '../ui/button.tsx';
@@ -11,15 +11,16 @@ import { useActions } from './actions.ts';
 
 export function ActivityFeed({ task }: { task: Task }) {
   const actions = useActions();
-  const { session } = useReplica();
+  const store = useStore();
   const thread = useRecord('thread', task.id);
   const creator = useRecord('user', task.creatorId);
-  const isSubscribed = task.subscriberIds.includes(session.userId);
+  const userId = store.userIdIn(store.workspaceOf('task', task.id));
+  const isSubscribed = task.subscriberIds.includes(userId);
   return (
     <section className="mt-8 border-t border-line pt-6" aria-label="Activity">
       <div className="mb-4 flex items-center">
         <h2 className="flex-1 text-body font-semibold">Activity</h2>
-        <Button variant="ghost" onClick={() => actions.setSubscriber(task.id, session.userId, !isSubscribed)}>
+        <Button variant="ghost" onClick={() => actions.setSubscriber(task.id, userId, !isSubscribed)}>
           {isSubscribed ? <BellOff size={13} /> : <Bell size={13} />}
           {isSubscribed ? 'Unsubscribe' : 'Subscribe'}
         </Button>
@@ -68,10 +69,10 @@ function Event({ activity }: { activity: Activity }) {
 
 function Comment({ taskId, activity }: { taskId: string; activity: Activity }) {
   const actions = useActions();
-  const { session } = useReplica();
+  const store = useStore();
   const author = useRecord('user', activity.authorId);
   const [draft, setDraft] = useState<RichNode | null>(null);
-  const isOwn = activity.authorId === session.userId && !isTemporaryId(activity.id);
+  const isOwn = activity.authorId !== null && store.userIds.has(activity.authorId) && !isTemporaryId(activity.id);
   const save = () => {
     if (draft && !isEmptyDocument(draft)) {
       actions.editComment(taskId, activity.id, draft);
@@ -100,7 +101,14 @@ function Comment({ taskId, activity }: { taskId: string; activity: Activity }) {
         <RichTextView body={activity.body} />
       ) : (
         <>
-          <RichTextEditor autoFocus label="Edit comment" body={activity.body} onChange={setDraft} onSubmit={save} />
+          <RichTextEditor
+            autoFocus
+            label="Edit comment"
+            workspace={store.workspaceOf('task', taskId)}
+            body={activity.body}
+            onChange={setDraft}
+            onSubmit={save}
+          />
           <div className="mt-2 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setDraft(null)}>
               Cancel
@@ -117,6 +125,7 @@ function Comment({ taskId, activity }: { taskId: string; activity: Activity }) {
 
 function NewComment({ taskId }: { taskId: string }) {
   const actions = useActions();
+  const store = useStore();
   const [draft, setDraft] = useState<RichNode>(EMPTY_DOCUMENT);
   const [round, setRound] = useState(0);
   const isEmpty = isEmptyDocument(draft);
@@ -133,6 +142,7 @@ function NewComment({ taskId }: { taskId: string }) {
         key={round}
         autoFocus={round > 0}
         label="Leave a comment"
+        workspace={store.workspaceOf('task', taskId)}
         placeholder="Leave a comment..."
         body={EMPTY_DOCUMENT}
         onChange={setDraft}

@@ -138,7 +138,10 @@ function PriorityPicker({ tasks, ...menu }: PickerProps) {
 
 function AssigneePicker({ tasks, ...menu }: PickerProps) {
   const actions = useActions();
-  const options = useUserOptions(common(tasks, ({ assigneeId }) => assigneeId));
+  const options = useUserOptions(
+    common(tasks, ({ assigneeId }) => assigneeId),
+    { workspaces: useStore().workspacesOf(tasks) },
+  );
   return (
     <Menu
       {...menu}
@@ -153,7 +156,7 @@ function AssigneePicker({ tasks, ...menu }: PickerProps) {
 function LabelPicker({ tasks, ...menu }: PickerProps) {
   const actions = useActions();
   const shared = useMemo(() => (tasks[0]?.labelIds ?? []).filter((id) => tasks.every(({ labelIds }) => labelIds.includes(id))), [tasks]);
-  const options = useLabelOptions(shared);
+  const options = useLabelOptions(shared, useStore().workspacesOf(tasks));
   return (
     <Menu
       {...menu}
@@ -173,11 +176,12 @@ function ProjectPicker({ tasks, ...menu }: PickerProps) {
     .filter((id) => tasks.every(({ placements }) => placements.some(({ projectId }) => projectId === id)));
   const [selectedFirst] = useState(shared);
   const parentIds = tasks.flatMap(({ parentId }) => parentId ?? []);
+  const workspaces = useStore().workspacesOf(tasks);
   return (
     <Menu
       {...menu}
       isMultiple
-      options={useProjectOptions(shared, { selectedFirst, parentIds })}
+      options={useProjectOptions(shared, { selectedFirst, parentIds, workspaces })}
       placeholder="Add to or remove from project..."
       onChoose={(id) => actions.setProject(idsOf(tasks), id, !shared.includes(id))}
     />

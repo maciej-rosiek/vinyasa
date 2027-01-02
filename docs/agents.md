@@ -2,17 +2,17 @@
 
 A coding agent can work with your issues through Vinyasa: find them, read them, create and change them, and put them in order. It uses the Model Context Protocol (MCP), which Claude Code, Codex, Cursor and others understand.
 
-An agent works as you. It sees what you see, and its changes appear in the task tracker under your name.
+An agent works as you. It sees what you see, and its changes appear under your name, also in the task tracker.
 
 ## Connect one
 
-Open **Connected agents** in the menu of your workspace. It shows the address of the MCP server, `ORIGIN/mcp`. Add it to your agent, for example in Claude Code:
+Open **Connected agents** in the menu at the top left. It shows the address of the MCP server, `ORIGIN/mcp`. Add it to your agent, for example in Claude Code:
 
 ```sh
 claude mcp add --transport http vinyasa https://vinyasa.example.com/mcp
 ```
 
-The agent then opens a page of Vinyasa in your browser. It says which app asks and where your answer goes. Choose **Read** or **Read and change**, and press **Connect**.
+The agent then opens a page of Vinyasa in your browser. It says which app asks and where your answer goes. Choose the workspaces where it may work, and **Read** or **Read and change**, and press **Connect**. A workspace that you open later is not included: connect the agent again to add it.
 
 An app with a published description shows the host that it belongs to. Another app chose its name itself, and the page says so. Continue only when you started the connection yourself.
 

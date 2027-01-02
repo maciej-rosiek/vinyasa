@@ -19,11 +19,11 @@ const grantSchema = z.object({ redirectUrl: z.string(), codeChallenge: z.string(
 
 export type CodeGrant = z.infer<typeof grantSchema>;
 
+const workspacesSchema = z.array(z.string());
+
 export interface AgentOwner {
   personId: string;
-  providerId: string;
-  userId: string;
-  workspaceId: string;
+  workspaces: string[];
 }
 
 export interface IssuedTokens {
@@ -126,9 +126,7 @@ export class AgentTokens {
           appId: agent.app_id,
           access: agent.access,
           personId: agent.person_id,
-          providerId: agent.provider,
-          userId: agent.user_id,
-          workspaceId: agent.workspace_id,
+          workspaces: workspacesIn(agent),
           tokenExpiresAt: stored.expires_at,
         }
       : null;
@@ -139,7 +137,7 @@ export class AgentTokens {
   }
 
   async #createAgent(
-    { personId, providerId, userId, workspaceId }: AgentOwner,
+    { personId, workspaces }: AgentOwner,
     {
       kind,
       appId,
@@ -154,9 +152,7 @@ export class AgentTokens {
     await this.#database.insert(tables.agents, {
       id,
       person_id: personId,
-      provider: providerId,
-      user_id: userId,
-      workspace_id: workspaceId,
+      workspaces: JSON.stringify(workspaces),
       kind,
       app_id: appId,
       name,
@@ -167,6 +163,10 @@ export class AgentTokens {
     });
     return id;
   }
+}
+
+export function workspacesIn({ workspaces }: RowOf<typeof tables.agents>): string[] {
+  return workspacesSchema.parse(JSON.parse(workspaces));
 }
 
 async function issue(queries: Queries, agentId: string, kind: TokenKind, expiresAt: number, grant: string | null = null): Promise<string> {

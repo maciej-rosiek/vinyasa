@@ -9,6 +9,7 @@ import { People } from './people.ts';
 import { Sessions } from './sessions.ts';
 import { SignIns } from './sign-ins.ts';
 
+export type { People, WorkspaceLink } from './people.ts';
 export { SignInRefused } from './identity.ts';
 export type { Identity, PendingSignIn, RedirectMethod } from './identity.ts';
 export { hashOfToken, newToken } from './tokens.ts';

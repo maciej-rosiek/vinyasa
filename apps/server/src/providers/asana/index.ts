@@ -22,6 +22,7 @@ export function asanaProvider(options: AsanaProviderOptions): Provider {
   return {
     id: 'asana',
     name: 'Asana',
+    isBuiltIn: false,
     token: options.acceptsTokens ? { label: 'Personal access token', helpUrl: 'https://app.asana.com/0/my-apps' } : null,
     oauth,
     receiveWebhook: receiveAsanaWebhook,

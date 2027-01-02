@@ -13,13 +13,13 @@ export interface ReviewGroup {
 
 export function useReviewCount(): number {
   const me = useCodeAccount();
-  const { userId } = useReplica().session;
+  const { id: userId } = useReplica().session.person;
   return useQuery(['pullRequest', 'reviewRequests'], (store) => (me ? waitingForMe(store, userId, me).length : 0), [me, userId]);
 }
 
 export function useReviewGroups(tab: 'mine' | 'all'): ReviewGroup[] {
   const me = useCodeAccount();
-  const { userId } = useReplica().session;
+  const { id: userId } = useReplica().session.person;
   return useQuery(['pullRequest', 'reviewRequests'], (store) => (me ? groupsOf(store, userId, me, tab) : []), [me, userId, tab]);
 }
 
