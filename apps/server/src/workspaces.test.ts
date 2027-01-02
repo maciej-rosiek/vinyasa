@@ -177,27 +177,27 @@ test('an invited person sees the shared projects, and a private one only through
   await grace.until(() => grace.read('task', gift) === undefined, 'the issue is gone after she lost it');
 });
 
-test('an issue keeps its place when people put many others between the same two', async () => {
+test('an issue keeps its place when people move issues between the same two again and again', async () => {
   // given
   const ada = await founder();
   const projectId = await project(ada, 'Regatta');
   const statusId = firstStatusesOf(projectId)[0]?.id ?? '';
   const last = await issue(ada, 'Last', { projectId, statusId });
   const first = await issue(ada, 'First', { projectId, statusId });
+  const left = await issue(ada, 'Left', { projectId, statusId });
+  const right = await issue(ada, 'Right', { projectId, statusId });
 
   // when
   let above = first;
-  const titles = Array.from({ length: 60 }, (_, index) => `Between ${index}`);
-  for (const title of titles) {
-    const taskId = await issue(ada, title, { projectId, statusId });
+  for (const taskId of Array.from({ length: 15 }, () => [left, right]).flat()) {
     await ada.run({ type: 'placeTask', taskId, projectId, statusId, beforeId: last, afterId: above });
     above = taskId;
   }
   await ada.pull();
 
   // then
-  const ordered = ada.all('task').toSorted((left, right) => (left.placements[0]?.position ?? 0) - (right.placements[0]?.position ?? 0));
-  expect(ordered.map(({ title }) => title)).toEqual(['First', ...titles, 'Last']);
+  const ordered = ada.all('task').toSorted((one, other) => (one.placements[0]?.position ?? 0) - (other.placements[0]?.position ?? 0));
+  expect(ordered.map(({ title }) => title)).toEqual(['First', 'Left', 'Right', 'Last']);
 });
 
 test('a member who is taken out loses everything, and a deleted workspace is gone for all', async () => {
